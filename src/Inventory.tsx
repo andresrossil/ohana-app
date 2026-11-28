@@ -2,11 +2,11 @@ import InventoryWallToWall from "./InventoryWallToWall";
 import PurchaseReceiptEditor from "./PurchaseReceiptEditor";
 import PurchasePlanning from "./PurchasePlanning";
 import InventoryAdjustment from "./InventoryAdjustment";
-import { CuringProductionTable, curingCount, summarizeCuringProducts, useCuringProduction } from "./CuringProduction";
-import { useMaterialTypes, MaterialTypeLabel } from "./MaterialTypesContext";
-import { materialTypeName } from "./material-types-model";
+import { CuringProductionTable, summarizeCuringProducts, useCuringProduction } from "./CuringProduction";
+import InventoryStock from "./InventoryStock";
+import { supabase } from "./client";
+import "./inventory-stock.css";
 import ResponsiveTable from "./ResponsiveTable";
-import { SearchField } from "./PoolControls";
 import { AppButton, AppIcon } from "./AppIcon";
 import { useEffect, useState } from "react";
 import {
@@ -27,7 +27,7 @@ export default function Inventory({
   currency?: string;
   productionRead?: boolean;
 }) {
-  const types = useMaterialTypes();
+  const [minimums,setMinimums]=useState<{materials:Row[];products:Row[]}>({materials:[],products:[]});
   const [viewReceipt, setViewReceipt] = useState<Row | null>(null);
   const [showPurchasePlan, setShowPurchasePlan] = useState(false);
   const [showCuring, setShowCuring] = useState(false);
@@ -56,25 +56,38 @@ export default function Inventory({
   useEffect(() => {
     state.run(load);
   }, [company, purchases]);
-  const balances = data.balances.filter((r: Row) =>
-    [r.name, r.sku, r.barcode, materialTypeName(r.classification, types)]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
+  useEffect(()=>{
+    if(purchases)return;
+    let current=true;
+    void Promise.all([
+      supabase.from("raw_materials").select("id,minimum_stock").eq("company_id",company).not("minimum_stock","is",null),
+      supabase.from("products").select("id,minimum_stock").eq("company_id",company).gt("minimum_stock",0),
+    ]).then(([materials,products])=>{if(current)setMinimums({materials:materials.data??[],products:products.data??[]});});
+    return ()=>{current=false;};
+  },[company,purchases,data]);
   const curingBalances = data.balances.filter(
     (row: Row) => row.item_kind === "variant" && Number(row.blocked) > 0,
   );
-  const curingProducts = summarizeCuringProducts(curing.error ? [] : curing.batches ?? []).filter(([id, product]) =>
-    product.name.toLowerCase().includes(query.toLowerCase()) ||
-    data.variants.some((variant: Row) =>
-      variant.product_id === id &&
-      [variant.name, variant.sku].join(" ").toLowerCase().includes(query.toLowerCase()),
-    ),
-  );
+  const curingProducts = summarizeCuringProducts(curing.error ? [] : curing.batches ?? []);
+  const refresh=()=>{setCuringRevision(revision=>revision+1);void state.run(load);};
   return (
     <>
-      <section className="intro">
+      {!purchases?<section className="inventory-landing">
+        <div className="inventory-heading">
+          <h1>Inventario</h1>
+          <details className="inventory-help"><summary aria-label="Cómo se calcula lo disponible" title="Cómo se calcula lo disponible"><AppIcon name="status.info"/></summary><p>Disponible = físico − curación registrada − reservado. Los movimientos conservan su origen y costo.</p></details>
+          <AppButton className="secondary" iconKey="action.refresh" aria-label="Actualizar" title="Actualizar" disabled={state.busy} onClick={refresh}>×</AppButton>
+        </div>
+        <div className="inventory-primary">
+          {state.canWrite&&<>
+            <AppButton onClick={()=>{state.setError("");setForm("receive");}}>Recibir compra</AppButton>
+            <AppButton className="secondary" onClick={()=>setForm("adjust")}>Ajustar existencias</AppButton>
+            <AppButton className="secondary" onClick={()=>setForm("count")}>Conteo físico</AppButton>
+          </>}
+          <AppButton className="secondary" onClick={()=>setForm("wall-to-wall")}>Levantamientos</AppButton>
+        </div>
+        <AppButton className="secondary inventory-open-curing" iconKey="status.pending" onClick={()=>setShowCuring(true)}>Productos en curación</AppButton>
+      </section>:<section className="intro">
         <div>
           <p className="eyebrow">EXISTENCIAS REALES</p>
           <h1>{purchases ? "Compras" : "Inventario"}</h1>
@@ -89,11 +102,6 @@ export default function Inventory({
             onClick={() => setShowPurchasePlan(value => !value)}>
             {showPurchasePlan ? "Compras recibidas" : "Sugerencia de compras"}
           </AppButton>}
-          {!purchases && (
-            <AppButton className="secondary" iconKey="status.pending" onClick={() => setShowCuring(true)}>
-              Productos en curación
-            </AppButton>
-          )}
           {state.canWrite && (
             <>
               <AppButton
@@ -115,7 +123,6 @@ export default function Inventory({
               <AppButton className="secondary" onClick={()=>setForm("count")}>Conteo de inventario</AppButton>
             </>
           )}
-          {!purchases&&<AppButton className="secondary" onClick={()=>setForm("wall-to-wall")}>Levantamientos de inventario</AppButton>}
           <AppButton
             className="secondary"
             disabled={state.busy}
@@ -127,7 +134,7 @@ export default function Inventory({
             Actualizar
           </AppButton>
         </div>
-      </section>
+      </section>}
       {state.error && !form && (
         <p className="error" role="alert">
           <AppIcon name="status.error" />
@@ -246,84 +253,9 @@ export default function Inventory({
             )}
           </div>
         </section>
-      ) : (
-        <>
-          <section className="catalog">
-            <div className="toolbar">
-              <h2>Existencias</h2>
-              <SearchField
-                aria-label="Buscar existencias"
-                placeholder="Nombre, SKU, código de barras o clasificación"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-            {productionRead && curing.error && (
-              <p className="empty" role="status">No se pudieron consultar las unidades teóricas en curación.</p>
-            )}
-            <div className="table-wrap">
-              <ResponsiveTable>
-                <thead>
-                  <tr>
-                    <th>Artículo</th>
-                    <th>Físico</th>
-                    <th>En curación (registrado)</th>
-                    {productionRead && <th>En curación (teórico)</th>}
-                    <th>Reservado</th>
-                    <th>Disponible</th>
-                    <th>Unidad</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {curingProducts.map(([id, product]) => (
-                    <tr key={`curing-${id}`}>
-                      <td>{product.name}<small>Estimación por producto</small></td>
-                      <td>—</td>
-                      <td>—</td>
-                      <td data-sort-value={product.known ? product.total : undefined}>
-                        {product.known ? curingCount.format(product.total) : "Sin estimación"}
-                        {product.known > 0 && product.missing > 0 && <small>Total parcial</small>}
-                      </td>
-                      <td>—</td>
-                      <td>—</td>
-                      <td>ud</td>
-                    </tr>
-                  ))}
-                  {balances.map((r: Row) => (
-                    <tr key={r.item_kind + r.item_id}>
-                      <td>
-                        {r.name}
-                        <small>
-                          {r.sku || "Sin SKU"} ·{" "}
-                          {r.classification ? (
-                            <MaterialTypeLabel typeKey={r.classification} />
-                          ) : (
-                            "Producto"
-                          )}
-                        </small>
-                      </td>
-                      <td>{Number(r.on_hand)}</td>
-                      <td>{Number(r.blocked)}</td>
-                      {productionRead && <td>—</td>}
-                      <td>{Number(r.reserved)}</td>
-                      <td>
-                        <strong>{Number(r.available)}</strong>
-                      </td>
-                      <td>{r.unit}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </ResponsiveTable>
-              {!balances.length && !curingProducts.length && (
-                <p className="empty">
-                  No hay existencias para esta búsqueda. Recibe una compra o
-                  registra un ajuste inicial.
-                </p>
-              )}
-            </div>
-          </section>
-        </>
-      )}
+      ) : <InventoryStock balances={data.balances} variants={data.variants} minimums={minimums}
+        curingProducts={curingProducts} productionRead={productionRead} curingError={curing.error}
+        query={query} onQuery={setQuery} />}
     </>
   );
 }
