@@ -1,4 +1,7 @@
-import { MarginBadge } from "./MarginBadge";
+import { compactMoney as money } from "./commercial-compact";
+import { marginRange } from "./margins";
+import "./supply-planning.css";
+import { MarginBadge, useMarginRanges } from "./MarginBadge";
 import SearchSelect from "./SearchSelect";
 import { useEffect, useRef, useState } from "react";
 import { AppButton, AppIcon } from "./AppIcon";
@@ -7,7 +10,7 @@ import ResponsiveTable from "./ResponsiveTable";
 import MoneyInput from "./MoneyInput";
 import { SearchField } from "./PoolControls";
 import { request } from "./commerce";
-import { money, useOperation, type Row } from "./operations";
+import { useOperation, type Row } from "./operations";
 import { parseNumber } from "./sheet-model";
 import { weightRangeLabel } from "./variant-weights";
 import { pricesChanged, usePriceRefresh } from "./price-events";
@@ -116,6 +119,8 @@ export default function PriceLists({
     onDirty(dirty);
     return () => onDirty(false);
   }, [dirty, onDirty]);
+  const [quickFilter,setQuickFilter]=useState("all");
+  const marginRanges=useMarginRanges();
   const unitPriceFormat = new Intl.NumberFormat("es-GT", {
     style: "currency",
     currency: data.currency,
@@ -343,10 +348,10 @@ export default function PriceLists({
       );
       return;
     }
-    const targets = rows.filter((x) => x.variant),
+    const targets = gridRows.filter((x) => x.v).map((x) => x.r),
       start = targets.findIndex((x) => x.variant.id === r.variant.id);
     if (
-      start + lines.length > targets.length ||
+      start < 0 || start + lines.length > targets.length ||
       lines.some((s) => parseNumber(s) === null || parseNumber(s)! < 0)
     ) {
       state.setError(
@@ -369,6 +374,69 @@ export default function PriceLists({
       lines.length + " precios pegados. Revisa y guarda los cambios.",
     );
   }
+  const gridRows=rows.map(r=>{
+    const v = r.variant,
+      value = v ? current(r) : null;
+    const reference =
+      v &&
+      costs.catalog?.presentations?.find(
+        (p: Row) => p.id === v.id,
+      );
+    const previewReference =
+      list?.is_base && value
+        ? {
+            ...reference,
+            id: v?.id,
+            currency: data.currency,
+            price:
+              value.active && !value.delete
+                ? parseNumber(String(value.price))
+                : null,
+          }
+        : reference;
+    const estimate =
+      v &&
+      costs.company === company &&
+      costs.catalog &&
+      !costs.error
+        ? priceCost(
+            v,
+            costs.formulas,
+            costs.catalog,
+            previewReference,
+          )
+        : {
+            cost: null,
+            reason:
+              (costs.company === company && costs.error) ||
+              "Pendiente",
+            source: "",
+          };
+    const price =
+      value && !value.delete && value.active
+        ? parseNumber(String(value.price))
+        : null;
+    const measure = v ? presentationMeasure(v) : null;
+    const rate = price != null && measure ? price / measure.quantity : null;
+    const unitPrice = rate != null && Number.isFinite(rate) ? rate : null;
+    const costPerMeasure = estimate.cost != null && measure
+      ? estimate.cost / measure.quantity
+      : null;
+    const margin =
+      estimate.cost != null && price != null
+        ? price - estimate.cost
+        : null;
+    return {r,v,value,estimate,price,measure,unitPrice,costPerMeasure,margin};
+  }).filter(({r,v,value,estimate,price,margin})=>{
+    switch(quickFilter){
+      case "unpriced":return price==null;
+      case "uncosted":return estimate.cost==null;
+      case "low":return margin!=null&&price!=null&&price>0&&marginRange(margin/price*100,marginRanges)===marginRanges[0];
+      case "inactive":return !r.product.active||(v&&!v.active)||(value?.id&&!value.active);
+      default:return true;
+    }
+  });
+  const measureMoney=(value:number)=>unitPriceFormat.format(value).replace(/^GTQ\s*/,"Q");
   return (
     <section className="catalog additional-cost-settings price-lists">
       <div className="hierarchy-toolbar">
@@ -385,21 +453,17 @@ export default function PriceLists({
           </AppButton>
           <AppButton
             iconKey="action.refresh"
+            aria-label="Actualizar" title="Actualizar"
             className="secondary"
             disabled={state.busy}
             onClick={async () => {
               if (await discard()) state.run(load);
             }}
           >
-            Actualizar
+            ×
           </AppButton>
         </div>
       </div>
-      <p className="muted">
-        Precios de productos y variantes comerciales. La lista base se utiliza
-        en Fórmulas, Productos y Ventas. Los históricos conservan los importes
-        aplicados.
-      </p>
       {state.error && (
         <p role="alert" className="error">
           <AppIcon name="status.error" />
@@ -489,10 +553,12 @@ export default function PriceLists({
                   <AppButton
                     className="secondary"
                     iconKey="action.edit"
+                    aria-label="Editar lista" title="Editar lista"
                     onClick={() => editList(list)}
                   >
-                    Editar lista
+                    ×
                   </AppButton>
+                  <details className="commercial-details"><summary>Acciones de lista</summary>
                   <AppButton
                     className="secondary"
                     iconKey="action.delete"
@@ -501,6 +567,7 @@ export default function PriceLists({
                   >
                     Eliminar lista
                   </AppButton>
+                  </details>
                 </>
               )}
             </div>
@@ -512,31 +579,15 @@ export default function PriceLists({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <AppButton
-              iconKey="action.save"
-              disabled={
-                state.busy || !list?.active || !Object.keys(changes).length
-              }
-              onClick={saveGrid}
-            >
-              Guardar cambios
-            </AppButton>
-            {Object.keys(changes).length > 0 && (
-              <AppButton
-                className="secondary"
-                iconKey="action.cancel"
-                disabled={state.busy}
-                onClick={discard}
-              >
-                Descartar cambios
-              </AppButton>
-            )}
           </div>
-          <div className="table-wrap">
+          <div className="commercial-toggle supply-filters" role="group" aria-label="Filtros de precios">
+            {[["all","Todos"],["unpriced","Sin precio"],["uncosted","Sin costo"],["low","Margen bajo"],["inactive","Inactivos"]].map(([key,label])=><button type="button" key={key} className="secondary" aria-pressed={quickFilter===key} onClick={()=>setQuickFilter(key)}>{label}</button>)}
+          </div>
+          <div className="table-wrap supply-price-desktop">
             <ResponsiveTable
               onSortRows={(indexes) =>
                 setRowOrder(
-                  indexes.map((i) => rows[i].variant?.id || rows[i].product.id),
+                  indexes.map((i) => gridRows[i].v?.id || gridRows[i].r.product.id),
                 )
               }
             >
@@ -561,58 +612,7 @@ export default function PriceLists({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => {
-                  const v = r.variant,
-                    value = v ? current(r) : null;
-                  const reference =
-                    v &&
-                    costs.catalog?.presentations?.find(
-                      (p: Row) => p.id === v.id,
-                    );
-                  const previewReference =
-                    list?.is_base && value
-                      ? {
-                          ...reference,
-                          id: v?.id,
-                          currency: data.currency,
-                          price:
-                            value.active && !value.delete
-                              ? parseNumber(String(value.price))
-                              : null,
-                        }
-                      : reference;
-                  const estimate =
-                    v &&
-                    costs.company === company &&
-                    costs.catalog &&
-                    !costs.error
-                      ? priceCost(
-                          v,
-                          costs.formulas,
-                          costs.catalog,
-                          previewReference,
-                        )
-                      : {
-                          cost: null,
-                          reason:
-                            (costs.company === company && costs.error) ||
-                            "Pendiente",
-                          source: "",
-                        };
-                  const price =
-                    value && !value.delete && value.active
-                      ? parseNumber(String(value.price))
-                      : null;
-                  const measure = v ? presentationMeasure(v) : null;
-                  const rate = price != null && measure ? price / measure.quantity : null;
-                  const unitPrice = rate != null && Number.isFinite(rate) ? rate : null;
-                  const costPerMeasure = estimate.cost != null && measure
-                    ? estimate.cost / measure.quantity
-                    : null;
-                  const margin =
-                    estimate.cost != null && price != null
-                      ? price - estimate.cost
-                      : null;
+                {gridRows.map(({r,v,value,estimate,price,measure,unitPrice,costPerMeasure,margin}) => {
                   return (
                     <tr
                       key={v?.id || r.product.id}
@@ -632,7 +632,7 @@ export default function PriceLists({
                       <td>
                         {v ? (
                           <MoneyInput
-                            currency={data.currency}
+                            currency={data.currency} compact
                             aria-label={"Precio de " + v.name}
                             type="number"
                             min="0"
@@ -720,13 +720,13 @@ export default function PriceLists({
                       <td className="price-estimate" data-sort-value={costPerMeasure ?? ""}>
                         {costPerMeasure == null || !measure
                           ? "Pendiente"
-                          : <>{unitPriceFormat.format(costPerMeasure)} / {measure.unit}
+                          : <>{measureMoney(costPerMeasure)} / {measure.unit}
                               {measure.estimated && <small>Según peso promedio del rango</small>}</>}
                       </td>
                       <td className="price-estimate" data-sort-value={unitPrice ?? ""}>
                         {unitPrice == null || !measure
                           ? "Pendiente"
-                          : <>{unitPriceFormat.format(unitPrice)} / {measure.unit}
+                          : <>{measureMoney(unitPrice)} / {measure.unit}
                               {measure.estimated && <small>Según peso promedio del rango</small>}</>}
                       </td>
                       <td>
@@ -786,7 +786,7 @@ export default function PriceLists({
                     </tr>
                   );
                 })}
-                {!rows.length && (
+                {!gridRows.length && (
                   <tr>
                     <td colSpan={12}>No hay productos para esta búsqueda.</td>
                   </tr>
@@ -794,14 +794,45 @@ export default function PriceLists({
               </tbody>
             </ResponsiveTable>
           </div>
-          <small>
-            Costo por unidad de la fórmula vinculada: materias primas, empaque,
-            insumos y costos adicionales. Mano de obra y publicidad usan el
-            precio de la lista base. La diferencia se actualiza al editar el
-            precio. Editar una celda no crea registros hasta guardar. Puedes
-            pegar una columna de precios desde Excel. Los precios con historial
-            pueden desactivarse, pero no eliminarse.
-          </small>
+          <div className="supply-price-mobile">{gridRows.map(({r,v,value,estimate,price,measure,unitPrice,costPerMeasure,margin})=><article className="commercial-card" key={v?.id||r.product.id}>
+            <strong>{r.product.name}</strong><small>{[v?.sku||r.product.sku,v&&variantLabel(v)].filter(Boolean).join(" · ")}</small>
+            <div className="supply-price-metrics"><label>Precio {v?<MoneyInput compact currency={data.currency} aria-label={"Precio de "+v.name}
+              min="0" value={value!.price} placeholder="Pendiente" disabled={state.busy||!list?.active||value!.delete}
+              onPaste={e=>paste(e,r)} onChange={e=>edit(r,{price:e.target.value,active:!value!.id||value!.active})}/>:"—"}</label>
+              <label>Costo <strong>{money(estimate.cost,data.currency)}</strong></label>
+              <label>Margen <MarginBadge value={price!=null&&price>0&&margin!=null?margin/price*100:null}/></label></div>
+            <small>Diferencia {money(margin,data.currency)}{measure&&<> · Costo {costPerMeasure==null?"—":measureMoney(costPerMeasure)} / {measure.unit} · Venta {unitPrice==null?"—":measureMoney(unitPrice)} / {measure.unit}</>}</small>
+            <details className="commercial-details"><summary>Detalles del precio</summary>
+              <p>{[v&&weightRangeLabel(v),estimate.reason||estimate.source].filter(Boolean).join(" · ")}</p>
+              {estimate.manufacturingCost!=null&&<small>Fabricación {money(estimate.manufacturingCost,data.currency)} · Peso promedio {estimate.midpoint} g</small>}
+              {estimate.expenses!=null&&<small>Gastos adicionales {money(estimate.expenses,data.currency)}</small>}
+              {margin!=null&&estimate.cost>0&&<small>Recargo sobre costo {(margin/estimate.cost*100).toFixed(2)} %</small>}
+              {v?<label>Estado <select value={value!.active?"active":"inactive"} disabled={state.busy||!list?.active||value!.delete||(!value!.id&&value!.price==="")} onChange={e=>edit(r,{active:e.target.value==="active"})}><option value="active">Activo</option><option value="inactive">{!value!.id&&value!.price===""?"Pendiente":"Inactivo"}</option></select></label>:
+                r.product.active&&<AppButton className="secondary" onClick={()=>setVariantProduct(r.product)}>Crear variante</AppButton>}
+              {v&&(value!.id||changes[v.id])&&<AppButton className="secondary" disabled={state.busy||!list?.active} onClick={()=>deleteEntry(r)}>{value!.delete?"Conservar precio":"Eliminar precio"}</AppButton>}
+            </details>
+          </article>)}{!gridRows.length&&<p>No hay productos para estos filtros.</p>}</div>
+          <div className="supply-footer">
+            <AppButton
+              iconKey="action.save"
+              disabled={
+                state.busy || !list?.active || !Object.keys(changes).length
+              }
+              onClick={saveGrid}
+            >
+              Guardar cambios
+            </AppButton>
+            {Object.keys(changes).length > 0 && (
+              <AppButton
+                className="secondary"
+                iconKey="action.cancel"
+                disabled={state.busy}
+                onClick={discard}
+              >
+                Descartar cambios
+              </AppButton>
+            )}
+          </div>
         </>
       )}
       {variantProduct && (

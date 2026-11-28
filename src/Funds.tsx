@@ -1,10 +1,12 @@
+import { compactMoney as displayMoney } from "./commercial-compact";
+import "./supply-planning.css";
 import { useEffect, useState, type FormEvent } from "react";
 import { AppButton, AppIcon } from "./AppIcon";
 import { confirmAction } from "./ConfirmDialog";
 import { supabase as db } from "./client";
 import { salesWorklist } from "./commerce";
 import { operationFinished, operationStarted } from "./navigation-protection";
-import { keyedRequest, money, today, type Row } from "./operations";
+import { keyedRequest, today, type Row } from "./operations";
 import ResponsiveTable from "./ResponsiveTable";
 import { openSaleDocument } from "./SaleDocument";
 
@@ -94,7 +96,7 @@ export default function Funds({ company }: { company: string }) {
     void run(async () => {
       if (withdrawingAll && !await confirmAction(
         "Se registrará un gasto por el saldo completo de cada fondo con saldo positivo. Total: " +
-          withdrawalTotals.map(({ amount, currency }) => money(amount, currency)).join(" · "),
+          withdrawalTotals.map(({ amount, currency }) => displayMoney(amount, currency)).join(" · "),
         { title: "Confirmar retiro total", confirmText: "Registrar retiro total", danger: true },
       )) return;
       operationStarted();
@@ -128,15 +130,24 @@ export default function Funds({ company }: { company: string }) {
     });
   }
 
+  const closeEntry=()=>{setEntry(initialEntry());setMode("");};
+  const fundAction=(kind:"expense"|"transfer",fund?:Row)=>{
+    setEntry({...initialEntry(),origin:fund?fundId(fund):""});setMode(kind);
+  };
+  const fundHistory=(fund:Row)=>{
+    const next={...initialFilters,fund:fundId(fund)};
+    setFilters(next);setShowHistory(true);void run(()=>load(next,0,true));
+  };
   return <>
-    <section className="intro">
+    <section className="supply-heading funds-compact-heading">
       <h1><AppIcon name="module.funds" /> Fondos</h1>
+      <AppButton className="secondary" iconKey="action.refresh" aria-label="Actualizar" disabled={busy} onClick={()=>run(()=>load())}>×</AppButton>
+      <div className="form-wide funds-totals">{currencies.map(currency=><strong key={currency}>{displayMoney(balances.filter(fund=>fund.currency===currency).reduce((sum,fund)=>sum+Number(fund.balance),0),currency)}{currencies.length>1?" · "+currency:""}</strong>)}</div>
       <div className="actions">
-        <AppButton iconKey="action.add" disabled={busy || !balances.length || !!mode} onClick={() => setMode("expense")}>Registrar salida</AppButton>
-        <AppButton className="secondary" disabled={busy || !withdrawable.length || !!mode}
+        <AppButton iconKey="action.add" disabled={busy || !balances.length || !!mode} onClick={() => fundAction("expense")}>Registrar salida</AppButton>
+        <AppButton className="secondary" iconKey="action.back" disabled={busy || !withdrawable.length || !!mode}
           onClick={() => setMode("withdraw_all")}>Retirar todos los fondos</AppButton>
-        <AppButton className="secondary" iconKey="control.sort" disabled={busy || !balances.some((a) => balances.some((b) => a !== b && a.currency === b.currency)) || !!mode} onClick={() => setMode("transfer")}>Transferir entre fondos</AppButton>
-        <AppButton className="secondary" disabled={busy} onClick={() => run(() => load())}>Actualizar</AppButton>
+        <AppButton className="secondary" iconKey="control.sort" disabled={busy || !balances.some((a) => balances.some((b) => a !== b && a.currency === b.currency)) || !!mode} onClick={() => fundAction("transfer")}>Transferir entre fondos</AppButton>
         <AppButton className="secondary" iconKey={showHistory ? "action.back" : "action.history"}
           disabled={busy || !!mode} aria-expanded={showHistory} onClick={() => {
             setShowHistory(!showHistory);
@@ -148,20 +159,22 @@ export default function Funds({ company }: { company: string }) {
     </section>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {mode && <section className="catalog">
-      <div className="catalog-head"><h2>{withdrawingAll ? "Retirar todos los fondos" : mode === "transfer" ? "Transferir entre fondos" : "Registrar salida"}</h2></div>
+    {mode && <div className="overlay commercial-overlay"><section className="modal commercial-dialog" role="dialog" aria-modal="true" aria-label="Movimiento de fondos">
+      <header className="commercial-header"><h2>{withdrawingAll ? "Retirar todos los fondos" : mode === "transfer" ? "Transferir entre fondos" : "Registrar salida"}</h2>
+      <AppButton className="secondary" iconKey="action.cancel" aria-label="Cerrar" disabled={busy} onClick={closeEntry}>×</AppButton></header>
+      <div className="commercial-body">{error&&<p role="alert" className="error">{error}</p>}
       {withdrawingAll && <>
         <ResponsiveTable showAllMobileFields>
           <thead><tr><th>Fondo</th><th>Monto a retirar</th></tr></thead>
           <tbody>{withdrawable.map((fund) => <tr key={fundId(fund)}>
             <td>{fund.fund_name}</td>
-            <td data-sort-value={fund.balance}>{money(fund.balance, fund.currency)} · {fund.currency}</td>
+            <td data-sort-value={fund.balance}>{displayMoney(fund.balance, fund.currency)} · {fund.currency}</td>
           </tr>)}</tbody>
         </ResponsiveTable>
         <p><strong>Total a retirar</strong> {withdrawalTotals.map(({ amount, currency }) =>
-          money(amount, currency) + " " + currency).join(" · ") || "Sin saldos positivos"}</p>
+          displayMoney(amount, currency) + " " + currency).join(" · ") || "Sin saldos positivos"}</p>
       </>}
-      <form className="form-grid" onSubmit={save} aria-busy={busy}>
+      <form id="fund-movement" className="commercial-fields" onSubmit={save} aria-busy={busy}>
         {!withdrawingAll && <><label>{mode === "transfer" ? "Fondo de origen" : "Fondo"}
           <select required value={entry.origin} onChange={(e) => setEntry({ ...entry, origin: e.target.value, destination: "" })}>
             <option value="">Seleccionar</option>
@@ -179,25 +192,20 @@ export default function Funds({ company }: { company: string }) {
         <label>Fecha<input required type="date" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} /></label></>}
         <label>Concepto<input required maxLength={500} value={entry.description} onChange={(e) => setEntry({ ...entry, description: e.target.value })} /></label>
         <label>Referencia opcional<input maxLength={200} value={entry.reference} onChange={(e) => setEntry({ ...entry, reference: e.target.value })} /></label>
-        <div className="actions"><AppButton type="submit" disabled={busy || (withdrawingAll && !withdrawable.length)}>
-          {withdrawingAll ? "Registrar gasto total" : "Guardar"}
-        </AppButton>
-          <AppButton className="secondary" disabled={busy} onClick={() => { setEntry(initialEntry()); setMode(""); }}>Cancelar</AppButton></div>
-      </form>
-    </section>}
+      </form></div>
+      <footer className="commercial-footer"><AppButton className="secondary" disabled={busy} onClick={closeEntry}>Cancelar</AppButton>
+        <AppButton type="submit" form="fund-movement" disabled={busy||(withdrawingAll&&!withdrawable.length)}>{withdrawingAll?"Registrar gasto total":"Guardar"}</AppButton>
+      </footer>
+    </section></div>}
     {!showHistory && <section className="catalog funds-report funds-balance-summary">
-      <div className="catalog-head"><h2>Resumen de fondos</h2></div>
-      <ResponsiveTable className="fund-balance-table">
-        <thead><tr><th>Fondo</th><th>Saldo</th></tr></thead>
-        <tbody>{balances.map((fund) => <tr key={fundId(fund)}>
-          <td>{fund.fund_name} · {fund.currency}</td>
-          <td data-sort-value={fund.balance}>{money(fund.balance, fund.currency)}</td>
-        </tr>)}</tbody>
-        <tfoot>{currencies.map((currency) => <tr key={currency}>
-          <th scope="row">Total general · {currency}</th>
-          <td>{money(balances.filter((fund) => fund.currency === currency).reduce((sum, fund) => sum + Number(fund.balance), 0), currency)}</td>
-        </tr>)}</tfoot>
-      </ResponsiveTable>
+      <div className="fund-compact-list">{balances.map(fund=><details key={fundId(fund)}>
+        <summary><span><strong>{fund.fund_name}</strong><strong className={Number(fund.balance)>0?"fund-amount-positive":Number(fund.balance)<0?"fund-amount-negative":"fund-amount-zero"}>{displayMoney(fund.balance,fund.currency)}</strong></span></summary>
+        <div className="actions">
+          <AppButton className="secondary" disabled={busy||!!mode} onClick={()=>fundAction("expense",fund)}>Registrar salida</AppButton>
+          <AppButton className="secondary" disabled={busy||!!mode||!balances.some(b=>b.currency===fund.currency&&fundId(b)!==fundId(fund))} onClick={()=>fundAction("transfer",fund)}>Transferir</AppButton>
+          <AppButton className="secondary" disabled={busy||!!mode} onClick={()=>fundHistory(fund)}>Historial</AppButton>
+        </div>
+      </details>)}</div>
       {!balances.length && <p className="muted">Aún no hay fondos con movimientos.</p>}
     </section>}
     {showHistory && <section className="catalog funds-report">
@@ -224,7 +232,7 @@ export default function Funds({ company }: { company: string }) {
           <td>{row.document_number != null ? "#" + row.document_number : row.reference || "—"}</td>
           <td>{row.customer_name || "—"}</td><td>{row.product_name || "—"}</td>
           <td>{historyFundName(row.fund_name)}</td><td>{row.description}</td>
-          <td>{row.kind === "pending" ? "Pendiente" : money(row.amount, row.currency)}</td>
+          <td>{row.kind === "pending" ? "Pendiente" : displayMoney(row.amount, row.currency)}</td>
           <td><AppButton className="secondary" onClick={() => setDetail(row)}>Ver detalle</AppButton></td>
         </tr>)}</tbody>
       </ResponsiveTable>}
@@ -237,7 +245,7 @@ export default function Funds({ company }: { company: string }) {
     {detail && <div className="modal-backdrop"><section className="modal funds-report" role="dialog" aria-modal="true" aria-label="Detalle del movimiento">
       <h2>{labels[detail.kind]} · {historyFundName(detail.fund_name)}</h2>
       <p>{detail.description} · {detail.occurred_on}</p>
-      {detail.kind !== "pending" && <p>{money(detail.amount, detail.currency)}</p>}
+      {detail.kind !== "pending" && <p>{displayMoney(detail.amount, detail.currency)}</p>}
       {detail.reference && <p>Referencia · {detail.reference}</p>}
       {detail.detail?.reasons?.map((reason: string) => <p key={reason}>{reason}</p>)}
       {detail.detail?.counterpart && <p>{detail.amount < 0 ? "Destino" : "Origen"} · {detail.detail.counterpart}</p>}

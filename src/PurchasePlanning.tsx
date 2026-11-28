@@ -1,3 +1,4 @@
+import SupplySuggestions from "./SupplySuggestions";
 import { useEffect, useState } from "react";
 import { AppButton } from "./AppIcon";
 import { confirmAction } from "./ConfirmDialog";
@@ -64,7 +65,7 @@ export default function PurchasePlanning({ company, catalog, refresh }: {
     (filter === "all" || (filter === "purchased" ? line.purchased : !line.purchased)) &&
     [line.material, line.sku, line.supplier, line.notes].join(" ").toLocaleLowerCase("es-GT").includes(query.toLocaleLowerCase("es-GT")),
   );
-  return <section className="catalog">
+  return <><SupplySuggestions company={company} catalog={catalog} refresh={refresh} onPlanSaved={load}/><section className="catalog">
     <div className="catalog-head">
       <h2>Orden de compra</h2>
       {state.canWrite && <AppButton disabled={state.busy} onClick={() => open()}>Agregar materiales</AppButton>}
@@ -166,5 +167,5 @@ export default function PurchasePlanning({ company, catalog, refresh }: {
         </form>
       </section>
     </div>}
-  </section>;
+  </section></>;
 }

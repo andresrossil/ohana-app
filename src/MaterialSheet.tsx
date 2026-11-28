@@ -1,3 +1,5 @@
+import { compactMoney } from "./commercial-compact";
+import "./supply-planning.css";
 import ResponsiveTable from "./ResponsiveTable";
 import { pricesChanged } from "./price-events";
 import { money } from "./operations";
@@ -1071,7 +1073,7 @@ export default function MaterialSheet({
     </tr>
   );
   return (
-    <section className={`sheet-panel ${importing ? "sheet-import" : ""}`}>
+    <section className={`sheet-panel ${importing ? "sheet-import" : "sheet-for-mobile-cards"}`}>
       {importing ? (
         <div className="import-heading">
           <div>
@@ -1114,10 +1116,10 @@ export default function MaterialSheet({
                   ? "Presentaciones, proveedores y precios del material"
                   : "Materiales · hoja de trabajo"}
               </h2>
-              <p>
-                Una fila por presentación. Selecciona una celda y pega desde
-                Excel. Arrastra o usa Mayús + clic para seleccionar un rango.
-              </p>
+              <details className="commercial-details"><summary>Ayuda de edición masiva</summary><p>
+                Una fila por presentación. Selecciona una celda y pega desde Excel.
+                Arrastra o usa Mayús + clic para seleccionar un rango.
+              </p></details>
             </div>
             <AppButton className="secondary" onClick={() => void copyAll()}>
               Copiar tabla
@@ -1166,6 +1168,7 @@ export default function MaterialSheet({
           </div>
         </>
       )}
+      {!importing&&<details className="commercial-details"><summary>Filtros avanzados</summary>
       {!importing && (
         <CatalogFilters
           classification={classification}
@@ -1193,6 +1196,43 @@ export default function MaterialSheet({
           </span>}
         </div>
       )}
+      </details>}
+      {!importing&&!loading&&<div className="material-sheet-cards">{viewRows.map((r,ri)=>{
+        if(!visibleRow(r))return null;
+        const calc=result(r);
+        const material=materials.find(m=>m.id===(materialId||r.materialId)||normalize(m.name)===normalize(r.cells[2]));
+        const base=units.find(u=>u.id===material?.unit_id);
+        const presentationUnit=findUnit(r.cells[5],units);
+        const factor=base&&presentationUnit&&base.dimension===presentationUnit.dimension
+          ?Number(base.base_factor)/Number(presentationUnit.base_factor):null;
+        const cost=calc.current!=null&&factor!=null?calc.current*factor:null;
+        const previousCost=calc.previousUnit!=null&&factor!=null?calc.previousUnit*factor:null;
+        const field=(logical:number,label=columns[logical])=>{
+          const position=visualOrder.indexOf(logical);
+          if(!editable(position))return <small key={logical}>{label} · {value(r,position)||"—"}</small>;
+          const props={value:value(r,position),disabled:busy,onChange:(event:React.ChangeEvent<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>)=>change(ri,position,event.target.value)};
+          return <label key={logical}>{label}{logical===14||logical===15?<SearchSelect {...props}>{selectOptions(logical,props.value)}</SearchSelect>:
+            logical===7?<MoneyInput compact {...props} currency={r.currency||currency} min="0"/>:
+            logical===6?<AutoTextarea {...props}/>:
+            <input {...props} list={logical===0?"sheet-suppliers":logical===5?"sheet-units":undefined}
+              type={logical===12?"date":"text"} inputMode={logical===4?"decimal":undefined}/>}</label>;
+        };
+        return <article className="commercial-card" key={r.key}>
+          <strong>{[!materialId&&r.cells[2],r.cells[0]].filter(Boolean).join(" · ")||"Nueva presentación"}</strong>
+          <div className="supply-fields">
+            {(!materialId||!r.cells[2])&&field(2,"Material")}{field(0,"Proveedor")}{field(4,"Cantidad de compra")}{field(5,"Unidad de compra")}
+            {field(7,"Precio de presentación")}{field(12,"Fecha de consulta")}
+          </div>
+          <p className="supply-stats"><small>Por {base?.symbol||"unidad base"} {compactMoney(cost,r.currency)}</small>
+            <small>Anterior comparable {compactMoney(previousCost,r.currency)}</small><VsIcon variation={calc.variation} noPrevious={calc.previousDisplay===null}/></p>
+          {r.dirty&&validate(r).length>0&&<p className="error">{validate(r).join(" · ")}</p>}
+          <details className="commercial-details"><summary>Datos adicionales</summary><div className="supply-fields">
+            {field(3,"Capacidad")}{field(1,"Otro nombre")}{field(16,"Código de barras")}{field(6,"Observaciones")}
+            {field(11,"Proveedor anterior")}{calc.unknown&&<small>Referencia anterior sin comparación {compactMoney(calc.previousDisplay,r.currency)}</small>}{[13,14,15].map(c=>field(c))}
+          </div></details>
+          {!r.id&&canWrite&&<AppButton className="secondary" onClick={()=>setRows(old=>old.filter(row=>row.key!==r.key))}>Quitar fila</AppButton>}
+        </article>;
+      })}</div>}
       {notice && (
         <p role="status" className="sheet-notice">
           <AppIcon name="status.info" />
@@ -1400,7 +1440,7 @@ export default function MaterialSheet({
                               />
                             ) : [7, 10].includes(visualOrder[ci]) ? (
                               <MoneyInput
-                                currency={r.currency || currency}
+                                currency={r.currency || currency} compact
                                 min="0"
                                 data-row={ri}
                                 data-col={ci}

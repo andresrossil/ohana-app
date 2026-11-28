@@ -1,3 +1,5 @@
+import MaterialTabs, { type MaterialTab } from "./MaterialTabs";
+import "./supply-planning.css";
 import Dashboard from "./Dashboard";
 import MoneyInput from "./MoneyInput";
 import MaterialsCatalog from "./MaterialsCatalog";
@@ -112,6 +114,13 @@ function App() {
       ? "checking"
       : null,
   );
+  const [materialTab,setMaterialTab]=useState<MaterialTab>("General");
+  const [materialDirty,setMaterialDirty]=useState(false);
+  useEffect(()=>{setMaterialTab("General");setMaterialDirty(false);},[edit?.id]);
+  const closeMaterial=async()=>{
+    if((materialDirty||sheetDirty)&&!await confirmAction("¿Cerrar la ficha y descartar los cambios pendientes?"))return;
+    setEdit(undefined);
+  };
   const [sheetView, setSheetView] = useState(false),
     [sheetDirty, setSheetDirty] = useState(false);
   const [importOpen, setImportOpen] = useState(false),
@@ -394,6 +403,20 @@ function App() {
       );
       return;
     }
+    if(tab==="raw_materials"){
+      const fields=[...e.currentTarget.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>("input,select,textarea")];
+      const invalid=fields.find(field=>field.willValidate&&!field.validity.valid);
+      if(invalid){const panel=invalid.closest<HTMLElement>("[data-material-tab]");
+        if(panel)setMaterialTab(panel.dataset.materialTab as MaterialTab);
+        requestAnimationFrame(()=>invalid.reportValidity());
+        return;
+      }
+      const materialData=new FormData(e.currentTarget);
+      const minimum=materialData.get("minimum_stock"),maximum=materialData.get("maximum_stock");
+      if(minimum!==""&&maximum!==""&&Number(maximum)<Number(minimum)){
+        setMaterialTab("Inventario");setError("El máximo debe ser igual o superior al mínimo.");return;
+      }
+    }
     setBusy(true);
     setError("");
     const f = new FormData(e.currentTarget);
@@ -439,7 +462,8 @@ function App() {
       setError(result.error.message);
     }
     else {
-      setEdit(undefined);
+      if(tab!=="raw_materials"||!sheetDirty)setEdit(undefined);
+      setMaterialDirty(false);
       await load();
     }
     setBusy(false);
@@ -743,7 +767,7 @@ function App() {
         <main className={["dashboard", "materials", "products"].includes(section) ? "dashboard-main" : undefined}>
           {section!=="customers"&&section!=="suppliers"&&<header className={["sales","order-preparation","settlements"].includes(section)?"commercial-route":undefined}>
             <span>OHANA / {sectionTitle.toUpperCase()}</span>
-            <span className="badge">
+            <span className="badge" hidden={accessLabel==="Acceso de edición"}>
               {accessLabel}
             </span>
           </header>}
@@ -1472,17 +1496,49 @@ function App() {
             onDirty={setSheetDirty}
           />
         )}
-        {edit !== undefined && !(tab === "raw_materials" && edit === null) && (
+        {tab==="raw_materials"&&edit?.id&&<div className="overlay commercial-overlay">
+          <section role="dialog" aria-modal="true" aria-label="Ficha del material" className="modal commercial-dialog"
+            data-navigation-dirty={materialDirty||sheetDirty}>
+            <header className="commercial-header"><div><h2>{edit.name}</h2>{edit.sku&&<small>{edit.sku}</small>}</div>
+              <AppButton className="secondary" aria-label="Cerrar" iconKey="action.cancel" disabled={busy} onClick={closeMaterial}>×</AppButton>
+            </header>
+            <MaterialTabs value={materialTab} onChange={setMaterialTab}/>
+            <div className="commercial-body">
+              {error&&<p className="error" role="alert">{error}</p>}
+              <form id="material-master" data-dirty-managed onChange={()=>setMaterialDirty(true)} onSubmit={save} noValidate>
+                <div role="tabpanel" aria-label="General" data-material-tab="General" hidden={materialTab!=="General"} className="commercial-fields">
+                  {input("name","Nombre","text",true)}
+                  <CatalogFields key={edit.id} company={company} kind="material" item={edit} origins={data.catalog_origins}/>
+                  {select("unit_id","Unidad base",data.units,true)}
+                  <label>Estado<SearchSelect name="active" defaultValue={String(edit.active)}><option value="true">Activo</option><option value="false">Archivado</option></SearchSelect></label>
+                </div>
+                <div role="tabpanel" aria-label="Inventario" data-material-tab="Inventario" hidden={materialTab!=="Inventario"} className="commercial-fields">
+                  <p className="form-wide">Unidad de inventario · {data.units.find(unit=>unit.id===edit.unit_id)?.symbol||"—"}</p>
+                  <label>Inventario mínimo<input name="minimum_stock" type="number" min="0" max="999999999999999" step="any" defaultValue={edit.minimum_stock??""}/></label>
+                  <label>Inventario máximo<input name="maximum_stock" type="number" min="0" max="999999999999999" step="any" defaultValue={edit.maximum_stock??""}/></label>
+                </div>
+                <div role="tabpanel" aria-label="Otros" data-material-tab="Otros" hidden={materialTab!=="Otros"} className="commercial-fields">
+                  <MaterialPhoto path={edit.photo_path} name={edit.name} onChange={()=>setMaterialDirty(true)}/>
+                  <label>Notas<AutoTextarea name="notes" defaultValue={edit.notes||""}/></label>
+                </div>
+              </form>
+              <div role="tabpanel" aria-label="Compras" hidden={materialTab!=="Compras"}>
+                <MaterialSheet key={edit.id} materialId={edit.id} company={company} currency={activeCompany?.currency||"GTQ"}
+                  canWrite={canWrite} catalog={data} onSaved={load} onDirty={setSheetDirty}/>
+              </div>
+            </div>
+            <footer className="commercial-footer"><AppButton className="secondary" disabled={busy} onClick={closeMaterial}>Cancelar</AppButton>
+              <AppButton type="submit" form="material-master" disabled={busy||!canWrite||!materialDirty}>Guardar material</AppButton>
+            </footer>
+          </section>
+        </div>}
+        {edit !== undefined && tab !== "raw_materials" && (
           <div className="overlay">
             <section
               role="dialog"
               aria-modal="true"
               aria-label="Editar catálogo"
-              className={
-                tab === "raw_materials" && edit?.id
-                  ? "modal material-editor-modal"
-                  : "modal"
-              }
+              className="modal"
             >
               <AppButton
                 className="close"
@@ -1496,21 +1552,6 @@ function App() {
               <h2>{edit ? "Editar registro" : "Un nuevo comienzo"}</h2>
               <form onSubmit={save} aria-busy={busy}>
                 {input("name", "Nombre", "text", true)}
-                {tab === "raw_materials" && (
-                  <>
-                    <CatalogFields
-                      key={edit?.id || "new"}
-                      company={company}
-                      kind="material"
-                      item={edit}
-                      origins={data.catalog_origins}
-                    />
-                    {select("unit_id", "Unidad base", data.units, !!edit)}
-                    <label>Inventario mínimo · opcional<input name="minimum_stock" type="number" min="0" max="999999999999999" step="any" defaultValue={edit?.minimum_stock??""}/><small>En la unidad de inventario seleccionada.</small></label>
-                    <label>Inventario máximo · opcional<input name="maximum_stock" type="number" min="0" max="999999999999999" step="any" defaultValue={edit?.maximum_stock??""}/><small>En la unidad de inventario seleccionada.</small></label>
-                    <MaterialPhoto path={edit?.photo_path} name={edit?.name} />
-                  </>
-                )}
                 {tab === "suppliers" && (
                   <>
                     {input("contact", "Contacto")}
@@ -1598,7 +1639,7 @@ function App() {
                     </p>
                   </>
                 )}
-                {(tab === "raw_materials" || tab === "suppliers") && (
+                {tab === "suppliers" && (
                   <label>
                     Notas
                     <AutoTextarea
@@ -1626,18 +1667,6 @@ function App() {
                   {busy ? "Guardando…" : "Guardar"}
                 </AppButton>
               </form>
-              {tab === "raw_materials" && edit?.id && (
-                <MaterialSheet
-                  key={edit.id}
-                  materialId={edit.id}
-                  company={company}
-                  currency={activeCompany?.currency || "GTQ"}
-                  canWrite={canWrite}
-                  catalog={data}
-                  onSaved={load}
-                  onDirty={setSheetDirty}
-                />
-              )}
             </section>
           </div>
         )}

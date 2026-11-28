@@ -50,6 +50,7 @@ export function MarginProvider({
     </Context.Provider>
   );
 }
+export const useMarginRanges = () => useContext(Context);
 export function MarginBadge({ value }: { value: number | null }) {
   const ranges = useContext(Context),
     r = marginRange(value, ranges);

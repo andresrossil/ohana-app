@@ -87,7 +87,7 @@ export default function Inventory({
         <div className="actions">
           {purchases && <AppButton className="secondary" iconKey={showPurchasePlan ? "action.back" : "action.add"}
             onClick={() => setShowPurchasePlan(value => !value)}>
-            {showPurchasePlan ? "Compras recibidas" : "Orden de compra"}
+            {showPurchasePlan ? "Compras recibidas" : "Sugerencia de compras"}
           </AppButton>}
           {!purchases && (
             <AppButton className="secondary" iconKey="status.pending" onClick={() => setShowCuring(true)}>

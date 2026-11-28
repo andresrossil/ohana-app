@@ -1,3 +1,6 @@
+import MaterialTabs, { type MaterialTab } from "./MaterialTabs";
+import "./supply-planning.css";
+import { compactMoney as formatMoney } from "./commercial-compact";
 import { scrollCompactFormToStart, useCompactFormViewport } from "./compact-form-viewport";
 import { pricesChanged } from "./price-events";
 import MoneyInput from "./MoneyInput";
@@ -133,7 +136,7 @@ export default function MaterialCreateForm({
         <label>
           {label}
           <MoneyInput
-            currency={currency}
+            currency={currency} compact
             name={"material_cell_" + index}
             data-validation-field={"material_cell_" + index}
             value={row.cells[index]}
@@ -168,6 +171,7 @@ export default function MaterialCreateForm({
       </label>
     );
   };
+  const [materialTab,setMaterialTab]=useState<MaterialTab>("General");
   async function save(form: HTMLFormElement) {
     if (submitting.current || saved || state.busy || !state.canWrite) return;
     const fields = [...form.querySelectorAll<Field>("input, textarea, select")].filter((field) => field.willValidate);
@@ -202,6 +206,11 @@ export default function MaterialCreateForm({
     if (catalog.raw_materials.some((m) => normalize(m.name) === normalize(draft.cells[2]))) {
       issues.push("Este material ya existe. Ábrelo desde el catálogo para editarlo o agregar presentaciones.");
     }
+    const minimum=String(data.get("minimum_stock")??""),maximum=String(data.get("maximum_stock")??"");
+    if(minimum&&maximum&&Number(maximum)<Number(minimum)){
+      const field=fields.find(field=>field.name==="maximum_stock");
+      if(field)addError(field,"El máximo debe ser igual o superior al mínimo.");
+    }
     const unassigned: string[] = [];
     for (const issue of issues) {
       const key = validationField(issue);
@@ -219,6 +228,8 @@ export default function MaterialCreateForm({
         }
       }
       const first = fields.find((field) => errors.has(field));
+      const panel=first?.closest<HTMLElement>("[data-material-tab]");
+      if(panel)setMaterialTab(panel.dataset.materialTab as MaterialTab);
       requestAnimationFrame(() => {
         const target = first?.hidden ? first.parentElement?.querySelector("button") : first;
         target?.focus({ preventScroll: true });
@@ -310,6 +321,7 @@ export default function MaterialCreateForm({
           <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel"
             aria-label="Cerrar formulario" title="Cerrar formulario" disabled={state.busy} onClick={close} />
         </div>
+        <MaterialTabs value={materialTab} onChange={setMaterialTab}/>
         <form className="compact-form" noValidate data-dirty-managed aria-busy={state.busy}
           onChange={(event) => {
             setDirty(true);
@@ -328,7 +340,7 @@ export default function MaterialCreateForm({
           </p>
         )}
         {state.notice && <p role="status">{state.notice}</p>}
-          <FormSection title="Información general" icon="status.info" initiallyOpen>
+          <div role="tabpanel" aria-label="General" data-material-tab="General" hidden={materialTab!=="General"}>
           <fieldset className="compact-form-grid" disabled={disabled}>
             <label>
               Nombre del material *
@@ -341,14 +353,17 @@ export default function MaterialCreateForm({
               />
             </label>
             {textField(1, "Otro nombre")}
+          </fieldset>
+          </div>
+          <div role="tabpanel" aria-label="Otros" data-material-tab="Otros" hidden={materialTab!=="Otros"}><fieldset className="compact-form-grid" disabled={disabled}>
             <MaterialPhoto compact onChange={() => setDirty(true)} />
             <label className="form-wide">
               Notas del material
               <textarea name="notes" rows={2} maxLength={5000} />
             </label>
           </fieldset>
-          </FormSection>
-          <FormSection title="Identificación y organización" icon="action.barcode">
+          </div>
+          <div role="tabpanel" aria-label="Identificación" data-material-tab="General" hidden={materialTab!=="General"}>
             <fieldset className="compact-form-grid" disabled={disabled}>
             <CatalogFields
               company={company}
@@ -356,8 +371,8 @@ export default function MaterialCreateForm({
               origins={catalog.catalog_origins || []}
             />
             </fieldset>
-          </FormSection>
-          <FormSection title="Proveedor y presentación" icon="module.suppliers">
+          </div>
+          <div role="tabpanel" aria-label="Compras" data-material-tab="Compras" hidden={materialTab!=="Compras"}>
           <fieldset className="compact-form-grid" disabled={disabled}>
             <label>
               Proveedor
@@ -420,14 +435,13 @@ export default function MaterialCreateForm({
               />
             </label>
           </fieldset>
-          </FormSection>
-          <FormSection title="Precio e historial" icon="module.prices">
+
           <fieldset className="compact-form-grid" disabled={disabled}>
             {textField(7, "Precio de la presentación", "number")}
             {textField(12, "Fecha de consulta", "date")}
             <div className="form-wide dashboard-surface compact-form-grid compact-price-summary" aria-live="polite">
               <div><small>Precio actual por unidad</small><strong>
-                {computed.current == null ? "Pendiente" : money(computed.current, currency)}
+                {computed.current == null ? "Pendiente" : formatMoney(computed.current, currency)}
                 {computed.current != null && row.cells[5] ? ` / ${row.cells[5]}` : ""}
               </strong></div>
               <div><small>Comparación VS</small><div className="material-create-vs">
@@ -485,8 +499,8 @@ export default function MaterialCreateForm({
             </FormSection>
             </div>
           </fieldset>
-          </FormSection>
-          <FormSection title="Inventario" icon="module.inventory">
+          </div>
+          <div role="tabpanel" aria-label="Inventario" data-material-tab="Inventario" hidden={materialTab!=="Inventario"}>
             <fieldset className="compact-form-grid" disabled={disabled}>
               <label>Inventario mínimo<input name="minimum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" /></label>
               <label>Inventario máximo<input name="maximum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" /></label>
@@ -495,7 +509,7 @@ export default function MaterialCreateForm({
                 Puedes dejar ambos campos vacíos.
               </small>
             </fieldset>
-          </FormSection>
+          </div>
           {warnings.length > 0 && (
             <p className="sheet-warning form-wide">
               Hay datos opcionales pendientes. Puedes guardar y completarlos

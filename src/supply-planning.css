@@ -1,0 +1,46 @@
+.supply-heading,.supply-select,.supply-stats,.supply-footer {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.supply-heading h2 {margin:0 auto 0 0;}
+.supply-planning {padding:10px;min-width:0;}
+.supply-planning :is(p,ul,h3,h4) {margin:6px 0;}
+.supply-planning>.search-field {margin-block:8px;}
+.supply-filters,.material-tab-list {flex-wrap:nowrap;overflow-x:auto;margin:6px 0;}
+.supply-filters button,.material-tab-list button {white-space:nowrap;flex:none;}
+.material-tab-list {padding:4px 10px;}
+.material-tab-list [aria-selected=true] {border-color:var(--admin-primary);background:var(--admin-secondary);}
+[data-material-tab][hidden],[role=tabpanel][hidden] {display:none !important;}
+.supply-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;}
+.supply-fields :is(input,select) {width:100%;min-width:0;}
+.supply-details,.supply-group {padding:8px;border-bottom:1px solid var(--admin-border);}
+.supply-mobile,.supply-price-mobile,.material-sheet-cards {display:none;}
+.supply-footer {position:sticky;bottom:0;z-index:2;background:var(--admin-background);padding:8px 0;justify-content:flex-end;}
+.supply-desktop td,.supply-desktop th {padding:5px;font-size:.82rem;}
+.supply-stats {justify-content:space-between;font-size:.82rem;}
+.supply-mobile article small {display:block;}
+.supply-select input {width:18px;height:18px;flex:none;}
+.supply-heading button,.supply-footer button,.supply-filters button {min-height:40px;}
+.fund-compact-list {display:grid;gap:0;}
+.fund-compact-list details {border-bottom:1px solid var(--admin-border);padding:6px;}
+.fund-compact-list summary {cursor:pointer;}
+.fund-compact-list summary span {display:inline-flex;width:calc(100% - 22px);justify-content:space-between;gap:10px;}
+.fund-amount-positive {color:#176237;}
+.fund-amount-negative {color:#a61e32;}
+.fund-amount-zero {color:var(--admin-muted);}
+@media(max-width:800px){
+  .supply-desktop,.supply-price-desktop,.sheet-for-mobile-cards .sheet-scroll {display:none;}
+  .supply-mobile,.supply-price-mobile,.material-sheet-cards {display:grid;gap:6px;}
+  .supply-planning input:not([type=checkbox]),.supply-planning select {min-height:40px;}
+  .supply-price-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:5px;margin:5px 0;}
+  .supply-price-metrics label,.supply-price-metrics input {min-width:0;width:100%;}
+  .supply-price-metrics label {font-size:.8rem;}
+  .material-sheet-cards :is(input,select,textarea) {min-height:40px;}
+}
+.funds-compact-heading {margin-bottom:10px;}
+.funds-compact-heading h1 {font-size:1.35rem;margin:0 auto 0 0;}
+.funds-compact-heading .actions,.funds-totals {flex-basis:100%;}
+.funds-totals {display:flex;gap:12px;}
+.funds-compact-heading .actions button,.fund-compact-list button {min-height:40px;padding:4px 8px;}
+.fund-compact-list .actions {margin-top:5px;}
+.material-sheet-cards .supply-fields {grid-template-columns:repeat(2,minmax(0,1fr));}
+.material-sheet-cards .supply-fields label {min-width:0;}
+.material-sheet-cards .supply-fields input {min-width:0;width:100%;}
+.supply-price-mobile article > small {display:block;}
