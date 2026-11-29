@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.11
+
+- Corrige la superposición de los botones y el listado de Accesos y permisos en pantallas estrechas.
+
 ## 0.2.10
 
 - Configuración → Usuarios → Accesos y permisos permite registrar nombre, correo y teléfono opcional para la empresa seleccionada y preparar una invitación de WhatsApp.

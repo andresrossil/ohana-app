@@ -213,7 +213,7 @@ function CompanyMembers({ company, onChanged }: {
   };
 
   return <section className="registration-members">
-    <header className="catalog-head">
+    <header className="registration-heading">
       <h3>Usuarios de la empresa</h3>
       <div className="actions">
         <AppButton type="button" disabled={busy || !companyName}

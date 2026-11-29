@@ -1,4 +1,4 @@
-.registration-members .catalog-head,
+.registration-members .registration-heading,
 .registration-row {
   display: flex;
   align-items: baseline;
@@ -23,7 +23,7 @@
 .registration-status--active { color: #166534; background: #dcfce7; }
 .registration-actions { flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
 .registration-actions button,
-.registration-members .catalog-head button { min-height: 2.5rem; padding: .25rem .6rem; }
+.registration-members .registration-heading button { min-height: 2.5rem; padding: .25rem .6rem; }
 .registration-dialog { max-width: 35rem; }
 .registration-dialog textarea { width: 100%; }
 .registration-members .actions,
@@ -38,4 +38,14 @@
 }
 .shell .modal.operations-dialog.registration-dialog {
   max-width: 35rem;
+}
+
+.registration-members .registration-heading {
+  height: auto;
+  min-height: 0;
+  align-items: center;
+  margin-bottom: .65rem;
+}
+.registration-heading h3 {
+  margin: 0;
 }
