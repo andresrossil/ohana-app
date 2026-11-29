@@ -17,6 +17,7 @@ type CuringBatch = {
   planned_quantity: number | null;
   theoreticalQuantity: number | null;
   state: string;
+  finalized_at?: string | null;
   actual_quantity: number | null;
   available_on: string | null;
   opening_stock: boolean;
@@ -53,6 +54,7 @@ export function summarizeCuringProducts(batches: CuringBatch[], byDate = false) 
 
 export function useCuringProduction(company: string | null, revision = 0) {
   const [batches, setBatches] = useState<CuringBatch[] | null>(null);
+  const [inProgress, setInProgress] = useState<CuringBatch[] | null>(null);
   const [error, setError] = useState(false);
   const [date, setDate] = useState(today);
 
@@ -76,6 +78,7 @@ export function useCuringProduction(company: string | null, revision = 0) {
           : [];
         const yields = new Map(formulas.map((formula) => [formula.id, formula.estimated_units]));
         if (active && current === requestNumber) {
+          setInProgress(rows.filter(row => row.state === "in_progress" && !row.finalized_at));
           setBatches(curing.map((row) => ({
             ...row,
             theoreticalQuantity: row.planned_quantity ?? (
@@ -100,7 +103,7 @@ export function useCuringProduction(company: string | null, revision = 0) {
       window.clearInterval(clock);
     };
   }, [company, revision]);
-  return { batches, error, date };
+  return { batches, inProgress, error, date };
 }
 
 export function CuringProductionTable({

@@ -28,8 +28,8 @@ type DashboardData = Record<string, unknown> & {
 };
 const tabs=["Resumen","Ventas","Inventario","Producción"] as const;
 type Tab=typeof tabs[number];
-type Panel = "shortages" | "stock" | "settlements" | "reorder" | "curing";
-const reportTab:Record<Panel,Tab>={shortages:"Inventario",stock:"Inventario",reorder:"Inventario",settlements:"Ventas",curing:"Producción"};
+type Panel = "shortages" | "stock" | "settlements" | "reorder" | "curing" | "in-progress";
+const reportTab:Record<Panel,Tab>={shortages:"Inventario",stock:"Inventario",reorder:"Inventario",settlements:"Ventas",curing:"Producción","in-progress":"Producción"};
 type Props = {
   onSalesPending?: (filter: string) => void;
   company: string; currency: string; companyName?: string; corporationName?: string;
@@ -85,7 +85,7 @@ export default function Dashboard({ company, currency, companyName, corporationN
   const [materialQuery, setMaterialQuery] = useState("");
   const [curingQuery, setCuringQuery] = useState("");
   const [lotGroupOpens, setLotGroupOpens] = useState<Record<string, boolean>>({});
-  const { batches, error: curingError, date } = useCuringProduction(onProduction ? company : null);
+  const { batches, inProgress, error: curingError, date } = useCuringProduction(onProduction ? company : null);
   useEffect(() => {
     let active = true;
     let latest = 0;
@@ -313,6 +313,20 @@ export default function Dashboard({ company, currency, companyName, corporationN
       <div className="dashboard-curing-actions"><AppButton type="button" onClick={()=>onProduction(undefined,true)}>Ver lotes listos</AppButton>
       <AppButton type="button" className="secondary" onClick={()=>onProduction()}>Ir a Producción</AppButton></div>
     </div>}
+    {onProduction && <DashboardPanel id="in-progress" title="Lotes en producción" count={curingError?undefined:inProgress?.length}
+      icon="module.production" open={!!opens["in-progress"]} toggle={()=>toggle("in-progress")}>
+      {curingError?<p role="alert">No se pudieron consultar los lotes en producción.</p>:
+        inProgress==null?<p role="status">Consultando lotes en producción…</p>:
+        !inProgress.length?<p className="dashboard-empty">No hay lotes en producción.</p>:
+        <ul className="dashboard-records">{[...inProgress].sort((a,b)=>order.compare(a.product_name,b.product_name)||a.batch_number-b.batch_number).map(batch=>
+          <li className="dashboard-record" key={batch.id}>
+            <div className="dashboard-record-name"><strong>{batch.product_name}</strong><small>{lotCode(batch.batch_number)} · En preparación</small></div>
+            <div className="dashboard-curing-actions">
+              {batch.planned_quantity!=null&&<Metric label="Unidades previstas" value={tally(batch.planned_quantity,"ud")}/>}
+              <AppButton type="button" className="secondary" onClick={()=>onProduction(batch.id)}>Ver documento</AppButton>
+            </div>
+          </li>)}</ul>}
+    </DashboardPanel>}
     {onProduction && <DashboardPanel id="curing" title="Lotes en curación" count={batches?.length} icon="status.pending"
       open={!!opens.curing} toggle={() => toggle("curing")}>
       <SearchField aria-label="Filtrar lotes en curación" placeholder="Buscar producto…" value={curingQuery}
