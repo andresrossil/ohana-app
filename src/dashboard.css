@@ -212,6 +212,7 @@
 .shell .dashboard-report-header h2,
 .shell .dashboard-report-header .dashboard-panel-toggle,
 .shell .dashboard-report-header .dashboard-panel-toggle > span:not(.dashboard-count),
+.shell .dashboard-report-header .dashboard-panel-toggle small,
 .shell .dashboard-report-header .dashboard-panel-toggle > .app-icon {color:var(--admin-button-text);}
 .dashboard-curing-actions {display:flex;flex-wrap:wrap;gap:6px;min-width:0;}
 .shell .dashboard-curing-actions button {min-height:40px;padding:5px 8px;font-size:.86rem;}
