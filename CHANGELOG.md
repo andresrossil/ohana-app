@@ -1,0 +1,7 @@
+# Historial de cambios
+
+## 0.2.10
+
+- Configuración → Usuarios → Accesos y permisos permite registrar nombre, correo y teléfono opcional para la empresa seleccionada y preparar una invitación de WhatsApp.
+- El enlace abre el formulario administrativo de registro. La verificación y la asignación de roles siguen el flujo de Supabase y OHANA.
+- La lista distingue registros pendientes, accesos activos y accesos desactivados. Al reactivar un acceso se restauran el rol y los módulos guardados.

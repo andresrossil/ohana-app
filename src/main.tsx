@@ -105,7 +105,7 @@ function App() {
     [edit, setEdit] = useState<Row | null | undefined>(undefined),
     [history, setHistory] = useState<Row | null>(null),
     [entries, setEntries] = useState<Row[]>([]);
-  const [authMode, setAuthMode] = useState<"login" | "signup">("login"),
+  const [authMode, setAuthMode] = useState<"login" | "signup">(() => new URLSearchParams(location.search).get("auth") === "register" ? "signup" : "login"),
     [notice, setNotice] = useState("");
   const [confirmation, setConfirmation] = useState<
     "checking" | "verified" | "error" | null

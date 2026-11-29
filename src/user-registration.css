@@ -1,0 +1,41 @@
+.registration-members .catalog-head,
+.registration-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .4rem .75rem;
+}
+.registration-members .member-list li {
+  padding-block: .6rem;
+  overflow-wrap: anywhere;
+}
+.registration-status {
+  padding: .12rem .5rem;
+  border-radius: .5rem;
+  font-size: .84rem;
+  font-weight: 600;
+  color: #475569;
+  background: #f1f5f9;
+}
+.registration-status--registration { color: #92400e; background: #ffedd5; }
+.registration-status--permissions { color: #1e40af; background: #dbeafe; }
+.registration-status--active { color: #166534; background: #dcfce7; }
+.registration-actions { flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+.registration-actions button,
+.registration-members .catalog-head button { min-height: 2.5rem; padding: .25rem .6rem; }
+.registration-dialog { max-width: 35rem; }
+.registration-dialog textarea { width: 100%; }
+.registration-members .actions,
+.registration-members .registration-dialog .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+.registration-members .actions :is(button, a) {
+  white-space: normal;
+}
+.shell .modal.operations-dialog.registration-dialog {
+  max-width: 35rem;
+}

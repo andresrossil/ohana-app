@@ -4,9 +4,11 @@ import SearchSelect from "./SearchSelect";
 import { confirmAction } from "./ConfirmDialog";
 import { IconDetails, SearchField } from "./PoolControls";
 import { AppButton, AppIcon } from "./AppIcon";
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import { lazyWithRecovery as lazy } from "./lazy-module";
 const GlobalAdmin = lazy(() => import("./GlobalAdmin"));
+import { invitationMessage, whatsAppInvitation } from "./user-invitation";
+import "./user-registration.css";
 import type { FormEvent } from "react";
 import { supabase as db } from "./client";
 import type { CatalogRow } from "./sheet-model";
@@ -114,7 +116,214 @@ function ModuleAccess({
     </IconDetails>
   );
 }
-export function Members({
+const registrationStates = {
+  registration: "Pendiente de registro",
+  permissions: "Pendiente de permisos",
+  active: "Activo",
+  inactive: "Inactivo",
+};
+
+type CompanyRegistration = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  status: keyof typeof registrationStates;
+};
+
+function CompanyMembers({ company, onChanged }: {
+  company: string;
+  onChanged?: () => Promise<unknown>;
+}) {
+  const [members, setMembers] = useState<CatalogRow[]>([]);
+  const [records, setRecords] = useState<CompanyRegistration[]>([]);
+  const [companyName, setCompanyName] = useState("");
+  const [draft, setDraft] = useState<CompanyRegistration | null>(null);
+  const [share, setShare] = useState<CompanyRegistration | null>(null);
+  const [assign, setAssign] = useState<{ email: string; role: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const operation = useRef(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const registration = async (action: string, data: object = {}) => {
+    const result = await db.rpc("company_user_registration", {
+      p_company: company, p_action: action, p_data: data,
+    });
+    if (result.error?.code === "23514") {
+      throw new Error("Revisa el nombre, correo y teléfono con código de país.");
+    }
+    if (result.error) throw result.error;
+    return result.data as { company: string; records: CompanyRegistration[] };
+  };
+
+  async function load() {
+    const [pending, current] = await Promise.all([
+      registration("list"),
+      db.rpc("list_members", { p_company: company }),
+    ]);
+    if (current.error) throw current.error;
+    setCompanyName(pending.company);
+    setMembers(current.data || []);
+    setRecords(pending.records);
+  }
+
+  async function run(task: () => Promise<void>) {
+    if (operation.current) return;
+    operation.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await task();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      operation.current = false;
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => { void run(load); }, [company]);
+
+  const memberByEmail = new Map(members.map(member => [member.email.toLowerCase(), member]));
+  const entries = [
+    ...records,
+    ...members.filter(member => !records.some(record => record.email === member.email.toLowerCase()))
+      .map(member => ({ id: "", name: "", phone: "", status: "active" as const, email: member.email })),
+  ];
+  const message = share ? invitationMessage(share.name, companyName, share.email) : "";
+  const copy = async (entry: CompanyRegistration) => {
+    await navigator.clipboard.writeText(invitationMessage(entry.name, companyName, entry.email));
+    setNotice("Mensaje copiado.");
+  };
+  const close = () => {
+    setDraft(null);
+    setAssign(null);
+    setShare(null);
+    setError("");
+  };
+  const changeAccess = (action: string, data: object, prompt: string) => {
+    void run(async () => {
+      if (!await confirmAction(prompt)) return;
+      await registration(action, data);
+      await load();
+      await onChanged?.();
+    });
+  };
+
+  return <section className="registration-members">
+    <header className="catalog-head">
+      <h3>Usuarios de la empresa</h3>
+      <div className="actions">
+        <AppButton type="button" disabled={busy || !companyName}
+          onClick={() => { close(); setDraft({ id: "", name: "", email: "", phone: "", status: "registration" }); }}>
+          Nuevo usuario
+        </AppButton>
+        <AppButton type="button" className="secondary" disabled={busy} onClick={() => void run(load)}>
+          Actualizar
+        </AppButton>
+      </div>
+    </header>
+    {error && !draft && !assign && !share && <p className="error" role="alert">{error}</p>}
+    {notice && !share && <p role="status">{notice}</p>}
+    <ul className="member-list">
+      {entries.map(entry => {
+        const member = memberByEmail.get(entry.email.toLowerCase());
+        const pending = entry.status === "registration" || entry.status === "permissions";
+        return <li key={entry.email}>
+          <div className="registration-row">
+            <div><strong>{entry.name || entry.email}</strong>
+              {entry.name && <div className="muted">{entry.email}</div>}
+              {member && <div className="muted">{member.role === "admin" ? "Administrador de empresa" : "Usuario operativo"}{member.self && " · Tu cuenta"}</div>}
+            </div>
+            <span className={`registration-status registration-status--${entry.status}`}>{registrationStates[entry.status]}</span>
+          </div>
+          <div className="actions registration-actions">
+            {pending && <>
+              <a href={whatsAppInvitation(invitationMessage(entry.name, companyName, entry.email), entry.phone)} target="_blank" rel="noopener noreferrer">Invitar por WhatsApp</a>
+              <button type="button" className="secondary" disabled={busy} onClick={() => void run(() => copy(entry))}>Copiar mensaje</button>
+              <button type="button" className="secondary" disabled={busy} onClick={() => changeAccess("cancel", { id: entry.id }, "¿Cancelar el registro pendiente?")}>Cancelar registro</button>
+            </>}
+            {entry.id && <button type="button" className="secondary" disabled={busy} onClick={() => { close(); setDraft(entry); }}>Editar datos</button>}
+            {(entry.status === "permissions" || (member && !member.self)) &&
+              <button type="button" className="secondary" disabled={busy} onClick={() => {
+                close(); setAssign({ email: entry.email, role: member?.role || "viewer" });
+              }}>{member ? "Editar rol" : "Asignar permisos"}</button>}
+            {member && !member.self && <button type="button" className="secondary" disabled={busy}
+              onClick={() => changeAccess("deactivate", { user: member.id }, "¿Desactivar el acceso a esta empresa?")}>Desactivar acceso</button>}
+            {entry.status === "inactive" && <button type="button" className="secondary" disabled={busy}
+              onClick={() => changeAccess("reactivate", { id: entry.id }, "¿Restaurar el rol y los permisos anteriores?")}>Reactivar acceso</button>}
+          </div>
+          {member && !member.self && member.role !== "admin" &&
+            <ModuleAccess key={member.id + JSON.stringify(member.modules)} member={member} company={company} onSaved={load} />}
+        </li>;
+      })}
+    </ul>
+    {(draft || share || assign) && <div className="overlay">
+      <section className="modal operations-dialog registration-dialog" role="dialog" aria-modal="true"
+        aria-label={draft ? (draft.id ? "Editar registro" : "Nuevo usuario") : share ? "Compartir invitación" : "Acceso a la empresa"}>
+        <h2>{draft ? (draft.id ? "Editar registro" : "Nuevo usuario") : share ? "Compartir invitación" : "Acceso a la empresa"}</h2>
+        {error && <p className="error" role="alert">{error}</p>}
+        {notice && share && <p role="status">{notice}</p>}
+        {draft && <form onSubmit={event => {
+          event.preventDefault();
+          void run(async () => {
+            const phone = draft.phone.trim().replace(/[\s()-]/g, "");
+            if (phone && !/^\+[1-9]\d{6,14}$/.test(phone)) throw new Error("Escribe el número con código de país, por ejemplo +502 seguido del número.");
+            await registration("save", { ...draft, id: draft.id || undefined, phone });
+            setDraft(null);
+            if (!draft.id) setShare({ ...draft, email: draft.email.trim().toLowerCase(), name: draft.name.trim(), phone });
+            await load();
+          });
+        }}>
+          <label>Nombre completo<input required maxLength={120} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
+          <label>Correo electrónico<input type="email" required maxLength={254} value={draft.email}
+            readOnly={Boolean(draft.id && draft.status !== "registration")} onChange={e => setDraft({ ...draft, email: e.target.value })} /></label>
+          <label>Teléfono con código de país<input type="tel" maxLength={25} value={draft.phone} onChange={e => setDraft({ ...draft, phone: e.target.value })} /></label>
+          <p className="muted">Empresa · {companyName}</p>
+          <div className="actions"><AppButton type="button" className="secondary" disabled={busy} onClick={close}>Cancelar</AppButton>
+            <AppButton disabled={busy}>Guardar usuario</AppButton></div>
+        </form>}
+        {share && <>
+          <textarea aria-label="Mensaje de invitación" readOnly rows={7} value={message} />
+          <div className="actions"><a href={whatsAppInvitation(message, share.phone)} target="_blank" rel="noopener noreferrer">Enviar invitación por WhatsApp</a>
+            <AppButton type="button" className="secondary" disabled={busy} onClick={() => void run(() => copy(share))}>Copiar mensaje</AppButton>
+            <AppButton type="button" className="secondary" disabled={busy} onClick={close}>Cerrar</AppButton></div>
+        </>}
+        {assign && <form onSubmit={event => {
+          event.preventDefault();
+          void run(async () => {
+            if (memberByEmail.get(assign.email.toLowerCase())?.role !== assign.role) {
+              const result = await db.rpc("assign_member", { p_company: company, p_email: assign.email, p_role: assign.role });
+              if (result.error) throw result.error;
+            }
+            setAssign(null);
+            await load();
+            await onChanged?.();
+          });
+        }}>
+          <p>{assign.email}</p>
+          <label>Acceso<SearchSelect value={assign.role} onChange={event => setAssign({ ...assign, role: event.target.value })}>
+            <option value="admin">Administrador de empresa</option>
+            <option value="viewer">Usuario operativo · consulta de catálogo</option>
+            <option value="editor">Usuario operativo · edición de catálogo</option>
+          </SearchSelect></label>
+          <div className="actions"><AppButton type="button" className="secondary" disabled={busy} onClick={close}>Cancelar</AppButton>
+            <AppButton disabled={busy}>Aplicar acceso</AppButton></div>
+        </form>}
+      </section>
+    </div>}
+  </section>;
+}
+
+export function Members(props: { company?: string; corporation?: string; onChanged?: () => Promise<unknown> }) {
+  return props.company && !props.corporation
+    ? <CompanyMembers key={props.company} company={props.company} onChanged={props.onChanged} />
+    : <CorporationMembers {...props} />;
+}
+
+function CorporationMembers({
   company,
   corporation,
   onChanged,
