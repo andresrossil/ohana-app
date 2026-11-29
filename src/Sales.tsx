@@ -1,3 +1,5 @@
+import { OrderShortageMetrics } from "./OrderShortageMetrics";
+import "./order-shortages.css";
 import { useEffect, useState } from "react";
 import ProductionMenu from "./ProductionMenu";
 import { roundMoney } from "./sale-form-model";
@@ -26,7 +28,7 @@ const orderDate = new Intl.DateTimeFormat("es-GT", {
   timeZone: "America/Guatemala", dateStyle: "short", timeStyle: "short",
 });
 
-export default function Sales({ company, currency = "GTQ", initialFilter = "" }: { company: string; currency?: string; initialFilter?: string }) {
+export default function Sales({ company, currency = "GTQ", initialFilter = "", initialOrder }: { company: string; currency?: string; initialFilter?: string; initialOrder?: string }) {
   const state = useOperation(company, "sales");
   const [filters, setFilters] = useState(() => ({ ...(initialFilter ? { ...salesTodayRange(), from: "0001-01-01" } : salesTodayRange()), customer: "", status: initialFilter }));
   const [applied, setApplied] = useState(filters);
@@ -36,7 +38,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "" }:
   const [page, setPage] = useState(0);
   const [cancelOrder, setCancelOrder] = useState<Row | null>(null);
   const [editor, setEditor] = useState<Row | null | undefined>();
-  const [viewOrder, setViewOrder] = useState<{ id: string; finishOnly?: boolean } | null>(null);
+  const [viewOrder, setViewOrder] = useState<{ id: string; finishOnly?: boolean } | null>(()=>initialOrder?{id:initialOrder}:null);
   const [labelDate, setLabelDate] = useState("");
   const [selectedPayments,setSelectedPayments]=useState<Record<string,Row>>({});
   const [batchPayments,setBatchPayments]=useState(false);
@@ -186,11 +188,21 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "" }:
                 try {
                   await keyedRequest(company, "sales_fulfillment", { order: order.id, expected_stage: "draft", expected_revision: order.revision }, "confirm_customer");
                 } catch (error) {
-                  const message = (error as { message?: string }).message;
-                  const stockWarning = "El pedido sigue en borrador. Revisa estas existencias:";
-                  if (!message?.startsWith(stockWarning)) throw error;
-                  await confirmAction("El pedido sigue pendiente de confirmación.\n\n" + message.slice(stockWarning.length).trim(),
-                    { title: "Inventario insuficiente", confirmText: "Cerrar", cancelText: null });
+                  const {message,details}=error as {message?:string;details?:string};
+                  const stockWarning="El pedido sigue en borrador. Revisa estas existencias:";
+                  if(!message?.startsWith(stockWarning))throw error;
+                  let shortages:Row[]=[];
+                  try { const parsed=JSON.parse(details??"[]");if(Array.isArray(parsed))shortages=parsed; } catch { /* Legacy database error without structured detail. */ }
+                  await confirmAction("No se puede confirmar el pedido por falta de existencias",{
+                    title:"Inventario insuficiente",confirmText:"Entendido",cancelText:null,variant:"stock-shortage",
+                    content:<div className="shortage-warning-content">
+                      {shortages.length?shortages.map((row,index)=><article className="shortage-card" key={index}>
+                        <strong>{row.product}</strong><small>{[row.sku,row.variant].filter(Boolean).join(" · ")}</small>
+                        <OrderShortageMetrics row={row} requestLabel="Solicitado"/>
+                      </article>):<p className="shortage-legacy">{message.slice(stockWarning.length).trim()}</p>}
+                      <p>El pedido permanecerá pendiente de confirmación. No se realizaron movimientos ni reservas de inventario.</p>
+                    </div>,
+                  });
                   return;
                 }
                 await reload();

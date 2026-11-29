@@ -253,11 +253,17 @@ begin
   end if;
 end $$;
 reset role;
+select set_config('request.jwt.claim.sub','15000000-0000-0000-0000-000000000001',true);
 do $$
 begin
   if not exists(select 1 from public.sales_orders o join public.order_lines l on l.company_id=o.company_id and l.order_id=o.id
       where o.customer_snapshot->>'name'='Store Fixture' and o.fulfillment_stage='invoiced' and l.reserved_quantity=1) then
     raise exception 'Checkout perdió su reserva';
   end if;
+  if exists(select 1 from jsonb_array_elements(public.pending_order_shortages('35000000-0000-0000-0000-000000000001')) r
+    cross join lateral jsonb_array_elements(r->'orders') o where o->>'customer'='Store Fixture') then
+    raise exception 'El reporte duplicó la demanda de tienda reservada';
+  end if;
+
 end $$;
 rollback;

@@ -1,3 +1,5 @@
+import PendingOrderShortages from "./PendingOrderShortages";
+import type { Row } from "./operations";
 import { DISCLOSURE_INITIALLY_OPEN } from "./disclosure-default";
 import { useEffect, useState, type ReactNode } from "react";
 import { Bell, ChevronDown, ChevronRight } from "lucide-react";
@@ -31,6 +33,7 @@ type Props = {
   onOpenSettlement?: (id: string) => void;
   onProduction?: (id?: string) => void;
   onDrafts?: () => void;
+  onOpenShortageOrder?: (id:string)=>void;
 };
 const order = new Intl.Collator("es-GT", { sensitivity: "base", numeric: true });
 const month = new Intl.DateTimeFormat("es-GT", { month: "long", year: "numeric", timeZone: "America/Guatemala" });
@@ -78,8 +81,11 @@ function BusinessCard({ icon, label, count, children }: { icon: string; label: s
 }
 
 export default function Dashboard({ company, currency, companyName, corporationName, materials, products,
-  catalogRead, onOpenSettlement, onProduction, onDrafts, onSalesPending }: Props) {
+  catalogRead, onOpenSettlement, onProduction, onDrafts, onSalesPending, onOpenShortageOrder }: Props) {
   const [data, setData] = useState<DashboardData>();
+  const [shortages,setShortages]=useState<Row[]>();
+  const [shortagesFailed,setShortagesFailed]=useState(false);
+  const showShortages=!!onOpenShortageOrder;
   const [failed, setFailed] = useState(false);
   const [skus, setSkus] = useState<Record<string, string>>({});
   const [opens, setOpens] = useState<Partial<Record<Panel, boolean>>>({});
@@ -93,16 +99,21 @@ export default function Dashboard({ company, currency, companyName, corporationN
     let latest = 0;
     async function load() {
       const sequence = ++latest;
-      const { data, error } = await supabase.rpc("company_dashboard", { p_company: company });
+      const [{data,error},report]=await Promise.all([
+        supabase.rpc("company_dashboard",{p_company:company}),
+        showShortages?supabase.rpc("pending_order_shortages",{p_company:company}):null,
+      ]);
       if (active && sequence === latest) {
         setFailed(Boolean(error));
         setData(error ? undefined : data);
+        setShortages(report?.error?undefined:report?.data);
+        setShortagesFailed(!!report?.error);
       }
     }
     void load();
     window.addEventListener("focus", load);
     return () => { active = false; window.removeEventListener("focus", load); };
-  }, [company]);
+  }, [company,showShortages]);
 
   useEffect(() => {
     if (!catalogRead || !data?.available_products?.length) return;
@@ -194,6 +205,7 @@ export default function Dashboard({ company, currency, companyName, corporationN
         {data?.suppliers != null && <BusinessCard icon="module.suppliers" label="Proveedores" count={data.suppliers} />}
       </div>
     </section>}
+    {onOpenShortageOrder&&<PendingOrderShortages rows={shortages} failed={shortagesFailed} stock={data?.available_products} onOpen={onOpenShortageOrder}/>}
     {data?.available_products && <DashboardPanel id="stock" title="Productos disponibles" subtitle="Inventario y curación/secado"
       icon="module.products" open={opens.stock ?? DISCLOSURE_INITIALLY_OPEN} toggle={() => toggle("stock")}>
       <SearchField aria-label="Filtrar productos" placeholder="Buscar producto, SKU o variante…" value={stockQuery}

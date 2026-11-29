@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useId } from "react";
+import { useEffect, useRef, useState, useId, type ReactNode } from "react";
 import { AppButton, AppIcon } from "./AppIcon";
 import "./confirm-dialog.css";
 type Options = {
@@ -7,6 +7,8 @@ type Options = {
   cancelText?: string | null;
   iconKey?: string;
   danger?: boolean;
+  content?: ReactNode;
+  variant?: "stock-shortage";
   busyCheck?: () => boolean;
 };
 type Request = Options & {
@@ -66,6 +68,8 @@ export function ConfirmDialog({
   iconKey = "status.warning",
   danger = false,
   busyCheck,
+  content,
+  variant,
   onCancel,
   onConfirm,
 }: { message: string; onCancel: () => void; onConfirm: () => void } & Options) {
@@ -95,7 +99,7 @@ export function ConfirmDialog({
       <section
         ref={ref}
         className={
-          "modal confirm-dialog " + (danger ? "confirm-destructive" : "")
+          "modal confirm-dialog " + (danger ? "confirm-destructive " : "") + (variant ?? "")
         }
         role="alertdialog"
         aria-modal="true"
@@ -135,6 +139,7 @@ export function ConfirmDialog({
             ? "Hay una operación en curso. Espera a que termine antes de salir."
             : message}
         </p>
+        {!blocked && content}
         <div className="form-actions">
           {cancelText && <AppButton
             type="button"

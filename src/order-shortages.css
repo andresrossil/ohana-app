@@ -1,0 +1,29 @@
+.pending-shortages {min-width:0;padding:12px;margin-block:10px;}
+.shell .pending-shortages h2 {font-size:1.12rem;margin:0 0 6px;}
+.shortage-summary {display:flex;flex-wrap:wrap;gap:5px 18px;margin-bottom:7px;}
+.shortage-summary strong {margin-inline-start:4px;}
+.shortage-desktop {margin-top:8px;}
+.shortage-desktop :is(th,td) {padding:6px 8px;}
+.shortage-mobile {display:none;}
+.shortage-card {min-width:0;border:1px solid var(--admin-border);border-radius:8px;padding:8px;overflow-wrap:anywhere;}
+.shortage-card > small,.shortage-curing > :is(span,small) {display:block;}
+.shortage-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:5px 0;}
+.shortage-metrics dt,.shortage-card small {color:var(--admin-muted);font-size:.82rem;}
+.shortage-metrics dd {margin:0;font-variant-numeric:tabular-nums;font-weight:600;}
+.shortage-negative {color:#a61e32;}
+.shortage-curing {color:#255991;font-size:.82rem;}
+.shortage-orders {margin:5px 0;padding:0;list-style:none;}
+.shortage-orders li {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:3px;}
+.shortage-orders button {min-height:36px;padding:4px 8px;}
+.shortage-card summary {cursor:pointer;padding:4px 0;font-size:.85rem;}
+.shortage-warning-content {display:grid;gap:6px;min-width:0;overflow-wrap:anywhere;}
+.shortage-warning-content p {margin:0;font-size:.88rem;}
+.shortage-legacy {white-space:pre-line;}
+.shell .confirm-dialog.stock-shortage button.confirm-accept,
+.shell .confirm-dialog.stock-shortage button.confirm-accept:hover:not(:disabled) {
+ background:var(--admin-primary);border-color:var(--admin-primary);color:var(--admin-primary-contrast,#fff);
+}
+@media(max-width:800px) {
+ .shell .shortage-desktop {display:none;}
+ .shortage-mobile {display:grid;gap:6px;margin-top:7px;}
+}

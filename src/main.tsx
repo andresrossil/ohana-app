@@ -127,7 +127,7 @@ function App() {
     [importNotice, setImportNotice] = useState("");
   const [materialCosts, setMaterialCosts] = useState<Record<string, Row>>({});
   const [dashboardLot, setDashboardLot] = useState<{ company: string; id: string } | null>(null);
-  const [dashboardSales, setDashboardSales] = useState<{ company: string; filter: string } | null>(null);
+  const [dashboardSales, setDashboardSales] = useState<{ company: string; filter: string; order?: string } | null>(null);
   const [dashboardSettlement, setDashboardSettlement] = useState<{ company: string; id: string } | null>(null);
   const [section, setSection] = useState<Section>("dashboard"),
     [configView, setConfigView] = useState("profile"),
@@ -941,6 +941,11 @@ function App() {
                     companyName={activeCompany?.name}
                     corporationName={activeCompany?.corporation_name}
                     catalogRead={activeCompany?.catalog_read}
+                    onOpenShortageOrder={activeCompany?.sales_read&&activeCompany?.inventory_read?async (id)=>{
+                      if(!(await leaveSheet()))return;
+                      setDashboardSales({company,filter:"draft",order:id});
+                      setSection("sales");
+                    }:undefined}
                     onDrafts={activeCompany?.sales_read ? async () => {
                       if (!(await leaveSheet())) return;
                       setDashboardSales({company,filter:"draft"});
@@ -1061,6 +1066,7 @@ function App() {
                 <Sales
                   key={company + section}
                   company={company}
+                  initialOrder={dashboardSales?.company===company?dashboardSales.order:undefined}
                   initialFilter={dashboardSales?.company === company ? dashboardSales.filter : ""}
                   currency={activeCompany?.currency}
                 />
