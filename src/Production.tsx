@@ -34,6 +34,7 @@ export default function Production(props: {
   company: string;
   formulasOnly?: boolean;
   initialTraceId?: string;
+  initialReady?: boolean;
   userId?: string;
   manager?: boolean;
   onDirty?: (dirty: boolean) => void;
@@ -44,6 +45,7 @@ export default function Production(props: {
     <ProductionBatches
       company={props.company}
       initialTraceId={props.initialTraceId}
+      initialReady={props.initialReady}
       manager={props.manager}
       userId={props.userId}
       onDirty={props.onDirty || ignoreDirty}
@@ -53,12 +55,14 @@ export default function Production(props: {
 function ProductionBatches({
   company,
   initialTraceId,
+  initialReady,
   manager = false,
   userId,
   onDirty,
 }: {
   company: string;
   initialTraceId?: string;
+  initialReady?: boolean;
   manager?: boolean;
   userId?: string;
   onDirty: (dirty: boolean) => void;
@@ -89,7 +93,7 @@ function ProductionBatches({
     [consumed, setConsumed] = useState<Record<string, string>>({}),
     [outputUnits, setOutputUnits] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(initialReady?"ready_to_release":"");
   const draftBody = useRef<HTMLDivElement>(null);
   useCompactFormViewport(draftBody);
   useEffect(() => {

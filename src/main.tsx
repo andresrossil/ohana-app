@@ -126,7 +126,8 @@ function App() {
   const [importOpen, setImportOpen] = useState(false),
     [importNotice, setImportNotice] = useState("");
   const [materialCosts, setMaterialCosts] = useState<Record<string, Row>>({});
-  const [dashboardLot, setDashboardLot] = useState<{ company: string; id: string } | null>(null);
+  const [dashboardLot, setDashboardLot] = useState<{ company: string; id?: string; ready?: boolean } | null>(null);
+  const [dashboardPreparation,setDashboardPreparation]=useState(false);
   const [dashboardSales, setDashboardSales] = useState<{ company: string; filter: string; order?: string } | null>(null);
   const [dashboardSettlement, setDashboardSettlement] = useState<{ company: string; id: string } | null>(null);
   const [section, setSection] = useState<Section>("dashboard"),
@@ -140,6 +141,7 @@ function App() {
   useEffect(() => {
     if (section !== "production") setDashboardLot(null);
     if (section !== "sales") setDashboardSales(null);
+    if (section !== "order-preparation") setDashboardPreparation(false);
   }, [section, company]);
 
   useEffect(() => {
@@ -956,9 +958,11 @@ function App() {
                       setDashboardSales({company,filter});
                       setSection("sales");
                     } : undefined}
-                    onProduction={activeCompany?.production_read ? async (id) => {
+                    onPreparation={activeCompany?.sales_read?async()=>{if(await leaveSheet()){setDashboardPreparation(true);setSection("order-preparation");}}:undefined}
+                    onSettlements={activeCompany?.sales_read||activeCompany?.manage?async()=>{if(await leaveSheet())setSection("settlements");}:undefined}
+                    onProduction={activeCompany?.production_read ? async (id,ready) => {
                       if (!(await leaveSheet())) return;
-                      setDashboardLot(id ? { company, id } : null);
+                      setDashboardLot(id||ready ? { company, id, ready } : null);
                       setSection("production");
                     } : undefined}
                     currency={activeCompany?.currency || "GTQ"}
@@ -1058,6 +1062,7 @@ function App() {
                   key={company + section}
                   company={company}
                   onDirty={setSettingsDirty}
+                  initialReady={dashboardLot?.company===company&&dashboardLot.ready}
                   initialTraceId={dashboardLot?.company === company ? dashboardLot.id : undefined}
                   manager={activeCompany?.manage}
                 />
@@ -1071,7 +1076,7 @@ function App() {
                   currency={activeCompany?.currency}
                 />
               )}
-              {section === "order-preparation" && <OrderPreparation key={company} company={company} userId={session?.user.id} />}
+              {section === "order-preparation" && <OrderPreparation key={company} company={company} userId={session?.user.id} initialPending={dashboardPreparation} />}
               {(section === "customers" || section === "suppliers") && (
                 <BusinessPartners
                   key={company + section}

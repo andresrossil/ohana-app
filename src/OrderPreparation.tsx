@@ -33,16 +33,16 @@ function customerContacts(orders: Row[]) {
   return [...contacts.entries()];
 }
 
-export default function OrderPreparation({ company, userId }: { company: string; userId?: string }) {
+export default function OrderPreparation({ company, userId, initialPending=false }: { company: string; userId?: string; initialPending?: boolean }) {
   const state = useOperation(company, "sales");
   const { marks, mark } = usePreparationChecklist(JSON.stringify(["orders", userId, company]));
   const lineKey = (order: Row, line: Row) => JSON.stringify([order.id, line.id, line.variant_id, Number(line.quantity)]);
-  const [filters, setFilters] = useState(salesTodayRange);
+  const [filters, setFilters] = useState(()=>({...salesTodayRange(),...(initialPending?{from:"0001-01-01"}:{})}));
   const [applied, setApplied] = useState(filters);
   const [orders, setOrders] = useState<Row[]>([]);
   const [listPrices, setListPrices] = useState(new Map<string, number>());
   const [view, setView] = useState<"products" | "customers">("products");
-  const [pendingOnly, setPendingOnly] = useState(false);
+  const [pendingOnly, setPendingOnly] = useState(initialPending);
   const [selected, setSelected] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<string | null>(null);
 

@@ -1,8 +1,9 @@
-import PendingOrderShortages from "./PendingOrderShortages";
+import DashboardPanel from "./DashboardReport";
+import PendingOrderShortages, { shortageTotals } from "./PendingOrderShortages";
 import type { Row } from "./operations";
 import { DISCLOSURE_INITIALLY_OPEN } from "./disclosure-default";
 import { useEffect, useState, type ReactNode } from "react";
-import { Bell, ChevronDown, ChevronRight } from "lucide-react";
+import { Bell, ChevronRight } from "lucide-react";
 import { supabase } from "./client";
 import { money } from "./operations";
 import ResponsiveTable from "./ResponsiveTable";
@@ -25,13 +26,18 @@ type DashboardData = Record<string, unknown> & {
   price_list?: string | null;
   preparation_pending?: number; payments_pending?: number; settlement_drafts?: number; settlement_open?: number; suppliers?: number; customers?: number; drafts?: number; invoices?: number; active_customers?: number; reorder?: number;
 };
-type Panel = "stock" | "settlements" | "reorder" | "curing";
+const tabs=["Resumen","Ventas","Inventario","Producción"] as const;
+type Tab=typeof tabs[number];
+type Panel = "shortages" | "stock" | "settlements" | "reorder" | "curing";
+const reportTab:Record<Panel,Tab>={shortages:"Inventario",stock:"Inventario",reorder:"Inventario",settlements:"Ventas",curing:"Producción"};
 type Props = {
   onSalesPending?: (filter: string) => void;
   company: string; currency: string; companyName?: string; corporationName?: string;
   materials?: number; products?: number; catalogRead?: boolean;
   onOpenSettlement?: (id: string) => void;
-  onProduction?: (id?: string) => void;
+  onProduction?: (id?: string, ready?: boolean) => void;
+  onPreparation?:()=>void;
+  onSettlements?:()=>void;
   onDrafts?: () => void;
   onOpenShortageOrder?: (id:string)=>void;
 };
@@ -54,21 +60,6 @@ function Metric({ label, value, note, tone }: { label: string; value: string; no
 function SectionHeading({ icon, children }: { icon: string; children: ReactNode }) {
   return <h2 className="dashboard-section-heading"><AppIcon name={icon} />{children}</h2>;
 }
-function DashboardPanel({ id, title, subtitle, icon, count, open, toggle, children }: {
-  id: Panel; title: string; subtitle?: string; icon: string; count?: number; open: boolean;
-  toggle: () => void; children: ReactNode;
-}) {
-  return <section className="dashboard-surface dashboard-panel" id={`dashboard-${id}`} aria-labelledby={`dashboard-${id}-label`}>
-    <h2><button type="button" className="dashboard-panel-toggle" aria-expanded={open}
-      aria-controls={`dashboard-${id}-content`} onClick={toggle}>
-      <AppIcon name={icon} />
-      <span><strong id={`dashboard-${id}-label`}>{title}</strong>{subtitle && <small>{subtitle}</small>}</span>
-      {count != null && <span className="dashboard-count">{count}</span>}
-      <ChevronDown size={18} aria-hidden="true" />
-    </button></h2>
-    <div id={`dashboard-${id}-content`} hidden={!open} className="dashboard-panel-content">{children}</div>
-  </section>;
-}
 function Pending({ label, count, icon, onClick }: { label: string; count: number; icon: string; onClick?: () => void }) {
   const inside = <><AppIcon name={icon} /><span>{label}</span><strong>{count}</strong>{onClick && <ChevronRight size={16} aria-hidden="true" />}</>;
   return onClick ? <button type="button" className="dashboard-pending" data-pending={count > 0} onClick={onClick}>{inside}</button>
@@ -81,13 +72,14 @@ function BusinessCard({ icon, label, count, children }: { icon: string; label: s
 }
 
 export default function Dashboard({ company, currency, companyName, corporationName, materials, products,
-  catalogRead, onOpenSettlement, onProduction, onDrafts, onSalesPending, onOpenShortageOrder }: Props) {
+  catalogRead, onOpenSettlement, onProduction, onDrafts, onSalesPending, onOpenShortageOrder, onPreparation, onSettlements }: Props) {
   const [data, setData] = useState<DashboardData>();
   const [shortages,setShortages]=useState<Row[]>();
   const [shortagesFailed,setShortagesFailed]=useState(false);
   const showShortages=!!onOpenShortageOrder;
   const [failed, setFailed] = useState(false);
   const [skus, setSkus] = useState<Record<string, string>>({});
+  const [tab,setTab]=useState<Tab>("Resumen");
   const [opens, setOpens] = useState<Partial<Record<Panel, boolean>>>({});
   const [stockQuery, setStockQuery] = useState("");
   const [materialQuery, setMaterialQuery] = useState("");
@@ -148,48 +140,71 @@ export default function Dashboard({ company, currency, companyName, corporationN
   const missing = (key: string) => Number(data?.[key]) > 0 ? `Valor parcial · ${number(Number(data?.[key]))} sin precio o costo` : undefined;
   const previous = Number(data?.sales_previous);
   const variation = previous > 0 && data?.sales_current != null ? number((Number(data.sales_current) / previous - 1) * 100) + " %" : "—";
-  const toggle = (id: Panel) => setOpens(current => ({ ...current, [id]: !(current[id] ?? DISCLOSURE_INITIALLY_OPEN) }));
+  const toggle = (id: Panel) => setOpens(current => ({ ...current, [id]: !current[id] }));
+  const selectTab=(next:Tab)=>{
+    if(next===tab)return;
+    setTab(next);
+    requestAnimationFrame(()=>{
+      const nav=document.getElementById("dashboard-tabs");
+      if(nav&&nav.getBoundingClientRect().top<=parseFloat(getComputedStyle(nav).top)+1){
+        document.getElementById("dashboard-start")?.scrollIntoView({block:"start"});
+      }
+    });
+  };
   const reveal = (id: Panel) => {
+    setTab(reportTab[id]);
     setOpens(current => ({ ...current, [id]: true }));
     requestAnimationFrame(() => document.getElementById(`dashboard-${id}`)?.scrollIntoView({ block: "start" }));
   };
   const hasReorder = low != null || !!data?.suggested_production?.length;
-  return <div className="ohana-home">
+  const alertItems=[
+    {label:"Productos con faltantes",count:shortages?new Set(shortages.map(row=>row.product_id)).size:undefined,icon:"status.error",tone:"risk",action:()=>reveal("shortages")},
+    {label:"Materiales bajo mínimo",count:low,icon:"status.warning",tone:"warning",action:()=>reveal("reorder")},
+    {label:"Pedidos por confirmar",count:data?.drafts,icon:"module.sales",action:onDrafts},
+    {label:"Facturas por preparar",count:data?.preparation_pending,icon:"module.sales",action:onPreparation},
+    {label:"Facturas por cobrar",count:data?.payments_pending,icon:"module.sales",action:onSalesPending&&(()=>onSalesPending("to_pay"))},
+    {label:"Lotes listos para liberar",count:onProduction&&batches!==null?ready:undefined,icon:"status.success",tone:"ready",action:()=>onProduction?.(undefined,true)},
+    {label:"Liquidaciones en borrador",count:data?.settlement_drafts,icon:"module.settlements",action:onSettlements},
+    {label:"Liquidaciones por finalizar",count:data?.settlement_open,icon:"module.settlements",action:onSettlements},
+  ].filter(item=>item.count!=null);
+  const renderAlerts=(items:typeof alertItems)=>items.map(item=><div key={item.label} data-alert-tone={item.count?item.tone:undefined}>
+    <Pending label={item.label} icon={item.icon} count={item.count!} onClick={item.action}/>
+  </div>);
+  const zeroAlerts=alertItems.filter(item=>item.count===0);
+  const salesAlerts=alertItems.filter(item=>item.icon==="module.sales"||item.icon==="module.settlements");
+  return <div className="ohana-home" id="dashboard-start">
     <header className="dashboard-welcome">
       {corporationName && <span>{corporationName}</span>}
       <h1>Inicio</h1>
-      <p>{companyName && <strong>{companyName}</strong>}<span>Tu negocio, en armonía</span></p>
+      {companyName&&<p><strong>{companyName}</strong></p>}
     </header>
+    <div id="dashboard-tabs" className="dashboard-tabs" role="tablist" aria-label="Secciones de Inicio">
+      {tabs.map((label,index)=><button key={label} type="button" role="tab" id={`dashboard-tab-${index}`}
+        aria-selected={tab===label} aria-controls={`dashboard-tabpanel-${index}`} tabIndex={tab===label?0:-1}
+        onClick={()=>selectTab(label)} onKeyDown={event=>{
+          const offset=event.key==="ArrowRight"?1:event.key==="ArrowLeft"?-1:0;
+          if(!offset&&event.key!=="Home"&&event.key!=="End")return;
+          event.preventDefault();
+          const next=event.key==="Home"?0:event.key==="End"?tabs.length-1:(index+offset+tabs.length)%tabs.length;
+          selectTab(tabs[next]);document.getElementById(`dashboard-tab-${next}`)?.focus();
+        }}>{label}</button>)}
+    </div>
     {failed && <p className="error" role="alert">No se pudieron cargar los indicadores del dashboard.</p>}
     {!data && !failed && <p role="status">Cargando indicadores…</p>}
-    <div className="dashboard-overview">
+    <div className="dashboard-tabpanel" role="tabpanel" id="dashboard-tabpanel-0" aria-labelledby="dashboard-tab-0" hidden={tab!=="Resumen"}>
+      {data?.sales_current!=null&&<section className="dashboard-surface dashboard-headline-metrics">
+        <Metric label="Ventas del mes" value={amount("sales_current")}/>
+        <Metric label="Facturas emitidas" value={number(data.invoices)}/>
+        <Metric label="Clientes activos" value={number(data.active_customers)}/>
+        <Metric label="Promedio por factura" value={amount("drop_size")}/>
+      </section>}
       <section className="dashboard-surface dashboard-alerts">
         <SectionHeading icon="status.warning">Pendientes y alertas</SectionHeading>
-        <div className="dashboard-pending-list">
-          {onProduction && <Pending label="Lotes listos" icon="status.pending" count={ready} onClick={() => reveal("curing")} />}
-          {low != null && <Pending label="Materiales bajo mínimo" icon="module.materials" count={low} onClick={() => reveal("reorder")} />}
-          {data?.drafts != null && <Pending label="Pedidos por confirmar" icon="module.sales" count={data.drafts} onClick={onDrafts} />}
-          {data?.preparation_pending != null && <Pending label="Facturas por preparar" icon="module.sales" count={data.preparation_pending} onClick={onSalesPending&&(()=>onSalesPending("to_prepare"))} />}
-          {data?.payments_pending != null && <Pending label="Facturas por cobrar" icon="module.sales" count={data.payments_pending} onClick={onSalesPending&&(()=>onSalesPending("to_pay"))} />}
-          {data?.settlement_drafts != null && <Pending label="Liquidaciones en borrador" icon="module.settlements" count={data.settlement_drafts} onClick={() => reveal("settlements")} />}
-          {data?.settlement_open != null && <Pending label="Liquidaciones por finalizar" icon="module.settlements" count={data.settlement_open} onClick={() => reveal("settlements")} />}
-          {!onProduction && low == null && data?.drafts == null && !settlements && data && <p>Sin indicadores disponibles.</p>}
-        </div>
+        <div className="dashboard-pending-list">{renderAlerts(alertItems.filter(item=>item.count!==0))}</div>
+        {!!zeroAlerts.length&&<details className="dashboard-zero-alerts"><summary>Sin pendientes ({zeroAlerts.length})</summary>
+          <div className="dashboard-pending-list">{renderAlerts(zeroAlerts)}</div></details>}
+        {!alertItems.length&&data&&<p>Sin indicadores disponibles.</p>}
       </section>
-      {data?.sales_current != null && <section className="dashboard-surface dashboard-sales">
-        <SectionHeading icon="module.sales">Ventas y facturación</SectionHeading>
-        <div className="dashboard-sales-main"><Metric label={`Ventas · ${month.format(new Date())}`} value={amount("sales_current")} /></div>
-        <div className="dashboard-values dashboard-values-two">
-          <Metric label="Mes anterior" value={amount("sales_previous")} />
-          <Metric label="Variación mensual" value={variation} />
-        </div>
-        <div className="dashboard-values dashboard-values-three dashboard-sales-totals">
-          <Metric label="Facturas" value={number(data.invoices)} />
-          <Metric label="Clientes activos" value={number(data.active_customers)} />
-          <Metric label="Promedio por factura" value={amount("drop_size")} />
-        </div>
-      </section>}
-    </div>
     {(materials != null || products != null || data?.customers != null || data?.suppliers != null) && <section>
       <SectionHeading icon="module.inventory">Resumen del negocio</SectionHeading>
       <div className="dashboard-business">
@@ -205,9 +220,44 @@ export default function Dashboard({ company, currency, companyName, corporationN
         {data?.suppliers != null && <BusinessCard icon="module.suppliers" label="Proveedores" count={data.suppliers} />}
       </div>
     </section>}
-    {onOpenShortageOrder&&<PendingOrderShortages rows={shortages} failed={shortagesFailed} stock={data?.available_products} onOpen={onOpenShortageOrder}/>}
+    </div>
+    <div className="dashboard-tabpanel" role="tabpanel" id="dashboard-tabpanel-1" aria-labelledby="dashboard-tab-1" hidden={tab!=="Ventas"}>
+      {data?.sales_current != null && <section className="dashboard-surface dashboard-sales">
+        <SectionHeading icon="module.sales">Ventas y facturación</SectionHeading>
+        <div className="dashboard-sales-main"><Metric label={`Ventas · ${month.format(new Date())}`} value={amount("sales_current")} /></div>
+        <div className="dashboard-values dashboard-values-two">
+          <Metric label="Mes anterior" value={amount("sales_previous")} />
+          <Metric label="Variación mensual" value={variation} />
+        </div>
+        <div className="dashboard-values dashboard-values-three dashboard-sales-totals">
+          <Metric label="Facturas" value={number(data.invoices)} />
+          <Metric label="Clientes activos" value={number(data.active_customers)} />
+          <Metric label="Promedio por factura" value={amount("drop_size")} />
+        </div>
+      </section>}
+      {!!salesAlerts.length&&<section className="dashboard-surface dashboard-alerts"><SectionHeading icon="status.pending">Seguimiento de ventas</SectionHeading>
+        <div className="dashboard-pending-list">{renderAlerts(salesAlerts)}</div></section>}
+    {settlements && <DashboardPanel id="settlements" title="Liquidaciones pendientes" icon="module.settlements"
+      count={settlements.length} open={!!opens.settlements} toggle={() => toggle("settlements")}>
+      {settlements.length ? <ul className="dashboard-records">{settlements.map(row => <li className="dashboard-record dashboard-settlement" key={row.id}>
+        <div className="dashboard-record-name"><strong>{settlementNumber(row.number)} · {row.courier}</strong>
+          <small>{dateLabel(row.date)} · {row.state === "draft" ? "Borrador" : row.state === "partial" ? "Pago parcial" : "Pendiente"}</small>
+        </div>
+        <Metric label="Saldo pendiente" value={cash(Math.abs(Number(row.remaining)))}
+          note={Number(row.remaining) > 0 ? "Por recibir de mensajería" : Number(row.remaining) < 0 ? "Por pagar a mensajería" : "Sin saldo"} />
+        {onOpenSettlement && <AppButton className="secondary" type="button" onClick={() => onOpenSettlement(row.id)}
+          aria-label={`Abrir liquidación ${settlementNumber(row.number)}`}>Abrir liquidación</AppButton>}
+      </li>)}</ul> : <p className="dashboard-empty">No hay liquidaciones pendientes</p>}
+    </DashboardPanel>}
+    </div>
+    <div className="dashboard-tabpanel" role="tabpanel" id="dashboard-tabpanel-2" aria-labelledby="dashboard-tab-2" hidden={tab!=="Inventario"}>
+    {onOpenShortageOrder&&<DashboardPanel id="shortages" title="Faltantes por pedidos pendientes" icon="status.error" count={shortages?.length}
+      subtitle={shortages?.length?shortageTotals(shortages)+" faltantes":undefined}
+      open={!!opens.shortages} toggle={()=>toggle("shortages")}>
+      <PendingOrderShortages embedded rows={shortages} failed={shortagesFailed} stock={data?.available_products} onOpen={onOpenShortageOrder}/>
+    </DashboardPanel>}
     {data?.available_products && <DashboardPanel id="stock" title="Productos disponibles" subtitle="Inventario y curación/secado"
-      icon="module.products" open={opens.stock ?? DISCLOSURE_INITIALLY_OPEN} toggle={() => toggle("stock")}>
+      icon="module.products" count={data.available_products.length} open={!!opens.stock} toggle={() => toggle("stock")}>
       <SearchField aria-label="Filtrar productos" placeholder="Buscar producto, SKU o variante…" value={stockQuery}
         onChange={event => setStockQuery(event.target.value)} />
       {stock.length ? <ul className="dashboard-records">{stock.map(row => <li className="dashboard-record" key={row.id}>
@@ -224,20 +274,8 @@ export default function Dashboard({ company, currency, companyName, corporationN
         </div>
       </li>)}</ul> : <p className="dashboard-empty">{stockQuery.trim() ? "No hay productos que coincidan con la búsqueda." : "No hay productos disponibles ni en curación/secado."}</p>}
     </DashboardPanel>}
-    {settlements && <DashboardPanel id="settlements" title="Liquidaciones pendientes" icon="module.settlements"
-      count={settlements.length} open={opens.settlements ?? DISCLOSURE_INITIALLY_OPEN} toggle={() => toggle("settlements")}>
-      {settlements.length ? <ul className="dashboard-records">{settlements.map(row => <li className="dashboard-record dashboard-settlement" key={row.id}>
-        <div className="dashboard-record-name"><strong>{settlementNumber(row.number)} · {row.courier}</strong>
-          <small>{dateLabel(row.date)} · {row.state === "draft" ? "Borrador" : row.state === "partial" ? "Pago parcial" : "Pendiente"}</small>
-        </div>
-        <Metric label="Saldo pendiente" value={cash(Math.abs(Number(row.remaining)))}
-          note={Number(row.remaining) > 0 ? "Por recibir de mensajería" : Number(row.remaining) < 0 ? "Por pagar a mensajería" : "Sin saldo"} />
-        {onOpenSettlement && <AppButton className="secondary" type="button" onClick={() => onOpenSettlement(row.id)}
-          aria-label={`Abrir liquidación ${settlementNumber(row.number)}`}>Abrir liquidación</AppButton>}
-      </li>)}</ul> : <p className="dashboard-empty">No hay liquidaciones pendientes</p>}
-    </DashboardPanel>}
     {hasReorder && <DashboardPanel id="reorder" title="Reorden de materiales" count={low} icon="status.warning"
-      open={opens.reorder ?? DISCLOSURE_INITIALLY_OPEN} toggle={() => toggle("reorder")}>
+      open={!!opens.reorder} toggle={() => toggle("reorder")}>
       <SearchField aria-label="Filtrar materiales" placeholder="Buscar material o SKU…" value={materialQuery}
         onChange={event => setMaterialQuery(event.target.value)} />
       {reorder.length ? <ul className="dashboard-records">{reorder.map(row => {
@@ -250,7 +288,7 @@ export default function Dashboard({ company, currency, companyName, corporationN
             <div className="dashboard-values dashboard-values-three">
               <Metric label="Disponible" value={tally(row.available, row.unit)} />
               <Metric label="Mínimo" value={tally(row.minimum, row.unit)} />
-              <Metric label="Faltante" value={tally(Math.max(0, minimum - available), row.unit)} tone="curing" />
+              <Metric label="Faltante" value={tally(Math.max(0, minimum - available), row.unit)} tone="warning" />
             </div>
             <div className="dashboard-progress"><progress value={percentage} max={100} aria-label={`Inventario mínimo de ${row.name}`} />
               <small>{Math.round(percentage)}% del mínimo</small></div>
@@ -268,13 +306,15 @@ export default function Dashboard({ company, currency, companyName, corporationN
         </ResponsiveTable></div>
       </IconDetails>}
     </DashboardPanel>}
-    {onProduction && <DashboardPanel id="curing" title="Lotes en curación" count={ready} icon="status.pending"
-      open={opens.curing ?? DISCLOSURE_INITIALLY_OPEN} toggle={() => toggle("curing")}>
-      <div className="dashboard-curing-notice" data-pending={ready > 0}>
-        <Bell size={18} aria-hidden="true" /><span><strong>{ready === 1 ? "1 lote listo" : `${ready} lotes listos`}</strong>
-          <small>Para confirmar o liberar</small></span>
-        <AppButton type="button" onClick={() => onProduction()}>Ir a Producción</AppButton>
-      </div>
+    </div>
+    <div className="dashboard-tabpanel" role="tabpanel" id="dashboard-tabpanel-3" aria-labelledby="dashboard-tab-3" hidden={tab!=="Producción"}>
+    {onProduction&&<div className="dashboard-curing-notice" data-pending={ready>0}>
+      <Bell size={18} aria-hidden="true"/><span><strong>{ready===1?"1 lote listo":`${ready} lotes listos`}</strong><small>Para confirmar o liberar</small></span>
+      <AppButton type="button" onClick={()=>onProduction(undefined,true)}>Ver lotes listos</AppButton>
+      <AppButton type="button" className="secondary" onClick={()=>onProduction()}>Ir a Producción</AppButton>
+    </div>}
+    {onProduction && <DashboardPanel id="curing" title="Lotes en curación" count={batches?.length} icon="status.pending"
+      open={!!opens.curing} toggle={() => toggle("curing")}>
       <SearchField aria-label="Filtrar lotes en curación" placeholder="Buscar producto…" value={curingQuery}
         onChange={event => setCuringQuery(event.target.value)} />
       {curingError ? <p className="error" role="alert">No se pudo consultar la producción en curación.</p>
@@ -303,5 +343,6 @@ export default function Dashboard({ company, currency, companyName, corporationN
           </li>;
         })}</ul>}
     </DashboardPanel>}
+    </div>
   </div>;
 }
