@@ -260,3 +260,13 @@
 @media (max-width: 600px) {
   .shell .app-topbar { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); }
 }
+@media(max-width:760px) {
+  .shell.chrome-shell .app-sidebar {
+    height:calc(var(--ohana-vh,100dvh) - var(--chrome-height));
+    overscroll-behavior:contain;
+  }
+  .shell.chrome-shell .app-sidebar.menu-open .sidebar-content {
+    max-height:none;
+    overflow:visible;
+  }
+}

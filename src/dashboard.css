@@ -213,3 +213,9 @@
 .shell .dashboard-report-header .dashboard-panel-toggle,
 .shell .dashboard-report-header .dashboard-panel-toggle > span:not(.dashboard-count),
 .shell .dashboard-report-header .dashboard-panel-toggle > .app-icon {color:var(--admin-button-text);}
+.dashboard-curing-actions {display:flex;flex-wrap:wrap;gap:6px;min-width:0;}
+.shell .dashboard-curing-actions button {min-height:40px;padding:5px 8px;font-size:.86rem;}
+@media(max-width:700px) {
+  .dashboard-curing-notice {grid-template-columns:auto minmax(0,1fr);}
+  .dashboard-curing-actions {grid-column:1/-1;}
+}

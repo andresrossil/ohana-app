@@ -212,6 +212,10 @@ export default function Sidebar({
           </summary>
           <div className="chrome-profile-panel">
             <strong>{profile.name || email || "Usuario"}</strong>
+            {canShow("settings") && <AppButton className="secondary" iconKey="module.settings" onClick={()=>{
+              profileMenu.current?.removeAttribute("open");
+              if(onNavigate("settings"))closeMenu();
+            }}>Configuración</AppButton>}
             <AppButton className="secondary" iconKey="action.back" onClick={() => {
               profileMenu.current?.removeAttribute("open");
               onLogout();
@@ -302,6 +306,7 @@ export default function Sidebar({
           </div>
           <nav className="sidebar-navigation" aria-label="Navegación principal">
             {canShow("dashboard") && navigationButton("dashboard")}
+            {canShow("settings") && navigationButton("settings")}
             {categories.map(({ id, label, icon, items }) => {
               const visible = items.filter(canShow);
               if (!visible.length) return null;
@@ -327,7 +332,6 @@ export default function Sidebar({
               </div>;
             })}
             {canShow("reports") && navigationButton("reports")}
-            {canShow("settings") && navigationButton("settings")}
           </nav>
           <div className="aside-bottom">
             <p>

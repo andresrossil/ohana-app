@@ -310,8 +310,8 @@ export default function Dashboard({ company, currency, companyName, corporationN
     <div className="dashboard-tabpanel" role="tabpanel" id="dashboard-tabpanel-3" aria-labelledby="dashboard-tab-3" hidden={tab!=="Producción"}>
     {onProduction&&<div className="dashboard-curing-notice" data-pending={ready>0}>
       <Bell size={18} aria-hidden="true"/><span><strong>{ready===1?"1 lote listo":`${ready} lotes listos`}</strong><small>Para confirmar o liberar</small></span>
-      <AppButton type="button" onClick={()=>onProduction(undefined,true)}>Ver lotes listos</AppButton>
-      <AppButton type="button" className="secondary" onClick={()=>onProduction()}>Ir a Producción</AppButton>
+      <div className="dashboard-curing-actions"><AppButton type="button" onClick={()=>onProduction(undefined,true)}>Ver lotes listos</AppButton>
+      <AppButton type="button" className="secondary" onClick={()=>onProduction()}>Ir a Producción</AppButton></div>
     </div>}
     {onProduction && <DashboardPanel id="curing" title="Lotes en curación" count={batches?.length} icon="status.pending"
       open={!!opens.curing} toggle={() => toggle("curing")}>
