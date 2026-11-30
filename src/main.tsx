@@ -1087,7 +1087,7 @@ function App() {
                 />
               )}
               {section === "couriers" && <Couriers key={company} company={company} onDirty={setSettingsDirty} onSaved={load} canManage={activeCompany?.manage===true}/>}
-              {section === "settlements" && <CourierSettlements key={company} company={company} onDirty={setSettingsDirty}
+              {section === "settlements" && <CourierSettlements key={company} company={company} brand={activeCompany} onDirty={setSettingsDirty}
                 initialId={dashboardSettlement?.company === company ? dashboardSettlement.id : undefined}
                 onInitialOpen={() => setDashboardSettlement(null)}/>}
               {section === "reports" && (

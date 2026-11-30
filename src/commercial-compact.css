@@ -106,3 +106,8 @@
 .settlement-summary dd {text-align:end;}
 .settlement-exchange {margin-bottom:6px;}
 .shell .settlement-dialog .settlement-annul {border:0;background:transparent;font-size:.85rem;}
+
+.settlement-delivery-tools { margin-block: .4rem; }
+.settlement-delivery-tools > div { display: flex; flex-wrap: wrap; gap: .4rem; }
+.settlement-delivery-tools button { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; }
+.settlement-delivery-tools [role="alert"] { display: block; margin-top: .35rem; }

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.13
+
+- Los borradores de liquidación permiten imprimir las entregas seleccionadas en tamaño carta y preparar un único mensaje de WhatsApp con el monto pendiente de cobrar al entregar.
+
 ## 0.2.12
 
 - Agrega captura rápida por unidades en Producción y la selecciona de inicio para productos con una sola variante que no exige pesaje. Los administradores pueden consultar el costo unitario registrado por variante.

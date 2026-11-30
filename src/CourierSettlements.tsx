@@ -9,6 +9,7 @@ import { keyedRequest, today, useOperation, type Row } from "./operations";
 import { courierBalanceText, settlementNumber } from "./courier-account";
 import OrderPreparationDialog from "./OrderPreparationDialog";
 import CourierAccountDialog from "./CourierAccountDialog";
+import SettlementDeliveryActions from "./SettlementDeliveryActions";
 import "./couriers.css";
 import "./commercial-compact.css";
 import { compactMoney as money, settlementResult, settlementTone } from "./commercial-compact";
@@ -38,7 +39,7 @@ const states:Row={draft:"Borrador",pending:"Pendiente",partial:"Parcial",settled
 type Choice={selected:boolean;mark_collected:boolean;extra_cash:string};
 const emptyChoice=():Choice=>({selected:false,mark_collected:false,extra_cash:""});
 const blankExchange=()=>({actual_amount:"0",direction:"received",method:"cash",exchange_date:today(),exchange_notes:""});
-export default function CourierSettlements({company,onDirty,initialId,onInitialOpen}:{company:string;onDirty:(dirty:boolean)=>void;initialId?:string;onInitialOpen?:()=>void}){
+export default function CourierSettlements({company,brand,onDirty,initialId,onInitialOpen}:{company:string;brand?:Row;onDirty:(dirty:boolean)=>void;initialId?:string;onInitialOpen?:()=>void}){
  const finalizing=useRef(false);
  const [success,setSuccess]=useState("");
  const [query,setQuery]=useState("");
@@ -171,6 +172,7 @@ export default function CourierSettlements({company,onDirty,initialId,onInitialO
     <details className="form-wide commercial-details"><summary>Observaciones del documento</summary><input aria-label="Observaciones del documento" maxLength={2000} value={document.notes} onChange={e=>{setDocument({...document,notes:e.target.value});setDirty(true);}}/></details>
    </fieldset>
    {draft?<>
+    <SettlementDeliveryActions company={company} brand={brand} draft={document} selected={chosen} disabled={state.busy} />
     <div className="settlement-invoice-heading"><h3>Facturas disponibles <small>{chosen.length} de {eligible.length} seleccionadas</small></h3><label className="settlement-check"><input type="checkbox" disabled={!state.canWrite||state.busy||!eligible.length} checked={eligible.length>0&&chosen.length===eligible.length} onChange={e=>{const checked=e.target.checked;setChoices(old=>Object.fromEntries(eligible.map(p=>[p.order_id,{...(old[p.order_id]||emptyChoice()),selected:checked}])));setDirty(true);}}/> Seleccionar todos</label></div>
     <div className="commercial-invoices">{pending.map(p=>{
      const choice=choices[p.order_id]||emptyChoice(),reserved=!!p.reserved_id&&p.reserved_id!==document.id;
