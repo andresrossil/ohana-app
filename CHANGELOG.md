@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.12
+
+- Agrega captura rápida por unidades en Producción y la selecciona de inicio para productos con una sola variante que no exige pesaje. Los administradores pueden consultar el costo unitario registrado por variante.
+
 ## 0.2.11
 
 - Corrige la superposición de los botones y el listado de Accesos y permisos en pantallas estrechas.

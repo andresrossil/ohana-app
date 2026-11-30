@@ -3,6 +3,7 @@ import { Undo2 } from "lucide-react";
 import ProductionMenu from "./ProductionMenu";
 import { confirmAction } from "./ConfirmDialog";
 import { AppButton } from "./AppIcon";
+import SearchSelect from "./SearchSelect";
 import AutoTextarea from "./AutoTextarea";
 import { money, type Row } from "./operations";
 import ResponsiveTable from "./ResponsiveTable";
@@ -30,7 +31,8 @@ export default function ProductionCapture({
   refresh: () => void;
   busy: boolean;
 }) {
-  const [mode, setMode] = useState<"grams" | "price">(openingWeights ? "grams" : "price");
+  const [selectedMode, setMode] = useState<"units" | "grams" | "price">();
+  const [variantId, setVariantId] = useState("");
   const [input, setInput] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [showAll, setShowAll] = useState(false);
@@ -43,6 +45,7 @@ export default function ProductionCapture({
   const [editError, setEditError] = useState("");
   const [last, setLast] = useState<{ id: string; before: string; after: string; weighed: boolean; label: string }>();
   const captureInput = useRef<HTMLInputElement>(null);
+  const quantityInput = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLElement>(null);
   useEffect(() => {
     editor.current?.scrollIntoView({ block: "nearest" });
@@ -66,6 +69,11 @@ export default function ProductionCapture({
   const formatPrice = (value: number) => currency === "GTQ" ? "Q" + value.toLocaleString("es-GT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : money(value, currency);
   const grams = (value: number) => Number.isFinite(value) ? value.toLocaleString("es-GT", { maximumFractionDigits: 4 }) + " g" : "Revisar pesos";
 
+  const activeRows = rows.filter(row => row.variant.active !== false);
+  const unitRows = activeRows.filter(row => !row.weighed);
+  const mode = selectedMode ?? (activeRows.length === 1 && unitRows.length === 1
+    ? "units" : openingWeights ? "grams" : "price");
+  const unitSelection = unitRows.length === 1 ? unitRows[0] : unitRows.find(row => row.variant.id === variantId);
   const normalized = input.trim().replace(",", ".");
   const number = Number(normalized);
   const count = Number(quantity);
@@ -73,19 +81,23 @@ export default function ProductionCapture({
     const candidates = weightMatches(variants, variant.attributes ?? {}, value);
     return candidates.length === 1 && candidates[0].id === variant.id;
   };
-  const matches = normalized ? rows.filter(row => mode === "grams"
+  const matches = mode !== "units" && normalized ? activeRows.filter(row => mode === "grams"
     ? weightMatches([row.variant], row.variant.attributes ?? {}, number).length > 0
     : priceStatus === "ready" && row.price != null && Number(row.price) === number) : [];
-  const preview = matches.length === 1 ? matches[0] : undefined;
-  const validInput = (mode === "grams" ? /^\d+(\.\d{1,4})?$/ : /^\d+(\.\d{1,2})?$/).test(normalized)
-    && Number.isFinite(number) && (mode === "price" || number > 0);
-  const captureWarning = !normalized ? "" :
+  const preview = mode === "units" ? unitSelection : matches.length === 1 ? matches[0] : undefined;
+  const validInput = mode === "units" || ((mode === "grams" ? /^\d+(\.\d{1,4})?$/ : /^\d+(\.\d{1,2})?$/).test(normalized)
+    && Number.isFinite(number) && (mode === "price" || number > 0));
+  const invalidQuantity = !/^\d+$/.test(quantity) || !Number.isInteger(count) || count < 1 || totalUnits + count > 10000;
+  const quantityWarning = "Ingresa una cantidad válida. El máximo es de 10,000 unidades por lote.";
+  const captureWarning = mode === "units"
+    ? (preview && invalidQuantity ? quantityWarning : "")
+    : !normalized ? "" :
     !validInput ? (mode === "grams" ? "Ingresa un peso positivo con hasta cuatro decimales." : "Ingresa un precio con hasta dos decimales.") :
     mode === "price" && priceStatus !== "ready" ? "Los precios BASE no están disponibles." :
     !preview ? (matches.length ? "Hay más de una variante que coincide. Usa la edición manual."
       : mode === "grams" ? "Ninguna variante coincide con ese peso." : "Ninguna variante coincide con ese precio BASE.") :
     preview.weighed && mode === "price" ? "El saldo inicial requiere el peso real de esta variante. Usa Gramos." :
-    !/^\d+$/.test(quantity) || !Number.isInteger(count) || count < 1 || totalUnits + count > 10000 ? "Ingresa una cantidad válida. El máximo es de 10,000 unidades por lote." : "";
+    invalidQuantity ? quantityWarning : "";
 
   function add() {
     if (busy || !validInput || !preview || captureWarning) return;
@@ -100,7 +112,7 @@ export default function ProductionCapture({
     setMessage("");
     setInput("");
     setQuantity("1");
-    captureInput.current?.focus();
+    (mode === "units" ? quantityInput : captureInput).current?.focus();
   }
 
   const editing = edit && rows.find(row => row.variant.id === edit.id);
@@ -183,25 +195,34 @@ export default function ProductionCapture({
   return <section className="production-capture">
     <h3>Captura rápida</h3>
     <div className="production-capture-feedback" role="group" aria-label="Modalidad de captura">
-      {(["grams", "price"] as const).map(option => <AppButton key={option} type="button"
+      {(["units", "grams", "price"] as const).map(option => <AppButton key={option} type="button"
         className={mode === option ? "" : "secondary"} aria-pressed={mode === option}
-        disabled={busy || (option === "grams" && !openingWeights)}
-        onClick={() => { if (mode !== option) { setMode(option); setInput(""); } captureInput.current?.focus(); }}>
-        {option === "grams" ? "Gramos" : "Precio BASE"}
+        disabled={busy || (option === "grams" && !openingWeights) || (option === "units" && !unitRows.length)}
+        onClick={() => { if (mode !== option) { setMode(option); setInput(""); } requestAnimationFrame(() => (option === "units" ? quantityInput : captureInput).current?.focus()); }}>
+        {option === "units" ? "Unidades" : option === "grams" ? "Gramos" : "Precio BASE"}
       </AppButton>)}
     </div>
-    <div className="production-capture-fields">
-      <label>{mode === "grams" ? "Peso por unidad (g)" : "Precio por unidad (Q)"}
+    <div className={`production-capture-fields${mode === "units" ? " production-capture-fields--units" : ""}`}>
+      {mode === "units" ? (
+        unitRows.length === 1 ? <p className="production-capture-variant"><strong>{variantLabel(unitRows[0].variant)}</strong></p>
+          : <label className="production-capture-variant">Variante del producto
+            <SearchSelect value={unitSelection?.variant.id ?? ""} onChange={event => setVariantId(event.target.value)}>
+              <option value="">Selecciona una variante</option>
+              {unitRows.map(({ variant }) => <option key={variant.id} value={variant.id}>{variantLabel(variant)}</option>)}
+            </SearchSelect>
+          </label>
+      ) : <label>{mode === "grams" ? "Peso por unidad (g)" : "Precio por unidad (Q)"}
         <input ref={captureInput} inputMode="decimal" enterKeyHint="done" value={input} onChange={event => setInput(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); add(); } }} />
-      </label>
-      <label className="production-capture-quantity">Cantidad<input type="number" inputMode="numeric" min="1" max="10000" step="1" value={quantity}
+      </label>}
+      <label className="production-capture-quantity">{mode === "units" ? "Cantidad obtenida" : "Cantidad"}<input ref={quantityInput} type="number" inputMode="numeric" min="1" max="10000" step="1" value={quantity}
         onChange={event => setQuantity(event.target.value)} onKeyDown={event => {
           if (event.key === "Enter") { event.preventDefault(); add(); }
         }} /></label>
       <AppButton type="button" disabled={busy || !preview || !validInput || !!captureWarning} onClick={add}>Agregar</AppButton>
     </div>
-    {normalized && <div className="production-capture-preview" aria-live="polite">
+    {mode === "units" && captureWarning && <small role="alert" className="production-capture-warning">{captureWarning}</small>}
+    {mode !== "units" && normalized && <div className="production-capture-preview" aria-live="polite">
       {validInput && preview && <>
         <span><strong>{preview.variant.commercial_code || preview.variant.sku || "Variante"}</strong>
           {preview.variant.name && <> · {preview.variant.name}</>}<br />
@@ -213,11 +234,11 @@ export default function ProductionCapture({
       {captureWarning && <small className="production-capture-warning">{captureWarning}</small>}
     </div>}
     {!openingWeights && <small>La captura por gramos está disponible para el saldo inicial.</small>}
-    {priceStatus !== "ready" && <small>{priceStatus === "loading" ? "Consultando precios BASE…" : "Precios BASE no disponibles."}</small>}
+    {mode !== "units" && priceStatus !== "ready" && <small>{priceStatus === "loading" ? "Consultando precios BASE…" : "Precios BASE no disponibles."}</small>}
     <div className="production-capture-feedback">
       <small role="status">{last ? "Última captura: " + last.label : message}</small>
       {last && <AppButton type="button" className="secondary production-capture-small" disabled={busy || (last.weighed ? weights : units)[last.id] !== last.after}
-        onClick={() => { setValue(last.id, last.before, last.weighed); setLast(undefined); setEdit(undefined); setMessage("Última captura deshecha."); captureInput.current?.focus(); }}>
+        onClick={() => { setValue(last.id, last.before, last.weighed); setLast(undefined); setEdit(undefined); setMessage("Última captura deshecha."); (mode === "units" ? quantityInput : captureInput).current?.focus(); }}>
         <Undo2 size={14} aria-hidden="true" /> Deshacer
       </AppButton>}
     </div>

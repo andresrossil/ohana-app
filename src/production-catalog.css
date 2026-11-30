@@ -145,3 +145,12 @@
   .shell .production-capture-table .mobile-cell-label { font-size: .75em; }
   .shell .production-capture-table td:is(:first-child, :last-child) .mobile-cell-label { display: none; }
 }
+
+.production-capture-fields--units {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.production-capture-variant {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

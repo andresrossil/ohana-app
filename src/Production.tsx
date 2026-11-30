@@ -23,6 +23,7 @@ import {
   keyedRequest,
   operation,
   mutate,
+  money,
   useOperation,
   today,
   type Row,
@@ -888,6 +889,7 @@ function ProductionBatches({
                     {b.outputs?.filter((o: Row) => o.quantity > 0).map((o: Row) => (
                       <small key={o.id}>
                         {o.quantity} × {o.variant_name}
+                        {manager && o.unit_cost != null && <> · Costo unitario {money(o.unit_cost, b.currency ?? "GTQ")}</>}
                       </small>
                     ))}
             </div>
