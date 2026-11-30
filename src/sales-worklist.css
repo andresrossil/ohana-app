@@ -137,3 +137,8 @@
   .shell .sales-row-buttons { flex-wrap: wrap; }
   .shell .sales-row-buttons > .catalog-icon-button { margin-inline-start: auto; flex: 0 0 40px; }
 }
+
+.preparation-print-selection { padding: 8px 12px; }
+.preparation-print-selection summary { cursor: pointer; }
+.preparation-print-selection ul { list-style: none; padding: 0; margin: 4px 0 0; max-height: 14rem; overflow: auto; }
+.preparation-print-selection label { min-height: 32px; margin: 0; overflow-wrap: anywhere; }

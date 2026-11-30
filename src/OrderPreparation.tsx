@@ -7,6 +7,7 @@ import { supabase } from "./client";
 import { money, useOperation, type Row } from "./operations";
 import { deliveryZoneLabel } from "./delivery-address";
 import OrderPreparationDialog, { fulfillmentLabels } from "./OrderPreparationDialog";
+import { openInvoiceSelection } from "./SaleDocument";
 import ResponsiveTable from "./ResponsiveTable";
 import { variantLabel } from "./variant-label";
 import "./sales-worklist.css";
@@ -44,11 +45,13 @@ export default function OrderPreparation({ company, userId, initialPending=false
   const [view, setView] = useState<"products" | "customers">("products");
   const [pendingOnly, setPendingOnly] = useState(initialPending);
   const [selected, setSelected] = useState<string | null>(null);
+  const [printSelection, setPrintSelection] = useState<Set<string>>(new Set());
   const [finishing, setFinishing] = useState<string | null>(null);
 
   async function load(range = applied) {
     const result: Row[] = await salesWorklist(company, "preparation_list", range);
     setOrders(result);
+    setPrintSelection(previous => new Set(result.filter(order => previous.has(order.id)).map(order => order.id)));
     setApplied(range);
     setListPrices(new Map());
     const customerIds = [...new Set<string>(result.map((order) => order.customer_id).filter(Boolean))];
@@ -111,6 +114,13 @@ export default function OrderPreparation({ company, userId, initialPending=false
   const sortedProducts = [...products].sort(([, a], [, b]) => names.compare(a.product, b.product) || names.compare(a.size, b.size));
   const sortedCustomers = [...customers].sort(([, a], [, b]) => names.compare(a.name, b.name));
   const visibleCount = visibleOrders.length;
+  const printIds = visibleOrders.filter(order => printSelection.has(order.id)).map(order => order.id);
+  const toggleInvoice = (id: string, checked: boolean) => setPrintSelection(previous => {
+    const next = new Set(previous);
+    if (checked) next.add(id);
+    else next.delete(id);
+    return next;
+  });
 
   return <>
     <section className="intro">
@@ -148,8 +158,41 @@ export default function OrderPreparation({ company, userId, initialPending=false
           <input type="checkbox" checked={pendingOnly} onChange={(event) => setPendingOnly(event.target.checked)} />
           Solo pendientes de preparar
         </label>}
+        <AppButton type="button" className="secondary" iconKey="action.print" disabled={state.busy || !printIds.length}
+          onClick={() => {
+            if (!openInvoiceSelection(company, printIds)) {
+              state.setError("Permite las ventanas emergentes para abrir la vista de impresión.");
+            }
+          }}>Imprimir</AppButton>
         <span>{visibleCount} {visibleCount === 1 ? "pedido" : "pedidos"}</span>
       </div>
+      {visibleCount > 0 && <details className="preparation-print-selection">
+        <summary>Selección para imprimir · {printIds.length} de {visibleCount}</summary>
+        <label className="preparation-check">
+          <input type="checkbox" checked={printIds.length === visibleCount}
+            ref={node => { if (node) node.indeterminate = printIds.length > 0 && printIds.length < visibleCount; }}
+            onChange={event => {
+              const checked = event.target.checked;
+              setPrintSelection(previous => {
+                const next = new Set(previous);
+                for (const order of visibleOrders) {
+                  if (checked) next.add(order.id);
+                  else next.delete(order.id);
+                }
+                return next;
+              });
+            }} /> Seleccionar todas las facturas del listado
+        </label>
+        <ul>
+          {visibleOrders.map(order => <li key={order.id}>
+            <label className="preparation-check">
+              <input type="checkbox" checked={printSelection.has(order.id)}
+                onChange={event => toggleInvoice(order.id, event.target.checked)} />
+              Factura #{order.invoice_number || order.number} · {order.customer_name}
+            </label>
+          </li>)}
+        </ul>
+      </details>}
       {visibleCount === 0 ? <p className="empty" role="status">
         {state.busy ? "Consultando pedidos…" : showPendingOnly ? "No hay pedidos pendientes de preparar para esas fechas." : "No hay pedidos confirmados para esas fechas."}
       </p> : view === "products" ? <div className="table-wrap">

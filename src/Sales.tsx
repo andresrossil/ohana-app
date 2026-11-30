@@ -13,7 +13,7 @@ import OrderPreparationDialog, { fulfillmentLabels } from "./OrderPreparationDia
 import ResponsiveTable from "./ResponsiveTable";
 import SaleEditor from "./SaleEditor";
 import SearchSelect from "./SearchSelect";
-import { openSaleDocument } from "./SaleDocument";
+import { openInvoiceSelection, openSaleDocument } from "./SaleDocument";
 import { paymentMethods } from "./payment-methods";
 import "./couriers.css";
 import "./sales-worklist.css";
@@ -65,7 +65,9 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
 
   const reload = () => load();
   function printOrder(orderId: string, format: "invoice" | "label") {
-    if (!openSaleDocument(() => salesWorklist(company, "detail", { order: orderId }), format)) {
+    const opened = format === "invoice" ? openInvoiceSelection(company, [orderId])
+      : openSaleDocument(() => salesWorklist(company, "detail", { order: orderId }), format);
+    if (!opened) {
       state.setError("Permite las ventanas emergentes para abrir la vista de impresión.");
     }
   }

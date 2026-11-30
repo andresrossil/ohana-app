@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.15
+
+- Imprime una o varias facturas desde Preparación de pedidos con el mismo documento de Facturas.
+
 ## 0.2.14
 
 - Capitalización manual de varios fondos en una sola operación, con historial separado de las ventas.

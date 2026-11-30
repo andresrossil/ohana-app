@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Clock3, CreditCard, Download, MapPin, Phone, Printer, Truck, UserRound } from "lucide-react";
 import { supabase } from "./client";
 import { deliveryTariff, deliveryZoneLabel } from "./delivery-address";
+import { salesWorklist } from "./commerce";
 import { courierRead } from "./delivery-model";
 import { money, type Row } from "./operations";
 import { paymentMethods } from "./payment-methods";
@@ -102,6 +103,47 @@ async function withCurrentLabelPhones(orders: Row[]) {
   }));
 }
 
+async function saleDocumentDetails(data: Row, format: "invoice" | "label") {
+  const delivery = data.delivery;
+  let current: Awaited<ReturnType<typeof invoiceCustomer>> = null;
+  let customerWarning = "";
+  if (format === "invoice") {
+    try {
+      current = await invoiceCustomer(data.order, delivery);
+      if (current && delivery?.address_id && delivery.kind !== "pickup" && !current.address) {
+        customerWarning = "La dirección vinculada ya no está en la ficha. Se muestra la dirección guardada en el pedido.";
+      }
+    } catch {
+      customerWarning = "No se pudo actualizar la ficha del cliente. Se muestran los datos guardados en el pedido.";
+    }
+  }
+  let schedule = delivery?.tariff_snapshot?.delivery_schedule?.trim() || "";
+  if (format === "invoice" && delivery?.kind === "courier" && !schedule && data.order.company_id) {
+    try {
+      const options = await courierRead(data.order.company_id, "options");
+      const courier = options.couriers?.find((item: Row) => item.id === delivery.courier_id);
+      const destination = delivery.destination || (courier?.mode === "zone" ? delivery.zone : delivery.department);
+      schedule = deliveryTariff({ ...delivery, destination }, options)?.delivery_schedule?.trim() || "";
+    } catch {
+      // The document can still be printed if the current timetable is unavailable.
+    }
+  }
+  return { data, format, schedule, current, customerWarning };
+}
+
+export function openInvoiceSelection(company: string, orderIds: string[]) {
+  if (!orderIds.length) return false;
+  return openSaleDocument(async () => {
+    const invoices: Row[] = [];
+    for (let offset = 0; offset < orderIds.length; offset += 8) {
+      invoices.push(...await Promise.all(orderIds.slice(offset, offset + 8).map(order =>
+        salesWorklist(company, "detail", { order }),
+      )));
+    }
+    return invoices.length === 1 ? invoices[0] : invoices;
+  });
+}
+
 export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), format: "invoice" | "label" | "labels" = "invoice") {
   const preview = window.open("", "_blank");
   if (!preview) return false;
@@ -123,39 +165,24 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
   const show = async (data: Row | Row[]) => {
     if (preview.closed) return;
     if (Array.isArray(data)) {
+      if (format === "invoice") {
+        const invoices = await Promise.all(data.map(invoice => saleDocumentDetails(invoice, "invoice")));
+        if (!preview.closed) {
+          doc.title = "Facturas";
+          root.render(<InvoiceBatch invoices={invoices} onPrint={() => preview.print()} />);
+        }
+        return;
+      }
       const orders = await withCurrentLabelPhones(data);
       if (!preview.closed) root.render(<ShippingLabelBatch orders={orders} onPrint={() => preview.print()} />);
       return;
     }
     if (format === "labels") return;
     if (format === "label") [data] = await withCurrentLabelPhones([data]);
-    const delivery = data.delivery;
-    let current: Awaited<ReturnType<typeof invoiceCustomer>> = null;
-    let customerWarning = "";
-    if (format === "invoice") {
-      try {
-        current = await invoiceCustomer(data.order, delivery);
-        if (current && delivery?.address_id && delivery.kind !== "pickup" && !current.address) {
-          customerWarning = "La dirección vinculada ya no está en la ficha. Se muestra la dirección guardada en el pedido.";
-        }
-      } catch {
-        customerWarning = "No se pudo actualizar la ficha del cliente. Se muestran los datos guardados en el pedido.";
-      }
-    }
-    let schedule = delivery?.tariff_snapshot?.delivery_schedule?.trim() || "";
-    if (format === "invoice" && delivery?.kind === "courier" && !schedule && data.order.company_id) {
-      try {
-        const options = await courierRead(data.order.company_id, "options");
-        const courier = options.couriers?.find((item: Row) => item.id === delivery.courier_id);
-        const destination = delivery.destination || (courier?.mode === "zone" ? delivery.zone : delivery.department);
-        schedule = deliveryTariff({ ...delivery, destination }, options)?.delivery_schedule?.trim() || "";
-      } catch {
-        // The document can still be printed if the current timetable is unavailable.
-      }
-    }
+    const details = await saleDocumentDetails(data, format);
     if (preview.closed) return;
     doc.title = `${title} · #${data.order.invoice_number || data.order.number}`;
-    root.render(<SaleDocument data={data} schedule={schedule} format={format} current={current} customerWarning={customerWarning} onPrint={() => preview.print()} />);
+    root.render(<SaleDocument {...details} onPrint={() => preview.print()} />);
   };
   if (typeof source === "function") {
     root.render(<p className="print-controls" role="status">Cargando documento…</p>);
@@ -170,11 +197,31 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
   return true;
 }
 
-function SaleDocument({ data, format, onPrint, schedule, current, customerWarning }: {
+function InvoiceBatch({ invoices, onPrint }: {
+  invoices: Awaited<ReturnType<typeof saleDocumentDetails>>[];
+  onPrint: () => void;
+}) {
+  const [ready, setReady] = useState<Set<number>>(new Set());
+  return <div className="invoice-batch">
+    <div className="print-controls">
+      <button type="button" disabled={ready.size !== invoices.length} onClick={onPrint}>
+        <Printer size={16} aria-hidden="true" /> Imprimir / guardar PDF
+      </button>
+    </div>
+    {invoices.map((invoice, index) => <section className="invoice-batch-page" key={invoice.data.order.id ?? index}>
+      <SaleDocument {...invoice} onReady={() => {
+        setReady(previous => previous.has(index) ? previous : new Set(previous).add(index));
+      }} />
+    </section>)}
+  </div>;
+}
+
+function SaleDocument({ data, format, onPrint, schedule, current, customerWarning, onReady }: {
   data: Row;
   schedule: string;
   format: "invoice" | "label";
-  onPrint: () => void;
+  onPrint?: () => void;
+  onReady?: () => void;
   current: Awaited<ReturnType<typeof invoiceCustomer>>;
   customerWarning: string;
 }) {
@@ -202,6 +249,8 @@ function SaleDocument({ data, format, onPrint, schedule, current, customerWarnin
       }, () => { if (active) setLoadingLogo(false); });
     return () => { active = false; };
   }, [brand?.logo_path]);
+
+  useEffect(() => { if (!loadingLogo) onReady?.(); }, [loadingLogo, onReady]);
 
   const isDraft = order.fulfillment_stage === "draft";
   const closed = order.status === "cancelled" || order.status === "expired";
@@ -263,7 +312,7 @@ function SaleDocument({ data, format, onPrint, schedule, current, customerWarnin
   return (
     <>
       <div className="print-controls">
-        <button type="button" disabled={loadingLogo || exporting} onClick={onPrint}><Printer size={16} aria-hidden="true" /> Imprimir / guardar PDF</button>
+        {onPrint && <button type="button" disabled={loadingLogo || exporting} onClick={onPrint}><Printer size={16} aria-hidden="true" /> Imprimir / guardar PDF</button>}
         <button type="button" disabled={loadingLogo || exporting} onClick={downloadImage}>
           <Download size={16} aria-hidden="true" /> {exporting ? "Preparando imagen…" : "Guardar imagen PNG"}
         </button>

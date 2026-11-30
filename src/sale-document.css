@@ -98,3 +98,7 @@ body { margin: 0; }
   }
   .shipping-label-row .shipping-label { flex: 0 0 var(--label-width); }
 }
+
+@media print {
+  .invoice-batch-page + .invoice-batch-page { break-before: page; }
+}
