@@ -1,24 +1,29 @@
 import { compactMoney as displayMoney } from "./commercial-compact";
 import "./supply-planning.css";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AppButton, AppIcon } from "./AppIcon";
 import { confirmAction } from "./ConfirmDialog";
 import { supabase as db } from "./client";
 import { salesWorklist } from "./commerce";
 import { operationFinished, operationStarted } from "./navigation-protection";
 import { keyedRequest, today, type Row } from "./operations";
+import SearchSelect from "./SearchSelect";
 import ResponsiveTable from "./ResponsiveTable";
 import { openSaleDocument } from "./SaleDocument";
 
 const labels: Record<string, string> = {
   sale: "Venta", expense: "Salida", transfer: "Transferencia",
-  reversal: "Anulación", pending: "Pendiente de costos",
+  capitalization: "Capitalización", reversal: "Anulación", pending: "Pendiente de costos",
 };
 const historyFundName = (name: string) => /^servitoallas?$/i.test(name.trim()) ? "Maquinaria" : name;
 const pageSize = 50;
 const fundId = (fund: Row) => fund.currency + "/" + fund.fund_key;
 const initialFilters = { from: "", to: "", fund: "", kind: "", document: "" };
 const initialEntry = () => ({ origin: "", destination: "", amount: "", date: today(), description: "", reference: "" });
+
+const blankLine = () => ({ id: crypto.randomUUID(), fund: "", amount: "" });
+const amountCents = (value: string) => /^\d{1,12}(\.\d{1,2})?$/.test(value) ? Math.round(Number(value) * 100) : 0;
+const movementAmount = (row: Row) => (row.kind === "capitalization" ? "+" : "") + displayMoney(row.amount, row.currency);
 
 export default function Funds({ company }: { company: string }) {
   const [balances, setBalances] = useState<Row[]>([]);
@@ -29,14 +34,34 @@ export default function Funds({ company }: { company: string }) {
   const [more, setMore] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
-  const [mode, setMode] = useState<"expense" | "transfer" | "withdraw_all" | "">("");
+  const [mode, setMode] = useState<"expense" | "transfer" | "withdraw_all" | "capitalization" | "">("");
   const [entry, setEntry] = useState(initialEntry);
+  const [lines, setLines] = useState(() => [blankLine()]);
+  const locked = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [detail, setDetail] = useState<Row | null>(null);
   const origin = balances.find((fund) => fundId(fund) === entry.origin);
   const currencies = [...new Set(balances.map((fund) => fund.currency))];
+
+  const capitalizing = mode === "capitalization";
+  const selections = lines.map(line => ({
+    fund: balances.find(fund => fundId(fund) === line.fund),
+    cents: amountCents(line.amount),
+  }));
+  const validCapitalization = !!entry.description.trim() && !!entry.date &&
+    selections.every(({ fund, cents }) => fund && cents > 0) &&
+    new Set(lines.map(line => line.fund)).size === lines.length;
+  const capitalTotals = currencies.map(currency => ({
+    currency,
+    previous: balances.filter(fund => fund.currency === currency)
+      .reduce((sum, fund) => sum + Math.round(Number(fund.balance) * 100), 0),
+    contribution: selections.filter(({ fund }) => fund?.currency === currency)
+      .reduce((sum, line) => sum + line.cents, 0),
+  }));
+  const totalLabel = (pick: (total: (typeof capitalTotals)[number]) => number) =>
+    capitalTotals.map(total => displayMoney(pick(total) / 100, total.currency)).join(" · ");
 
   const withdrawingAll = mode === "withdraw_all";
   const withdrawable = balances.filter((fund) => Number(fund.balance) > 0);
@@ -78,19 +103,20 @@ export default function Funds({ company }: { company: string }) {
   }
 
   async function run(work: () => Promise<void>) {
-    if (busy) return;
+    if (locked.current) return;
+    locked.current = true;
     setBusy(true);
     setError("");
     try { await work(); }
     catch (failure) { setError((failure as Error).message); }
-    finally { setBusy(false); }
+    finally { locked.current = false; setBusy(false); }
   }
 
   useEffect(() => { void run(() => load(initialFilters, 0)); }, [company]);
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (withdrawingAll ? !withdrawable.length : !origin) return;
+    if (capitalizing ? !validCapitalization : withdrawingAll ? !withdrawable.length : !origin) return;
     const destination = balances.find((fund) => fundId(fund) === entry.destination);
     if (mode === "transfer" && (!destination || destination.currency !== origin?.currency)) return;
     void run(async () => {
@@ -102,7 +128,17 @@ export default function Funds({ company }: { company: string }) {
       operationStarted();
       let saved = false;
       try {
-        if (withdrawingAll) {
+        if (capitalizing) {
+          await keyedRequest(company, "capitalize_funds", {
+            date: entry.date,
+            description: entry.description.trim(),
+            lines: selections.map(({ fund, cents }) => ({
+              fund_key: fund!.fund_key,
+              currency: fund!.currency,
+              amount: (cents / 100).toFixed(2),
+            })),
+          });
+        } else if (withdrawingAll) {
           try {
             await keyedRequest(company, "withdraw_all_funds", {
               description: entry.description,
@@ -122,7 +158,7 @@ export default function Funds({ company }: { company: string }) {
         saved = true;
         setEntry(initialEntry());
         setMode("");
-        setNotice(withdrawingAll ? "Retiro total registrado como gasto." : mode === "transfer" ? "Transferencia registrada." : "Salida registrada.");
+        setNotice(capitalizing ? "Capitalización registrada." : withdrawingAll ? "Retiro total registrado como gasto." : mode === "transfer" ? "Transferencia registrada." : "Salida registrada.");
         await load();
       } finally {
         operationFinished(saved);
@@ -144,23 +180,26 @@ export default function Funds({ company }: { company: string }) {
       <AppButton className="secondary" iconKey="action.refresh" aria-label="Actualizar" disabled={busy} onClick={()=>run(()=>load())}>×</AppButton>
       <div className="form-wide funds-totals">{currencies.map(currency=><strong key={currency}>{displayMoney(balances.filter(fund=>fund.currency===currency).reduce((sum,fund)=>sum+Number(fund.balance),0),currency)}{currencies.length>1?" · "+currency:""}</strong>)}</div>
       <div className="actions">
-        <AppButton iconKey="action.add" disabled={busy || !balances.length || !!mode} onClick={() => fundAction("expense")}>Registrar salida</AppButton>
-        <AppButton className="secondary" iconKey="action.back" disabled={busy || !withdrawable.length || !!mode}
-          onClick={() => setMode("withdraw_all")}>Retirar todos los fondos</AppButton>
-        <AppButton className="secondary" iconKey="control.sort" disabled={busy || !balances.some((a) => balances.some((b) => a !== b && a.currency === b.currency)) || !!mode} onClick={() => fundAction("transfer")}>Transferir entre fondos</AppButton>
+        <AppButton iconKey="action.add" disabled={busy || !balances.length || !!mode} onClick={() => {
+          setEntry(initialEntry()); setLines([blankLine()]); setMode("capitalization");
+        }}>Capitalizar fondos</AppButton>
+        <AppButton className="secondary" iconKey="action.download" disabled={busy || !balances.length || !!mode} onClick={() => fundAction("expense")}>Registrar salida</AppButton>
+        <AppButton className="secondary" iconKey="control.sort" disabled={busy || !balances.some((a) => balances.some((b) => a !== b && a.currency === b.currency)) || !!mode} onClick={() => fundAction("transfer")}>Transferir fondos</AppButton>
         <AppButton className="secondary" iconKey={showHistory ? "action.back" : "action.history"}
           disabled={busy || !!mode} aria-expanded={showHistory} onClick={() => {
             setShowHistory(!showHistory);
             if (!showHistory && historyLoaded) void run(() => load(applied, page, true));
           }}>
-          {showHistory ? "Volver al resumen" : "Historial de movimientos"}
+          {showHistory ? "Volver al resumen" : "Historial"}
         </AppButton>
       </div>
+        <AppButton className="secondary fund-withdraw-all" iconKey="action.back" disabled={busy || !withdrawable.length || !!mode}
+          onClick={() => setMode("withdraw_all")}>Retirar todos los fondos</AppButton>
     </section>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {mode && <div className="overlay commercial-overlay"><section className="modal commercial-dialog" role="dialog" aria-modal="true" aria-label="Movimiento de fondos">
-      <header className="commercial-header"><h2>{withdrawingAll ? "Retirar todos los fondos" : mode === "transfer" ? "Transferir entre fondos" : "Registrar salida"}</h2>
+      <header className="commercial-header"><h2>{capitalizing ? "Capitalizar fondos" : withdrawingAll ? "Retirar todos los fondos" : mode === "transfer" ? "Transferir entre fondos" : "Registrar salida"}</h2>
       <AppButton className="secondary" iconKey="action.cancel" aria-label="Cerrar" disabled={busy} onClick={closeEntry}>×</AppButton></header>
       <div className="commercial-body">{error&&<p role="alert" className="error">{error}</p>}
       {withdrawingAll && <>
@@ -175,7 +214,7 @@ export default function Funds({ company }: { company: string }) {
           displayMoney(amount, currency) + " " + currency).join(" · ") || "Sin saldos positivos"}</p>
       </>}
       <form id="fund-movement" className="commercial-fields" onSubmit={save} aria-busy={busy}>
-        {!withdrawingAll && <><label>{mode === "transfer" ? "Fondo de origen" : "Fondo"}
+        {!withdrawingAll && !capitalizing && <><label>{mode === "transfer" ? "Fondo de origen" : "Fondo"}
           <select required value={entry.origin} onChange={(e) => setEntry({ ...entry, origin: e.target.value, destination: "" })}>
             <option value="">Seleccionar</option>
             {balances.map((fund) => <option key={fundId(fund)} value={fundId(fund)}>{fund.fund_name} · {fund.currency}</option>)}
@@ -191,10 +230,39 @@ export default function Funds({ company }: { company: string }) {
         <label>Monto{origin ? " · " + origin.currency : ""}<input required type="number" inputMode="decimal" min="0.01" step="0.01" value={entry.amount} onChange={(e) => setEntry({ ...entry, amount: e.target.value })} /></label>
         <label>Fecha<input required type="date" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} /></label></>}
         <label>Concepto<input required maxLength={500} value={entry.description} onChange={(e) => setEntry({ ...entry, description: e.target.value })} /></label>
-        <label>Referencia opcional<input maxLength={200} value={entry.reference} onChange={(e) => setEntry({ ...entry, reference: e.target.value })} /></label>
+        {capitalizing && <>
+          <label>Fecha<input required type="date" value={entry.date} onChange={e => setEntry({ ...entry, date: e.target.value })} /></label>
+          <div className="form-wide fund-capital-lines">
+            {lines.map((line, index) => <div className="fund-capital-line" key={line.id}>
+              <label>Fondo de destino<SearchSelect required value={line.fund} onChange={e => {
+                const fund = e.target.value;
+                setLines(previous => previous.map(item => item.id === line.id ? { ...item, fund } : item));
+              }}>
+                <option value="">Seleccionar</option>
+                {balances.map(fund => <option key={fundId(fund)} value={fundId(fund)}
+                  disabled={lines.some(item => item.id !== line.id && item.fund === fundId(fund))}>{fund.fund_name} · {fund.currency}</option>)}
+              </SearchSelect></label>
+              <label>Importe<input required type="number" inputMode="decimal" min="0.01" max="999999999999.99" step="0.01"
+                value={line.amount} onChange={e => {
+                  const amount = e.target.value;
+                  setLines(previous => previous.map(item => item.id === line.id ? { ...item, amount } : item));
+                }} /></label>
+              <AppButton type="button" className="secondary" iconKey="action.delete" aria-label={`Eliminar línea ${index + 1}`}
+                disabled={busy || lines.length === 1} onClick={() => setLines(previous => previous.filter(item => item.id !== line.id))} />
+            </div>)}
+            <AppButton type="button" className="secondary" iconKey="action.add" disabled={busy || lines.length >= Math.min(balances.length, 100)}
+              onClick={() => setLines(previous => [...previous, blankLine()])}>Agregar línea</AppButton>
+          </div>
+          <dl className="form-wide fund-capital-totals">
+            <div><dt>Total de capitalización</dt><dd>{totalLabel(total => total.contribution)}</dd></div>
+            <div><dt>Saldo total anterior</dt><dd>{totalLabel(total => total.previous)}</dd></div>
+            <div><dt>Nuevo saldo total proyectado</dt><dd>{totalLabel(total => total.previous + total.contribution)}</dd></div>
+          </dl>
+        </>}
+        {!capitalizing && <label>Referencia opcional<input maxLength={200} value={entry.reference} onChange={(e) => setEntry({ ...entry, reference: e.target.value })} /></label>}
       </form></div>
       <footer className="commercial-footer"><AppButton className="secondary" disabled={busy} onClick={closeEntry}>Cancelar</AppButton>
-        <AppButton type="submit" form="fund-movement" disabled={busy||(withdrawingAll&&!withdrawable.length)}>{withdrawingAll?"Registrar gasto total":"Guardar"}</AppButton>
+        <AppButton type="submit" form="fund-movement" disabled={busy||(capitalizing&&!validCapitalization)||(withdrawingAll&&!withdrawable.length)}>{capitalizing?"Confirmar capitalización":withdrawingAll?"Registrar gasto total":"Guardar"}</AppButton>
       </footer>
     </section></div>}
     {!showHistory && <section className="catalog funds-report funds-balance-summary">
@@ -232,7 +300,7 @@ export default function Funds({ company }: { company: string }) {
           <td>{row.document_number != null ? "#" + row.document_number : row.reference || "—"}</td>
           <td>{row.customer_name || "—"}</td><td>{row.product_name || "—"}</td>
           <td>{historyFundName(row.fund_name)}</td><td>{row.description}</td>
-          <td>{row.kind === "pending" ? "Pendiente" : displayMoney(row.amount, row.currency)}</td>
+          <td data-mobile-visible className={row.kind === "capitalization" ? "fund-amount-positive" : undefined}>{row.kind === "pending" ? "Pendiente" : movementAmount(row)}</td>
           <td><AppButton className="secondary" onClick={() => setDetail(row)}>Ver detalle</AppButton></td>
         </tr>)}</tbody>
       </ResponsiveTable>}
@@ -245,7 +313,7 @@ export default function Funds({ company }: { company: string }) {
     {detail && <div className="modal-backdrop"><section className="modal funds-report" role="dialog" aria-modal="true" aria-label="Detalle del movimiento">
       <h2>{labels[detail.kind]} · {historyFundName(detail.fund_name)}</h2>
       <p>{detail.description} · {detail.occurred_on}</p>
-      {detail.kind !== "pending" && <p>{displayMoney(detail.amount, detail.currency)}</p>}
+      {detail.kind !== "pending" && <p className={detail.kind === "capitalization" ? "fund-amount-positive" : undefined}>{movementAmount(detail)}</p>}
       {detail.reference && <p>Referencia · {detail.reference}</p>}
       {detail.detail?.reasons?.map((reason: string) => <p key={reason}>{reason}</p>)}
       {detail.detail?.counterpart && <p>{detail.amount < 0 ? "Destino" : "Origen"} · {detail.detail.counterpart}</p>}

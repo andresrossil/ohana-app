@@ -1,9 +1,6 @@
 .shell.chrome-shell {
   display: block;
-  --chrome-height: calc(76px + env(safe-area-inset-top, 0px));
-}
-.shell.chrome-shell.chrome-collapsed {
-  --chrome-height: calc(32px + env(safe-area-inset-top, 0px));
+  --chrome-height: calc(56px + env(safe-area-inset-top, 0px));
 }
 .shell.chrome-shell > main {
   width: 100%;
@@ -69,27 +66,6 @@
   justify-content: center;
   background: var(--admin-secondary);
   font-weight: 700;
-}
-.shell .app-topbar .chrome-collapse {
-  position: absolute;
-  left: 50%;
-  top: calc(50% + env(safe-area-inset-top, 0px) / 2);
-  transform: translate(-50%, -50%);
-  padding: 5px 10px;
-  min-height: 28px;
-}
-.shell .chrome-collapse .app-icon {
-  transform: rotate(180deg);
-}
-.shell .chrome-collapse.is-collapsed .app-icon {
-  transform: none;
-}
-.shell .app-topbar.is-collapsed .chrome-brand {
-  display: none;
-}
-.shell .app-topbar.is-collapsed .chrome-menu-toggle {
-  min-height: 26px;
-  padding: 2px 10px;
 }
 .shell.chrome-shell .app-sidebar {
   position: fixed;
@@ -169,19 +145,9 @@
   .shell.chrome-shell {
     --chrome-height: calc(56px + env(safe-area-inset-top, 0px));
   }
-  .shell.chrome-shell.chrome-collapsed {
-    --chrome-height: calc(44px + env(safe-area-inset-top, 0px));
-  }
   .shell .app-topbar {
-    display: grid;
-    grid-template-columns: auto 44px minmax(0, 1fr);
     gap: 4px;
     padding-inline: max(6px, env(safe-area-inset-left, 0px)) max(6px, env(safe-area-inset-right, 0px));
-  }
-  .shell .app-topbar .chrome-collapse {
-    position: static;
-    transform: none;
-    padding: 0;
   }
   .shell .chrome-brand .company-logo,
   .shell .chrome-brand > img {
@@ -193,11 +159,6 @@
     width: 26px;
     height: 26px;
     flex-basis: 26px;
-  }
-  .shell .app-topbar :is(.chrome-menu-toggle, .chrome-collapse) {
-    min-height: 44px;
-    padding: 6px;
-    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -230,8 +191,9 @@
 .material-photo-field input[type="file"] { width: 100%; max-width: 100%; min-width: 0; }
 .material-photo-controls .product-photo { width: 88px; height: 88px; object-fit: contain; flex: 0 0 auto; }
 
-.shell .app-topbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-.shell .chrome-profile { justify-self: end; margin-inline-start: auto; }
+.shell .chrome-version { margin-inline-start: auto; font-size: .75rem; letter-spacing: 0; white-space: nowrap; }
+.shell .chrome-profile { flex-shrink: 0; }
+.shell .chrome-brand .company-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .shell .chrome-profile > summary {
   display: grid;
   place-items: center;
@@ -255,11 +217,6 @@
   overflow-wrap: anywhere;
 }
 .shell .chrome-profile-panel button { justify-self: start; }
-.shell .app-topbar.is-collapsed .chrome-profile > summary { height: 30px; }
-.shell .app-topbar.is-collapsed .chrome-avatar { width: 26px; height: 26px; }
-@media (max-width: 600px) {
-  .shell .app-topbar { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); }
-}
 @media(max-width:760px) {
   .shell.chrome-shell .app-sidebar {
     height:calc(var(--ohana-vh,100dvh) - var(--chrome-height));

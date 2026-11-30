@@ -44,3 +44,14 @@
 .material-sheet-cards .supply-fields label {min-width:0;}
 .material-sheet-cards .supply-fields input {min-width:0;width:100%;}
 .supply-price-mobile article > small {display:block;}
+
+.funds-compact-heading .fund-withdraw-all { min-height: 36px; padding: 4px 8px; font-size: .85rem; }
+.fund-capital-lines { display: grid; gap: 8px; }
+.fund-capital-lines > button { justify-self: start; }
+.fund-capital-line { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+.fund-capital-line label { min-width: 0; margin: 0; }
+.fund-capital-line button { padding-inline: 8px; }
+.fund-capital-totals { display: grid; gap: 6px; margin: 0; }
+.fund-capital-totals div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fund-capital-totals dd { text-align: end; margin: 0; font-weight: 700; }
+.funds-compact-heading .actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; white-space: normal; }

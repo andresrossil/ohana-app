@@ -63,7 +63,6 @@ export default function Sidebar({
   allowedSections?: string[];
 }) {
   const [open, setOpen] = useState(false),
-    [collapsed, setCollapsed] = useState(false),
     [profile, setProfile] = useState({ name: "", photo: "" });
   const activeCategory = categories.find(({ items }) => items.includes(section))?.id;
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -73,11 +72,6 @@ export default function Sidebar({
   const closeMenu = () => { setOpen(false); };
   const toggleMenu = () => { if (open) closeMenu(); else setOpen(true); };
   useEffect(closeMenu, [section, company]);
-  useEffect(() => {
-    const shell = document.querySelector(".shell");
-    shell?.classList.toggle("chrome-collapsed", collapsed);
-    return () => shell?.classList.remove("chrome-collapsed");
-  }, [collapsed]);
   useEffect(() => {
     let live = true;
     const load = async () => {
@@ -157,7 +151,7 @@ export default function Sidebar({
 
   return (
     <>
-      <header className={"app-topbar" + (collapsed ? " is-collapsed" : "")}>
+      <header className="app-topbar">
         <div className="chrome-left">
           <button
             ref={toggle}
@@ -187,18 +181,7 @@ export default function Sidebar({
             )}
           </button>
         </div>
-        <button
-          className={
-            "secondary chrome-collapse" + (collapsed ? " is-collapsed" : "")
-          }
-          aria-label={
-            collapsed ? "Mostrar cinta superior" : "Ocultar cinta superior"
-          }
-          aria-expanded={!collapsed}
-          onClick={() => { closeMenu(); setCollapsed(!collapsed); }}
-        >
-          <AppIcon name="action.collapse" />
-        </button>
+        <span className="chrome-version">v{import.meta.env.VITE_APP_RELEASE}</span>
         <details className="chrome-profile" ref={profileMenu} onKeyDown={event => {
           if (event.key === "Escape") {
             profileMenu.current?.removeAttribute("open");

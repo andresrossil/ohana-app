@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.14
+
+- Capitalización manual de varios fondos en una sola operación, con historial separado de las ventas.
+- Cinta administrativa compacta con logo de la empresa y versión publicada siempre visibles.
+
 ## 0.2.13
 
 - Los borradores de liquidación permiten imprimir las entregas seleccionadas en tamaño carta y preparar un único mensaje de WhatsApp con el monto pendiente de cobrar al entregar.
