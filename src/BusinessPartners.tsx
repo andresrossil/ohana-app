@@ -46,12 +46,14 @@ export default function BusinessPartners({
   onTariffs,
   onDirty,
   onSaved,
+  inlineCreate,
 }: {
   company: string;
   partnerType: "customer" | "supplier" | "courier";
   onTariffs?: (row: Row) => void;
   onDirty: (dirty: boolean) => void;
   onSaved: () => Promise<void>;
+  inlineCreate?: { close: () => void; saved: (id: string) => void };
 }) {
   const [data, setData] = useState<Row>({
       rows: [],
@@ -81,6 +83,7 @@ export default function BusinessPartners({
   const api = (action: string, data: Row = {}) =>
     request("partners", { p_company: company, p_action: action, p_data: data });
   useEffect(() => {
+    if (inlineCreate) return;
     const ticket = ++generation.current;
     setLoading(true);
     setError("");
@@ -105,7 +108,7 @@ export default function BusinessPartners({
     };
   }, [company, query, partnerType, status, page, sort, direction, refresh]);
   useEffect(() => {
-    if (mode !== "edit" || !data.canManage) { setMatches([]); return; }
+    if (mode !== "edit" || (!data.canManage && !inlineCreate)) { setMatches([]); return; }
     let live = true;
     const timer = setTimeout(() => {
       api("matches", { id: draft.id, name: draft.name, instagram: draft.instagram, facebook: draft.facebook, phone: draft.phone, phone_secondary: draft.phone_secondary, whatsapp: draft.whatsapp })
@@ -148,6 +151,7 @@ export default function BusinessPartners({
     setDirty(false);
     setError("");
     suggestion.current++;
+    inlineCreate?.close();
   }
   const [tab, setTab] = useState("general");
   const tabbed = partnerType !== "courier";
@@ -197,8 +201,12 @@ export default function BusinessPartners({
       setBusy(false);
     }
   }
+  useEffect(() => {
+    if (inlineCreate) void open();
+  }, []);
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (inlineCreate) e.stopPropagation();
     if (tabbed) {
       const invalid = Array.from(e.currentTarget.elements).find(
         (element): element is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
@@ -216,12 +224,13 @@ export default function BusinessPartners({
     setBusy(true);
     setError("");
     try {
-      await api("save", draft);
+      const saved = await api("save", draft);
       setDirty(false);
       setMode(null);
       setNotice("Socio guardado correctamente.");
       setRefresh((n) => n + 1);
       await onSaved();
+      inlineCreate?.saved(saved.id);
     } catch (e: any) {
       setError(
         e.code === "23505"
@@ -332,7 +341,7 @@ export default function BusinessPartners({
 
   return (
     <>
-      <section className={tabbed ? "intro partner-list-heading" : "intro"}>
+      {!inlineCreate && <><section className={tabbed ? "intro partner-list-heading" : "intro"}>
         <div>
           {!tabbed&&<p className="eyebrow">RELACIONES DE TU EMPRESA</p>}
           <h1 className="module-title">
@@ -507,8 +516,13 @@ export default function BusinessPartners({
           <p className="empty">No hay socios que coincidan con los filtros.</p>
         )}
       </section>
+      </>}
+      {inlineCreate && !mode && <div className="overlay purchase-price-overlay"><section className="modal">
+        <p role={error ? "alert" : "status"}>{error || "Abriendo formulario…"}</p>
+        <AppButton type="button" className="secondary" onClick={inlineCreate.close}>Cerrar</AppButton>
+      </section></div>}
       {mode && (
-        <div className={tabbed ? "overlay partner-tab-overlay" : "overlay"}>
+        <div className={inlineCreate ? "overlay partner-tab-overlay purchase-price-overlay" : tabbed ? "overlay partner-tab-overlay" : "overlay"}>
           <section
             className={tabbed ? "modal partner-dialog partner-tab-dialog" : "modal partner-dialog"}
             role="dialog"

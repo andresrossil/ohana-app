@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentProps } from "react";
 import { request } from "./commerce";
-import { money, today, type Row } from "./operations";
+import { money, operation, today, type Row } from "./operations";
 import ResponsiveTable from "./ResponsiveTable";
 import SearchSelect from "./SearchSelect";
 import { AppButton, AppIcon } from "./AppIcon";
@@ -22,6 +22,15 @@ export default function PurchaseFundDashboard({company,onPurchases,onFunds,onMat
 }) {
   const [criteria,setCriteria]=useState(()=>({from:today().slice(0,7)+"-01",to:today(),fund:""}));
   const [report,setReport]=useState<Row>();
+  const [planning,setPlanning]=useState<number>();
+  useEffect(()=>{
+    let active=true;
+    setPlanning(undefined);
+    void operation(company,"purchase_plan").then((lines:Row[])=>{
+      if(active)setPlanning(lines.filter(line=>!line.purchased&&!line.purchase_document_id).length);
+    }).catch(()=>{});
+    return()=>{active=false;};
+  },[company]);
   const [error,setError]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -55,6 +64,9 @@ export default function PurchaseFundDashboard({company,onPurchases,onFunds,onMat
           <h3><AppIcon name={icon}/>{label}</h3><strong>{value}</strong>
         </div>)}
     </div>
+    {planning!=null&&planning>0&&<p className="muted">
+      {planning} {planning===1?"línea":"líneas"} en planificación por convertir a borrador
+    </p>}
     {report.invalid_count>0&&<div className="dashboard-surface dashboard-fund-alert" role="status">
       <AppIcon name="status.warning"/><span><strong>Proyección incompleta</strong>
       <small>{report.invalid_count} {report.invalid_count===1?"compra":"compras"} por revisar · {money(report.unassigned,report.currency)} por clasificar.</small></span>

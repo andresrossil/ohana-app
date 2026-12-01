@@ -55,3 +55,6 @@
 .fund-capital-totals div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .fund-capital-totals dd { text-align: end; margin: 0; font-weight: 700; }
 .funds-compact-heading .actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; white-space: normal; }
+.purchase-price-overlay { z-index: 130; }
+.purchase-plan-list > .purchase-plan-summary { padding-inline: 12px; }
+.purchase-plan-list > :is(.actions,.commercial-details) { margin-inline: 12px; }

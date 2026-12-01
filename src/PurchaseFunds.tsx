@@ -203,6 +203,8 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
                 {([["quantity","Cantidad","0.00000001"],["unit_price","Precio unitario","0"],["discount","Descuento","0"]] as const).map(([field,label,min]) =>
                   <label key={field}>{label}<input type="number" inputMode="decimal" min={min} step="any" required value={item[field]}
                     onChange={event => editItem("lines", index, { [field]: event.target.value })} /></label>)}
+                {editable&&<label className="check-label"><input type="checkbox" checked={!!item.exceptional_price}
+                  onChange={event=>editItem("lines",index,{exceptional_price:event.target.checked})}/> Precio excepcional</label>}
                 <span>{money(lineTotal(item), draft.currency)}</span>
                 {editable && draft.lines.length>1 && <AppButton type="button" className="secondary" iconKey="action.delete"
                   onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_: Row, i: number) => i!==index) })}>Quitar material</AppButton>}

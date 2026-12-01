@@ -16,8 +16,11 @@ declare
 begin
  insert into public.units(company_id,name,symbol,dimension,base_factor) values(c,'Test gram','tg','mass',1) returning id into g;
  insert into public.units(company_id,name,symbol,dimension,base_factor) values(c,'Test kg','tkg','mass',1000) returning id into kg;
- insert into public.raw_materials(company_id,name,unit_id,minimum_stock,maximum_stock)
- values(c,'Test material',g,40,100) returning id into m;
+ insert into public.purchase_funds(company_id,fund_key,fund_name,currency)
+ values(c,'supply-fixture','Fondo de prueba','GTQ') returning id into p;
+ update public.material_types set purchase_fund_id=p where company_id=c and key='Materia prima';
+ insert into public.raw_materials(company_id,name,unit_id,minimum_stock,maximum_stock,classification)
+ values(c,'Test material',g,40,100,'Materia prima') returning id into m;
  insert into public.business_partners(company_id,name,partner_type) values(c,'Test supplier','supplier') returning id into s;
  insert into public.presentations(company_id,name,raw_material_id,supplier_id,unit_id,quantity)
  values(c,'2 kg',m,s,kg,2) returning id into p;

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.18
+
+- Unifica la lista de planificación de compras, con borradores por proveedor y proyección de fondos.
+- Permite actualizar precios de proveedores con historial y registrar precios excepcionales al recibir compras.
+
 ## 0.2.17
 
 - Rediseño visual de Compras y fondos en Inicio, con indicadores en cuadrícula, alertas compactas y reportes expandibles con el tema de la empresa.

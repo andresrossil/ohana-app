@@ -1,3 +1,4 @@
+import PurchasePriceHistory from "./PurchasePriceHistory";
 import { compactMoney } from "./commercial-compact";
 import "./supply-planning.css";
 import ResponsiveTable from "./ResponsiveTable";
@@ -1074,6 +1075,8 @@ export default function MaterialSheet({
   );
   return (
     <section className={`sheet-panel ${importing ? "sheet-import" : "sheet-for-mobile-cards"}`}>
+      {materialId&&<PurchasePriceHistory company={company} material={materialId}
+        name={materials.find(material=>material.id===materialId)?.name??"Material"}/>}
       {importing ? (
         <div className="import-heading">
           <div>

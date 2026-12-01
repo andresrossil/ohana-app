@@ -31,6 +31,7 @@ export default function Inventory({
   canManage?: boolean;
   initialPurchase?:string; onPurchaseOpened?:()=>void;
 }) {
+  const [plannedPurchase,setPlannedPurchase]=useState<string>();
   const [minimums,setMinimums]=useState<{materials:Row[];products:Row[]}>({materials:[],products:[]});
   const [viewReceipt, setViewReceipt] = useState<Row | null>(null);
   const [showPurchasePlan, setShowPurchasePlan] = useState(false);
@@ -213,9 +214,9 @@ export default function Inventory({
           </section>
         </div>
       )}
-      {purchases && !showPurchasePlan && <PurchaseFunds company={company} catalog={data} currency={currency} canManage={canManage} onChanged={load} catalogVersion={curingRevision} initialId={initialPurchase} onInitialOpen={onPurchaseOpened} />}
+      {purchases && !showPurchasePlan && <PurchaseFunds company={company} catalog={data} currency={currency} canManage={canManage} onChanged={load} catalogVersion={curingRevision} initialId={plannedPurchase??initialPurchase} onInitialOpen={()=>{setPlannedPurchase(undefined);onPurchaseOpened?.();}} />}
       {purchases && showPurchasePlan ? (
-        <PurchasePlanning key={company} company={company} catalog={data} refresh={curingRevision} />
+        <PurchasePlanning key={company} company={company} catalog={data} refresh={curingRevision} currency={currency} onOpenPurchase={id=>{setPlannedPurchase(id);setShowPurchasePlan(false);}} />
       ) : purchases ? (
         <section className="catalog">
           <h2>Compras recibidas</h2>

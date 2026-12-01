@@ -1,3 +1,4 @@
+import PurchasePriceHistory from "./PurchasePriceHistory";
 import { DISCLOSURE_INITIALLY_OPEN } from "./disclosure-default";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EllipsisVertical, Table2 } from "lucide-react";
@@ -256,6 +257,7 @@ export default function MaterialsCatalog({
                   <td data-sort-value={cost?.unit_cost ?? ""}>{cost?.unit_cost == null ? "—"
                     : formatMoney(Number(cost.unit_cost), cost.currency)}</td>
                   <td className="actions material-row-actions">
+                    {canViewPrices&&<PurchasePriceHistory company={company} material={row.id} name={row.name}/>}
                     {canWrite && <CatalogAction label={`Editar ${row.name}`} icon="action.edit" onClick={(trigger) => {
                       editPosition.current = { scroll: window.scrollY, trigger };
                       onEdit(row);
