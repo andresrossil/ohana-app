@@ -1,5 +1,5 @@
 import InventoryWallToWall from "./InventoryWallToWall";
-import PurchaseReceiptEditor from "./PurchaseReceiptEditor";
+import PurchaseFunds from "./PurchaseFunds";
 import PurchasePlanning from "./PurchasePlanning";
 import InventoryAdjustment from "./InventoryAdjustment";
 import { CuringProductionTable, summarizeCuringProducts, useCuringProduction } from "./CuringProduction";
@@ -21,11 +21,15 @@ export default function Inventory({
   purchases = false,
   currency = "GTQ",
   productionRead = false,
+  canManage = false,
+  initialPurchase,onPurchaseOpened,
 }: {
   company: string;
   purchases?: boolean;
   currency?: string;
   productionRead?: boolean;
+  canManage?: boolean;
+  initialPurchase?:string; onPurchaseOpened?:()=>void;
 }) {
   const [minimums,setMinimums]=useState<{materials:Row[];products:Row[]}>({materials:[],products:[]});
   const [viewReceipt, setViewReceipt] = useState<Row | null>(null);
@@ -185,15 +189,8 @@ export default function Inventory({
         />
       )}
       {form === "receive" && (
-        <PurchaseReceiptEditor key={company} data={data} currency={currency} busy={state.busy} error={state.error}
-          onClose={() => setForm(null)}
-          onSave={values => state.run(async () => {
-            await mutate(company, "receive_document", values);
-            setForm(null);
-            state.setNotice("Compra guardada. Las existencias están actualizadas.");
-            await load();
-          })}
-        />
+        <PurchaseFunds key={company} company={company} catalog={data} currency={currency} canManage={canManage}
+          create onChanged={load} onClose={() => setForm(null)} />
       )}
       {purchases && viewReceipt && (
         <div className="overlay">
@@ -216,6 +213,7 @@ export default function Inventory({
           </section>
         </div>
       )}
+      {purchases && !showPurchasePlan && <PurchaseFunds company={company} catalog={data} currency={currency} canManage={canManage} onChanged={load} catalogVersion={curingRevision} initialId={initialPurchase} onInitialOpen={onPurchaseOpened} />}
       {purchases && showPurchasePlan ? (
         <PurchasePlanning key={company} company={company} catalog={data} refresh={curingRevision} />
       ) : purchases ? (

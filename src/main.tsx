@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 19124)
+Total output lines: 1817
+
 import MaterialTabs, { type MaterialTab } from "./MaterialTabs";
 import "./supply-planning.css";
 import Dashboard from "./Dashboard";
@@ -129,6 +132,7 @@ function App() {
   const [dashboardLot, setDashboardLot] = useState<{ company: string; id?: string; ready?: boolean } | null>(null);
   const [dashboardPreparation,setDashboardPreparation]=useState(false);
   const [dashboardSales, setDashboardSales] = useState<{ company: string; filter: string; order?: string } | null>(null);
+  const [dashboardPurchase,setDashboardPurchase]=useState<string>();
   const [dashboardSettlement, setDashboardSettlement] = useState<{ company: string; id: string } | null>(null);
   const [section, setSection] = useState<Section>("dashboard"),
     [configView, setConfigView] = useState("profile"),
@@ -928,84 +932,7 @@ function App() {
                   {configView === "origins" && (
                     <OriginsSettings
                       key={company}
-                      company={company}
-                      origins={data.catalog_origins}
-                      canWrite={canWrite}
-                      onSaved={load}
-                    />
-                  )}
-                </>
-              )}
-              {section === "dashboard" && (
-                  <Dashboard
-                    key={company}
-                    company={company}
-                    companyName={activeCompany?.name}
-                    corporationName={activeCompany?.corporation_name}
-                    catalogRead={activeCompany?.catalog_read}
-                    onOpenShortageOrder={activeCompany?.sales_read&&activeCompany?.inventory_read?async (id)=>{
-                      if(!(await leaveSheet()))return;
-                      setDashboardSales({company,filter:"draft",order:id});
-                      setSection("sales");
-                    }:undefined}
-                    onDrafts={activeCompany?.sales_read ? async () => {
-                      if (!(await leaveSheet())) return;
-                      setDashboardSales({company,filter:"draft"});
-                      setSection("sales");
-                    } : undefined}
-                    onSalesPending={activeCompany?.sales_read ? async (filter) => {
-                      if (!(await leaveSheet())) return;
-                      setDashboardSales({company,filter});
-                      setSection("sales");
-                    } : undefined}
-                    onPreparation={activeCompany?.sales_read?async()=>{if(await leaveSheet()){setDashboardPreparation(true);setSection("order-preparation");}}:undefined}
-                    onSettlements={activeCompany?.sales_read||activeCompany?.manage?async()=>{if(await leaveSheet())setSection("settlements");}:undefined}
-                    onProduction={activeCompany?.production_read ? async (id,ready) => {
-                      if (!(await leaveSheet())) return;
-                      setDashboardLot(id||ready ? { company, id, ready } : null);
-                      setSection("production");
-                    } : undefined}
-                    currency={activeCompany?.currency || "GTQ"}
-                    materials={activeCompany?.catalog_read && !loading ? data.raw_materials.filter((m) => m.active).length : undefined}
-                    products={activeCompany?.catalog_read && !loading ? data.products.filter((p) => p.active).length : undefined}
-                    onOpenSettlement={activeCompany?.manage || activeCompany?.sales_read ? async (id) => {
-                      if (!(await leaveSheet())) return;
-                      setDashboardSettlement({ company, id });
-                      setSection("settlements");
-                    } : undefined}
-                  />
-              )}
-              {section === "prices" && activeCompany?.manage && (
-                <PriceLists
-                  key={company}
-                  company={company}
-                  onDirty={setSettingsDirty}
-                />
-              )}
-              {section === "funds" && activeCompany?.manage && <Funds key={company} company={company} />}
-              {section === "expenses" && activeCompany?.manage && (
-                <>
-                  <section className="intro">
-                    <div>
-                      <p className="eyebrow">CATÁLOGOS DE TU EMPRESA</p>
-                      <h1 className="module-title">
-                        <AppIcon name="module.expenses" /> Gastos
-                      </h1>
-                      <p>Administra otros gastos, mano de obra y publicidad.</p>
-                    </div>
-                  </section>
-                  <nav
-                    className="settings-tabs"
-                    aria-label="Catálogos de gastos"
-                  >
-                    {[
-                      ["overhead", "Otros gastos"],
-                      ["labor", "Mano de obra"],
-                      ["advertising", "Publicidad"],
-                    ].map(([key, label]) => (
-                      <AppButton
-                        key={key}
-                        className={
+                      company={compan…1124 tokens truncated…                       className={
                           expenseView === key ? "selected" : "secondary"
                         }
                         onClick={async () => {
@@ -1038,7 +965,7 @@ function App() {
                 />
               )}
               {(section === "inventory" || section === "purchases") && (
-                <Inventory
+                <Inventory canManage={activeCompany?.manage === true} initialPurchase={section==="purchases"?dashboardPurchase:undefined} onPurchaseOpened={()=>setDashboardPurchase(undefined)}
                   key={company + section}
                   company={company}
                   currency={activeCompany?.currency}

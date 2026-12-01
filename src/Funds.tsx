@@ -12,20 +12,24 @@ import ResponsiveTable from "./ResponsiveTable";
 import { openSaleDocument } from "./SaleDocument";
 
 const labels: Record<string, string> = {
-  sale: "Venta", expense: "Salida", transfer: "Transferencia",
-  capitalization: "Capitalización", reversal: "Anulación", pending: "Pendiente de costos",
+  sale: "Distribución por venta", expense: "Gasto manual", transfer: "Transferencia",
+  capitalization: "Capitalización", purchase: "Salida por compra", reversal: "Anulación", pending: "Pendiente de costos",
 };
 const historyFundName = (name: string) => /^servitoallas?$/i.test(name.trim()) ? "Maquinaria" : name;
 const pageSize = 50;
 const fundId = (fund: Row) => fund.currency + "/" + fund.fund_key;
-const initialFilters = { from: "", to: "", fund: "", kind: "", document: "" };
-const initialEntry = () => ({ origin: "", destination: "", amount: "", date: today(), description: "", reference: "" });
+const initialFilters = { from: "", to: "", fund: "", kind: "", origin: "", user: "", document: "" };
+const capitalOrigins: Record<string,string> = {owners:"Aportación de propietarios",
+  reinvested:"Reinversión de utilidades previamente retiradas",opening:"Ajuste de saldo inicial",other:"Otros ingresos"};
+const initialEntry = () => ({ origin: "", destination: "", amount: "", date: today(), description: "", reference: "", capitalOrigin: "owners", notes: "", purchase_number:"" });
 
 const blankLine = () => ({ id: crypto.randomUUID(), fund: "", amount: "" });
 const amountCents = (value: string) => /^\d{1,12}(\.\d{1,2})?$/.test(value) ? Math.round(Number(value) * 100) : 0;
-const movementAmount = (row: Row) => (row.kind === "capitalization" ? "+" : "") + displayMoney(row.amount, row.currency);
+const movementKind = (row: Row) => row.kind==="expense" && row.detail?.total_withdrawal
+  ? "Retiro de fondos" : row.kind==="transfer" ? (Number(row.amount)>0?"Transferencia recibida":"Transferencia enviada") : labels[row.kind];
+const movementAmount = (row: Row) => (Number(row.amount)>0 ? "+" : "") + displayMoney(row.amount, row.currency);
 
-export default function Funds({ company }: { company: string }) {
+export default function Funds({ company,onPurchase }: { company: string; onPurchase?:(id:string)=>void }) {
   const [balances, setBalances] = useState<Row[]>([]);
   const [history, setHistory] = useState<Row[]>([]);
   const [filters, setFilters] = useState(initialFilters);
@@ -75,7 +79,13 @@ export default function Funds({ company }: { company: string }) {
     let query = db.from("fund_movements").select("*").eq("company_id", company);
     if (next.from) query = query.gte("occurred_on", next.from);
     if (next.to) query = query.lte("occurred_on", next.to);
-    if (next.kind) query = query.eq("kind", next.kind);
+    if (next.kind === "withdrawal") query = query.eq("kind","expense").eq("detail->>total_withdrawal","true");
+    else if (next.kind === "incoming") query = query.eq("kind","transfer").gt("amount",0);
+    else if (next.kind === "outgoing") query = query.eq("kind","transfer").lt("amount",0);
+    else if (next.kind) query = query.eq("kind", next.kind);
+    if (next.origin === "automatic") query = query.in("kind",["sale","purchase","reversal","pending"]);
+    if (next.origin === "manual") query = query.in("kind",["capitalization","expense","transfer"]);
+    if (/^[0-9a-f-]{36}$/i.test(next.user)) query = query.eq("created_by",next.user);
     if (next.fund) {
       const [currency, key] = next.fund.split("/");
       query = query.eq("fund_key", key).eq("currency", currency);
@@ -132,6 +142,7 @@ export default function Funds({ company }: { company: string }) {
           await keyedRequest(company, "capitalize_funds", {
             date: entry.date,
             description: entry.description.trim(),
+            capital_origin: entry.capitalOrigin, notes: entry.notes.trim(),
             lines: selections.map(({ fund, cents }) => ({
               fund_key: fund!.fund_key,
               currency: fund!.currency,
@@ -231,6 +242,10 @@ export default function Funds({ company }: { company: string }) {
         <label>Fecha<input required type="date" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} /></label></>}
         <label>Concepto<input required maxLength={500} value={entry.description} onChange={(e) => setEntry({ ...entry, description: e.target.value })} /></label>
         {capitalizing && <>
+          <label>Origen del capital<SearchSelect value={entry.capitalOrigin} onChange={e => setEntry({...entry,capitalOrigin:e.target.value})}>
+            {Object.entries(capitalOrigins).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+          </SearchSelect></label>
+          <label>Observaciones opcionales<input value={entry.notes} maxLength={1000} onChange={e => setEntry({...entry,notes:e.target.value})} /></label>
           <label>Fecha<input required type="date" value={entry.date} onChange={e => setEntry({ ...entry, date: e.target.value })} /></label>
           <div className="form-wide fund-capital-lines">
             {lines.map((line, index) => <div className="fund-capital-line" key={line.id}>
@@ -259,6 +274,8 @@ export default function Funds({ company }: { company: string }) {
             <div><dt>Nuevo saldo total proyectado</dt><dd>{totalLabel(total => total.previous + total.contribution)}</dd></div>
           </dl>
         </>}
+        {mode==="expense" && <label>Número de compra vinculada (opcional)<input type="number" min="1" step="1"
+          value={entry.purchase_number} onChange={e=>setEntry({...entry,purchase_number:e.target.value})}/></label>}
         {!capitalizing && <label>Referencia opcional<input maxLength={200} value={entry.reference} onChange={(e) => setEntry({ ...entry, reference: e.target.value })} /></label>}
       </form></div>
       <footer className="commercial-footer"><AppButton className="secondary" disabled={busy} onClick={closeEntry}>Cancelar</AppButton>
@@ -287,8 +304,12 @@ export default function Funds({ company }: { company: string }) {
         </select></label>
         <label>Tipo<select value={filters.kind} onChange={(e) => setFilters({ ...filters, kind: e.target.value })}>
           <option value="">Todos</option>
-          {Object.entries(labels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+          {Object.entries({...labels,withdrawal:"Retiro de fondos",incoming:"Transferencia recibida",outgoing:"Transferencia enviada"}).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
         </select></label>
+        <label>Origen<select value={filters.origin} onChange={e=>setFilters({...filters,origin:e.target.value})}>
+          <option value="">Todos</option><option value="automatic">Automático</option><option value="manual">Manual</option>
+        </select></label>
+        <label>ID del usuario<input value={filters.user} onChange={e=>setFilters({...filters,user:e.target.value})} /></label>
         <label>Factura o referencia exacta<input value={filters.document} onChange={(e) => setFilters({ ...filters, document: e.target.value })} /></label>
         <div className="actions"><AppButton type="submit" disabled={busy}>Filtrar</AppButton>
           <AppButton className="secondary" disabled={busy} onClick={() => { setFilters(initialFilters); setHistoryLoaded(false); setHistory([]); setApplied(initialFilters); setPage(0); setMore(false); }}>Limpiar</AppButton></div>
@@ -296,11 +317,11 @@ export default function Funds({ company }: { company: string }) {
       {historyLoaded && <ResponsiveTable>
         <thead><tr>{["Fecha", "Tipo", "Documento", "Cliente", "Producto", "Fondo", "Concepto", "Importe", "Acciones"].map((label) => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>{history.map((row) => <tr key={row.id}>
-          <td>{row.occurred_on}</td><td>{labels[row.kind]}</td>
+          <td>{row.occurred_on}</td><td>{movementKind(row)}</td>
           <td>{row.document_number != null ? "#" + row.document_number : row.reference || "—"}</td>
           <td>{row.customer_name || "—"}</td><td>{row.product_name || "—"}</td>
           <td>{historyFundName(row.fund_name)}</td><td>{row.description}</td>
-          <td data-mobile-visible className={row.kind === "capitalization" ? "fund-amount-positive" : undefined}>{row.kind === "pending" ? "Pendiente" : movementAmount(row)}</td>
+          <td data-mobile-visible className={Number(row.amount)>0 ? "fund-amount-positive" : Number(row.amount)<0 ? "fund-amount-negative" : undefined}>{row.kind === "pending" ? "Pendiente" : movementAmount(row)}</td>
           <td><AppButton className="secondary" onClick={() => setDetail(row)}>Ver detalle</AppButton></td>
         </tr>)}</tbody>
       </ResponsiveTable>}
@@ -311,9 +332,13 @@ export default function Funds({ company }: { company: string }) {
       </div>}
     </section>}
     {detail && <div className="modal-backdrop"><section className="modal funds-report" role="dialog" aria-modal="true" aria-label="Detalle del movimiento">
-      <h2>{labels[detail.kind]} · {historyFundName(detail.fund_name)}</h2>
+      <h2>{movementKind(detail)} · {historyFundName(detail.fund_name)}</h2>
       <p>{detail.description} · {detail.occurred_on}</p>
       {detail.kind !== "pending" && <p className={detail.kind === "capitalization" ? "fund-amount-positive" : undefined}>{movementAmount(detail)}</p>}
+      {detail.kind === "capitalization" && detail.detail?.capital_origin && <p>{capitalOrigins[detail.detail.capital_origin]}</p>}
+      {detail.detail?.notes && <p>{detail.detail.notes}</p>}
+      {detail.created_by && <p>Usuario responsable · {detail.created_by}</p>}
+      {detail.detail?.supplier && <p>Proveedor · {detail.detail.supplier}</p>}
       {detail.reference && <p>Referencia · {detail.reference}</p>}
       {detail.detail?.reasons?.map((reason: string) => <p key={reason}>{reason}</p>)}
       {detail.detail?.counterpart && <p>{detail.amount < 0 ? "Destino" : "Origen"} · {detail.detail.counterpart}</p>}
@@ -323,6 +348,7 @@ export default function Funds({ company }: { company: string }) {
         ))].join(", ")}
       </p>}
       <div className="actions">
+        {detail.purchase_document_id && onPurchase && <AppButton className="secondary" onClick={()=>onPurchase(detail.purchase_document_id)}>Ver compra</AppButton>}
         {detail.order_id && <AppButton className="secondary" onClick={() => {
           if (!openSaleDocument(() => salesWorklist(company, "detail", { order: detail.order_id }), "invoice")) {
             setError("Permite las ventanas emergentes para abrir la factura.");

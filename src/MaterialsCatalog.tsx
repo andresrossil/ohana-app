@@ -2,6 +2,8 @@ import { DISCLOSURE_INITIALLY_OPEN } from "./disclosure-default";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EllipsisVertical, Table2 } from "lucide-react";
 import { AppButton, AppIcon } from "./AppIcon";
+import { supabase } from "./client";
+import SearchSelect from "./SearchSelect";
 import CatalogBadge from "./CatalogBadge";
 import CatalogFilters, { classificationMatches, originMatches } from "./CatalogFilters";
 import { matchesCatalog } from "./catalog-model";
@@ -64,6 +66,21 @@ export default function MaterialsCatalog({
 }: Props) {
   const [query, setQuery] = useState("");
   const [classification, setClassification] = useState("");
+  const [fundFilter,setFundFilter]=useState("");
+  const [fundTypeStatus,setFundTypeStatus]=useState<Record<string,string>>();
+  useEffect(()=>{
+    let active=true;
+    void Promise.all([
+      supabase.from("material_types").select("key,purchase_fund_id").eq("company_id",company),
+      supabase.from("purchase_funds").select("id,active").eq("company_id",company),
+    ]).then(([types,funds])=>{
+      if(!active||types.error||funds.error)return;
+      const byId=new Map(funds.data.map(fund=>[fund.id,fund.active]));
+      setFundTypeStatus(Object.fromEntries(types.data.map(type=>[type.key,
+        !type.purchase_fund_id?"no-fund":byId.get(type.purchase_fund_id)===false?"inactive":""])));
+    });
+    return()=>{active=false;};
+  },[company,rows]);
   const [origin, setOrigin] = useState("");
   const [status, setStatus] = useState<(typeof statusOptions)[number][0]>("all");
   const [filtersOpen, setFiltersOpen] = useState(DISCLOSURE_INITIALLY_OPEN);
@@ -75,11 +92,12 @@ export default function MaterialsCatalog({
     matchesCatalog(row, query, true) &&
     classificationMatches(row.classification, classification) &&
     originMatches(row.origin_id, origin) &&
+    (!fundFilter || (row.classification ? fundTypeStatus?.[row.classification] : "unclassified")===fundFilter) &&
     (status === "all" || Boolean(row.active) === (status === "active"))
-  ), [sorted, query, classification, origin, status]);
+  ), [sorted, query, classification, origin, status,fundFilter,fundTypeStatus]);
   const originNames = useMemo(() => new Map(origins.map((row) => [row.id, row.name])), [origins]);
   const unitNames = useMemo(() => new Map(units.map((row) => [row.id, row.name])), [units]);
-  const filtersCount = Number(Boolean(classification)) + Number(Boolean(origin)) + Number(status !== "all");
+  const filtersCount = Number(Boolean(classification)) + Number(Boolean(origin)) + Number(status !== "all") + Number(Boolean(fundFilter));
   const filtered = Boolean(query.trim()) || filtersCount > 0;
 
   useEffect(() => {
@@ -186,8 +204,12 @@ export default function MaterialsCatalog({
         <div className="materials-filters" id="materials-filters" data-open={filtersOpen}>
           <CatalogFilters classification={classification} onClassification={setClassification}
             origin={origin} onOrigin={setOrigin} origins={origins} wrapSelection />
+          <label>Clasificación financiera<SearchSelect value={fundFilter} onChange={event=>setFundFilter(event.target.value)}>
+            <option value="">Todas</option><option value="unclassified">Sin clasificación</option>
+            <option value="no-fund">Sin fondo asociado</option><option value="inactive">Fondo inactivo</option>
+          </SearchSelect></label>
           {filtersCount > 0 && <AppButton type="button" className="secondary materials-clear-filters" iconKey="action.cancel"
-            onClick={() => { setClassification(""); setOrigin(""); setStatus("all"); }}>
+            onClick={() => { setClassification(""); setOrigin(""); setStatus("all"); setFundFilter(""); }}>
             Limpiar filtros ({filtersCount})
           </AppButton>}
         </div>
@@ -221,7 +243,11 @@ export default function MaterialsCatalog({
                   </td>
                   <td className="material-desktop-identity">{row.sku || "—"}</td>
                   <td className="material-desktop-identity"><CatalogBadge active={row.active} /></td>
-                  <td><MaterialTypeLabel typeKey={row.classification} /></td>
+                  <td><MaterialTypeLabel typeKey={row.classification} />
+                    {fundTypeStatus && (!row.classification || fundTypeStatus[row.classification]) && <small className="fund-amount-negative">
+                      {" · "}{!row.classification?"Sin clasificación":fundTypeStatus[row.classification]==="inactive"?"Fondo inactivo":"Sin fondo"}
+                    </small>}
+                  </td>
                   <td><CatalogBadge origin={originNames.get(row.origin_id) || "Pendiente"} /></td>
                   <td>{row.barcode || "—"}</td>
                   <td data-sort-value={row.minimum_stock ?? ""}>{row.minimum_stock == null ? "—"

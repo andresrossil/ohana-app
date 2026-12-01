@@ -220,3 +220,6 @@
   .dashboard-curing-notice {grid-template-columns:auto minmax(0,1fr);}
   .dashboard-curing-actions {grid-column:1/-1;}
 }
+
+.dashboard-tabs[data-extra=true] { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.dashboard-tabs[data-extra=true] button { min-width: 0; overflow-wrap: anywhere; }

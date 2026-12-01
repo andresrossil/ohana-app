@@ -1,3 +1,4 @@
+import PurchaseFundDashboard from "./PurchaseFundDashboard";
 import DashboardPanel from "./DashboardReport";
 import PendingOrderShortages, { shortageTotals } from "./PendingOrderShortages";
 import type { Row } from "./operations";
@@ -26,11 +27,14 @@ type DashboardData = Record<string, unknown> & {
   price_list?: string | null;
   preparation_pending?: number; payments_pending?: number; settlement_drafts?: number; settlement_open?: number; suppliers?: number; customers?: number; drafts?: number; invoices?: number; active_customers?: number; reorder?: number;
 };
-const tabs=["Resumen","Ventas","Inventario","Producción"] as const;
-type Tab=typeof tabs[number];
+const dashboardTabs=["Resumen","Ventas","Inventario","Producción","Compras y fondos"] as const;
+type Tab=typeof dashboardTabs[number];
 type Panel = "shortages" | "stock" | "settlements" | "reorder" | "curing" | "in-progress";
 const reportTab:Record<Panel,Tab>={shortages:"Inventario",stock:"Inventario",reorder:"Inventario",settlements:"Ventas",curing:"Producción","in-progress":"Producción"};
 type Props = {
+  onPurchases?: (id?:string)=>void;
+  onFunds?: ()=>void;
+  onMaterials?: ()=>void;
   onSalesPending?: (filter: string) => void;
   company: string; currency: string; companyName?: string; corporationName?: string;
   materials?: number; products?: number; catalogRead?: boolean;
@@ -72,7 +76,8 @@ function BusinessCard({ icon, label, count, children }: { icon: string; label: s
 }
 
 export default function Dashboard({ company, currency, companyName, corporationName, materials, products,
-  catalogRead, onOpenSettlement, onProduction, onDrafts, onSalesPending, onOpenShortageOrder, onPreparation, onSettlements }: Props) {
+  catalogRead, onPurchases,onFunds,onMaterials, onOpenSettlement, onProduction, onDrafts, onSalesPending, onOpenShortageOrder, onPreparation, onSettlements }: Props) {
+  const tabs=onPurchases&&onFunds&&onMaterials?dashboardTabs:dashboardTabs.slice(0,4);
   const [data, setData] = useState<DashboardData>();
   const [shortages,setShortages]=useState<Row[]>();
   const [shortagesFailed,setShortagesFailed]=useState(false);
@@ -178,7 +183,7 @@ export default function Dashboard({ company, currency, companyName, corporationN
       <h1>Inicio</h1>
       {companyName&&<p><strong>{companyName}</strong></p>}
     </header>
-    <div id="dashboard-tabs" className="dashboard-tabs" role="tablist" aria-label="Secciones de Inicio">
+    <div id="dashboard-tabs" className="dashboard-tabs" data-extra={tabs.length === 5} role="tablist" aria-label="Secciones de Inicio">
       {tabs.map((label,index)=><button key={label} type="button" role="tab" id={`dashboard-tab-${index}`}
         aria-selected={tab===label} aria-controls={`dashboard-tabpanel-${index}`} tabIndex={tab===label?0:-1}
         onClick={()=>selectTab(label)} onKeyDown={event=>{
@@ -358,5 +363,9 @@ export default function Dashboard({ company, currency, companyName, corporationN
         })}</ul>}
     </DashboardPanel>}
     </div>
+    {onPurchases&&onFunds&&onMaterials&&<div className="dashboard-tabpanel" role="tabpanel" id="dashboard-tabpanel-4"
+      aria-labelledby="dashboard-tab-4" hidden={tab!=="Compras y fondos"}>
+      {tab==="Compras y fondos"&&<PurchaseFundDashboard company={company} onPurchases={onPurchases} onFunds={onFunds} onMaterials={onMaterials}/>}
+    </div>}
   </div>;
 }

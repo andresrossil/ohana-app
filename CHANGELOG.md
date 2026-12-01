@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.16
+
+- Borradores de compra con recepción completa, proyección y movimientos de Fondos vinculados.
+- Nueva pestaña Compras y fondos, con reportes de proyección, período y clasificación.
+
 ## 0.2.15
 
 - Imprime una o varias facturas desde Preparación de pedidos con el mismo documento de Facturas.
