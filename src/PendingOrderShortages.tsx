@@ -1,3 +1,4 @@
+import ResponsiveTable from "./ResponsiveTable";
 import { Fragment, useState } from "react";
 import { AppButton } from "./AppIcon";
 import { SearchField } from "./PoolControls";
@@ -37,7 +38,7 @@ export default function PendingOrderShortages({rows,failed,stock,onOpen,embedded
       <span>Faltante total <strong className="shortage-negative">{shortageTotals(rows)}</strong></span></div>
     <SearchField aria-label="Buscar faltantes" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Producto, SKU o variante"/>
     {visible.length===0?<p>No hay resultados para esta búsqueda.</p>:<>
-    <div className="shortage-desktop table-wrap"><table>
+    <div className={embedded ? "shortage-report-table table-wrap" : "shortage-desktop table-wrap"}><ResponsiveTable sortable={false} mobileTable={embedded}>
       <thead><tr>{["Producto","SKU","Variante","Demanda","Disponible","Proyectado","Faltante","En curación","Faltante después de curación","Pedidos"].map(label=><th key={label}>{label}</th>)}</tr></thead>
       <tbody>{visible.map(row=><Fragment key={row.variant_id}><tr>
         <td><strong>{row.product}</strong></td><td>{row.sku||"—"}</td><td>{row.variant}</td>
@@ -47,15 +48,15 @@ export default function PendingOrderShortages({rows,failed,stock,onOpen,embedded
           const next=new Set(old);if(next.has(row.variant_id))next.delete(row.variant_id);else next.add(row.variant_id);return next;
         })}>{row.orders.length} ▾</button></td>
       </tr>{expanded.has(row.variant_id)&&<tr><td colSpan={10}>{related(row)}</td></tr>}</Fragment>)}</tbody>
-    </table></div>
-    <div className="shortage-mobile">{visible.map(row=><article className="shortage-card" key={row.variant_id}>
+    </ResponsiveTable></div>
+    {!embedded && <div className="shortage-mobile">{visible.map(row=><article className="shortage-card" key={row.variant_id}>
       <strong>{row.product}</strong><small>{[row.sku,row.variant].filter(Boolean).join(" · ")}</small>
       <OrderShortageMetrics row={row}/>
       {(Number(row.registered)>0||Number(row.theoretical)>0||unassigned.has("unassigned-"+row.product_id))&&<div>
         {curing(row)}<small>Faltante después de curación · {n(row.after_curing)} {row.unit}</small>
       </div>}
       <details><summary>{row.orders.length} {row.orders.length===1?"pedido relacionado":"pedidos relacionados"}</summary>{related(row)}</details>
-    </article>)}</div>
+    </article>)}</div>}
     </>}
   </>}
  </section>;

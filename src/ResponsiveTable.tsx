@@ -1,3 +1,5 @@
+import "./sticky-table.css";
+import { DashboardTableContext, useStickyTable } from "./sticky-table";
 import { DISCLOSURE_INITIALLY_OPEN } from "./disclosure-default";
 import TableActions from "./TableActions";
 import {
@@ -7,11 +9,12 @@ import {
   forwardRef,
   isValidElement,
   useState,
+  useContext,
   useRef,
   useLayoutEffect,
   useEffect,
 } from "react";
-import type { ReactElement, ReactNode, TableHTMLAttributes } from "react";
+import type { ReactElement, ReactNode, TableHTMLAttributes, CSSProperties } from "react";
 import { AppButton, AppIcon } from "./AppIcon";
 import { cellSortText, compareCells } from "./table-sort";
 type Element = ReactElement<{
@@ -67,12 +70,14 @@ export default forwardRef<
     mobileTable?: boolean;
     mobileInitiallyExpanded?: boolean;
     sortable?: boolean;
+    stickyColumns?: boolean;
     onSortRows?: (indexes: number[]) => void;
   }
 >(function ResponsiveTable(
-  { children, className, onInvalidCapture, onSortRows, showAllMobileFields, compactRowActions, mobileTable, mobileInitiallyExpanded = DISCLOSURE_INITIALLY_OPEN, sortable = true, ...props },
+  { children, className, onInvalidCapture, onSortRows, showAllMobileFields, compactRowActions, mobileTable, mobileInitiallyExpanded = DISCLOSURE_INITIALLY_OPEN, sortable = true, stickyColumns = true, ...props },
   ref,
 ) {
+  const inReport = useContext(DashboardTableContext);
   const [overrides, setOverrides] = useState<Set<string>>(new Set()),
     parts = elements(children);
   const isExpanded = (key: string) => overrides.has(key) ? !mobileInitiallyExpanded : mobileInitiallyExpanded;
@@ -101,11 +106,16 @@ export default forwardRef<
             .trim(),
         )
       : [];
+  const longList = parts.some(part => part.type === "tbody" && elements(part.props.children).length >= 12);
+  const nativeMobile = mobileTable ?? (inReport || (stickyColumns && longList && !onSortRows));
+  const nativeLayout = !mobile || nativeMobile;
+  const wideMobile = mobile && nativeMobile && headers.length > 6;
+  useStickyTable(table, stickyColumns && nativeLayout && !!head, wideMobile);
   const descriptionColumn = headers.findIndex((heading) => /^descripci[oó]n\b/i.test(heading));
   const mobileColumn = descriptionColumn >= 0 ? descriptionColumn : headers.findIndex((heading) =>
     /^(nombre|producto|materia prima|material|ingrediente|art[ií]culo|cliente|proveedor|concepto|fondo|variante)\b/i.test(heading),
   );
-  const selection = mobile && !mobileTable && sortable && mobileColumn >= 0 ? descriptionSort : sort;
+  const selection = mobile && !nativeMobile && sortable && mobileColumn >= 0 ? descriptionSort : sort;
   function capture(column: number) {
     const values: Record<string, string> = {};
     for (const body of Array.from(table.current?.tBodies || []))
@@ -187,7 +197,7 @@ export default forwardRef<
   });
   useLayoutEffect(() => {
     if (
-      (mobile && !mobileTable) || !sort ||
+      (mobile && !nativeMobile) || !sort ||
       (table.current?.contains(document.activeElement) &&
         /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || ""))
     )
@@ -227,8 +237,7 @@ export default forwardRef<
       .slice(0, 3)
       .map((x) => x.i),
   );
-  return (
-    <>
+  const body = (
       <table
         {...props}
         ref={(node) => {
@@ -237,6 +246,8 @@ export default forwardRef<
           else if (ref) ref.current = node;
         }}
         role={props.role || "table"}
+        data-sticky-columns={stickyColumns && nativeLayout && !!head || undefined}
+        data-native-mobile={nativeMobile || undefined}
         className={"responsive-table " + (className || "")}
         onInvalidCapture={(e) => {
           onInvalidCapture?.(e);
@@ -347,7 +358,7 @@ export default forwardRef<
                       ),
                       extra = visible.some((v) => !v);
                     const toggleLabel = isOpen ? "Menos información" : "Más información";
-                    const toggle = extra && (
+                    const toggle = !nativeMobile && extra && (
                       <AppButton
                         type="button"
                         className={compactRowActions ? "secondary catalog-icon-button" : "secondary"}
@@ -432,6 +443,7 @@ export default forwardRef<
                 ),
         )}
       </table>
-    </>
   );
+  return wideMobile ?
+    <div className="responsive-table-mobile-scroll" style={{ minWidth: 0, "--table-mobile-width": headers.length * 82 + "px" } as CSSProperties}>{body}</div> : body;
 });

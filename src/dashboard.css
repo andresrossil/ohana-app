@@ -184,9 +184,9 @@
 .dashboard-pending-list [data-alert-tone=warning] .dashboard-pending strong,
 .dashboard-metric[data-tone=warning] strong {color:#965200;}
 .dashboard-pending-list [data-alert-tone=ready] .dashboard-pending strong {color:var(--functional-success,#166534);}
-.dashboard-panel {scroll-margin-top:calc(var(--chrome-height,0px) + var(--dashboard-tab-height) + 8px);}
+.dashboard-panel {scroll-margin-top:calc(var(--chrome-height,0px) + var(--dashboard-tab-height,0px) + 8px);}
 .dashboard-report-header {
-  position:sticky;top:calc(var(--chrome-height,0px) + var(--dashboard-tab-height));z-index:4;
+  position:sticky;top:calc(var(--chrome-height,0px) + var(--dashboard-tab-height,0px));z-index:4;
   display:flex;align-items:center;
   background:var(--admin-primary);color:var(--admin-button-text);
   border-radius:9px 9px 0 0;
@@ -280,7 +280,7 @@
 .dashboard-purchase-funds .dashboard-business-card h3,
 .dashboard-purchase-funds .dashboard-report-header h2,
 .dashboard-purchase-funds > .muted { margin: 0; }
-.dashboard-purchase-funds .dashboard-panel-content { min-width: 0; overflow-x: auto; }
+.dashboard-purchase-funds .dashboard-panel-content { min-width: 0; }
 .dashboard-fund-alert span > small { display: block; }
 @media (max-width:760px) {
   .dashboard-fund-alert > button { grid-column: 2; justify-self: start; }

@@ -1,3 +1,4 @@
+import { DashboardTableContext } from "./sticky-table";
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { AppIcon } from "./AppIcon";
@@ -17,6 +18,6 @@ export default function DashboardReport({id,title,subtitle,icon,count,open,toggl
       </button></h2>
       {actions}
     </header>
-    <div id={`dashboard-${id}-content`} hidden={!open} className="dashboard-panel-content">{children}</div>
+    <div id={`dashboard-${id}-content`} hidden={!open} className="dashboard-panel-content"><DashboardTableContext.Provider value>{children}</DashboardTableContext.Provider></div>
   </section>;
 }

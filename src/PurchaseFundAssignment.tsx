@@ -84,7 +84,7 @@ export default function PurchaseFundAssignment({ company, onClose, onSaved }: {
       <div className="commercial-body">
         {error && <p className="error" role="alert">{error}</p>}
         {!records && !error && <p role="status">Cargando clasificaciones y fondos…</p>}
-        {records && (records.types.length ? <ResponsiveTable showAllMobileFields>
+        {records && (records.types.length ? <ResponsiveTable mobileTable={false} showAllMobileFields>
           <thead><tr><th>Clasificación del material</th><th>Fondo asociado</th><th>Estado</th></tr></thead>
           <tbody>{records.types.map(type => {
             const choice = selectedFund(type);

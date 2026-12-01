@@ -1268,7 +1268,7 @@ export default function MaterialSheet({
           onCopy={copy}
           onKeyDown={key}
         >
-          <ResponsiveTable className="sheet-table" aria-label="Hoja de materiales">
+          <ResponsiveTable stickyColumns={false} className="sheet-table" aria-label="Hoja de materiales">
             <thead>
               <tr>
                 <th

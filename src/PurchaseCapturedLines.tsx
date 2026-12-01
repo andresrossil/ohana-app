@@ -7,7 +7,7 @@ type Line = { key: string | number; material: string; supplier: string; quantity
 export default function PurchaseCapturedLines({ lines, editable, removable = editable, onEdit, onRemove }: {
   lines: Line[]; editable: boolean; removable?: boolean; onEdit: (key: Line["key"]) => void; onRemove: (key: Line["key"]) => void;
 }) {
-  return <div className="purchase-captured"><ResponsiveTable mobileInitiallyExpanded={false} compactRowActions>
+  return <div className="purchase-captured"><ResponsiveTable mobileTable={false} mobileInitiallyExpanded={false} compactRowActions>
     <thead><tr><th>Material</th><th>Proveedor</th><th>Cantidad</th><th>Total</th><th>Acciones</th></tr></thead>
     <tbody>{lines.map(line => <tr key={line.key}>
       <td>{line.material}</td><td>{line.supplier || "—"}</td><td data-sort-value={String(line.quantity)}>{String(line.quantity || "—")}</td>

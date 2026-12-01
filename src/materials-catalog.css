@@ -235,7 +235,7 @@
   }
   .shell .materials-table .catalog-icon-button { margin: 0; }
   .shell .materials-table .material-name > .mobile-cell-label,
-  .shell .materials-table > tbody > tr > .material-desktop-identity { display: none !important; }
+  .shell .materials-table:not([data-native-mobile]) > tbody > tr > .material-desktop-identity { display: none !important; }
   .material-mobile-identity {
     display: flex;
     flex-wrap: wrap;
@@ -245,6 +245,7 @@
     font-size: 12px;
     color: var(--admin-muted);
   }
+  .materials-table[data-native-mobile] .material-mobile-identity { display: none; }
   .material-mobile-identity .catalog-badge { padding: 1px 4px; font-size: inherit; }
   .materials-table tr:not([data-expanded="true"]).material-photo { display: none; }
 }

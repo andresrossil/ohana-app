@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.22
+
+- Mantiene visibles los títulos y las columnas de los reportes al recorrer sus tablas.
+- Fija los encabezados de los listados administrativos y conserva el ordenamiento en escritorio y móvil.
+
 ## 0.2.21
 
 - Incorpora una ventana de Asignación de fondos por clasificación y traslada la administración de fondos a su módulo.
