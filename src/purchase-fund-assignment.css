@@ -1,0 +1,24 @@
+.shell [data-fund-tone="positive"] { color: color-mix(in srgb, #14623a 54%, var(--admin-text)); }
+.shell [data-fund-tone="negative"] { color: color-mix(in srgb, #a22038 54%, var(--admin-text)); }
+.shell [data-fund-tone="warning"] { color: color-mix(in srgb, #985100 54%, var(--admin-text)); }
+.shell .purchase-fund-assignment .commercial-body { overflow: auto; }
+.shell .purchase-fund-assignment th,
+.shell .purchase-fund-assignment td { padding: 5px 8px; }
+.shell .purchase-fund-assignment th button { min-height: 30px; }
+.fund-assignment-count { margin-inline-end: auto; }
+.fund-assignment-status { font-size: .86rem; font-weight: 650; }
+@media (max-width: 760px) {
+  .shell .purchase-fund-assignment .commercial-footer { gap: 6px; }
+  .fund-assignment-count { flex-basis: 100%; }
+  .shell .purchase-fund-assignment .responsive-table tbody tr { gap: 2px 7px; padding: 6px 8px; margin-bottom: 4px; }
+  .shell .purchase-fund-assignment .responsive-table td { padding: 0; }
+  .shell .purchase-fund-assignment .responsive-table td:first-child { grid-column: 1; grid-row: 1; }
+  .shell .purchase-fund-assignment .responsive-table td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .shell .purchase-fund-assignment .responsive-table td:nth-child(3) { grid-column: 2; grid-row: 1; }
+}
+.funds-administration form.actions { padding: 8px 12px; align-items: end; }
+.funds-administration td { padding-block: 4px; }
+.shell .overlay.commercial-overlay > .commercial-dialog.purchase-fund-assignment { width: min(730px, 100%); }
+.shell .purchase-fund-assignment > .commercial-header { min-height: 0; padding: 6px 12px; }
+.shell .purchase-fund-assignment .commercial-header h2 { margin: 0; font-size: 1.2rem; }
+.shell .purchase-fund-assignment .fund-assignment-count { font-size: .9rem; letter-spacing: normal; }

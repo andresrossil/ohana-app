@@ -1,3 +1,4 @@
+import { fundAmountTone } from "./purchase-fund-model";
 import "./purchase-capture.css";
 import PurchaseAmounts from "./PurchaseAmounts";
 import PurchaseCapturedLines from "./PurchaseCapturedLines";
@@ -24,13 +25,13 @@ const line = () => ({ material: "", presentation: "", unit: "", quantity: "1", u
 const expense = () => ({ concept: "", amount: "", fund: "", notes: "", acquisition: false });
 const labels: Record<string,string> = { draft: "Borrador", received: "Recibida", cancelled: "Cancelada" };
 
-export function PurchaseFundImpact({ rows }: { rows: Row[] }) {
+export function PurchaseFundImpact({ rows, estimated = false }: { rows: Row[]; estimated?: boolean }) {
   return <ResponsiveTable showAllMobileFields>
     <thead><tr><th>Fondo</th><th>Saldo actual</th><th>Importe</th><th>Proyectado</th><th>Faltante</th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.id}>
       <td>{row.fund_name}</td>
       {["balance", "amount", "projected", "deficit"].map(field => <td key={field} data-sort-value={row[field]}
-        className={Number(row[field]) < 0 || field === "deficit" && Number(row[field]) > 0 ? "fund-amount-negative" : undefined}>
+        data-fund-tone={field === "deficit" ? fundAmountTone(-Number(row[field]), !estimated) : field === "amount" ? "neutral" : fundAmountTone(Number(row[field]))}>
         {money(row[field], row.currency)}
       </td>)}
     </tr>)}</tbody>
@@ -53,8 +54,6 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
   const [filter, setFilter] = useState("");
   const [projection, setProjection] = useState<Row | null>(null);
   const [warning, setWarning] = useState<Row | null>(null);
-  const [newFund,setNewFund]=useState("");
-  const [config, setConfig] = useState(false);
   const [supplierFilter, setSupplierFilter] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -147,7 +146,6 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     {!create && <section className="catalog">
       <div className="sales-worklist-header"><h2>Compras</h2><div className="actions">
         {state.canWrite && <AppButton iconKey="action.add" onClick={() => { setSelected(null); start(blank(), 0); }}>Nueva compra</AppButton>}
-        {canManage && <AppButton className="secondary" onClick={() => setConfig(!config)}>Tipos y fondos</AppButton>}
       </div></div>
       <div className="commercial-fields">
         <label>Buscar<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Compra, proveedor o referencia" /></label>
@@ -166,23 +164,6 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
           <td>{money(purchaseTotal(row.draft), row.currency)}</td><td data-mobile-visible>{labels[row.state]}</td>
         </tr>)}</tbody>
       </ResponsiveTable>
-    </section>}
-    {config && <section className="catalog commercial-fields">
-      <h3>Tipos de materiales y fondos</h3>
-      <AppButton className="secondary" disabled={state.busy} onClick={() => action(async () => { await changePurchase(company, "configure", {}); await load(); })}>Cargar fondos existentes</AppButton>
-      <label>Nuevo fondo<input value={newFund} maxLength={100} onChange={event=>setNewFund(event.target.value)} /></label>
-      <AppButton type="button" className="secondary" disabled={state.busy||!newFund.trim()} onClick={()=>action(async()=>{
-        await changePurchase(company,"configure",{create_fund:newFund.trim()});setNewFund("");await load();
-      })}>Crear fondo en cero</AppButton>
-      {types.map(type => <label key={type.id}>{type.name}<SearchSelect value={type.purchase_fund_id ?? ""} disabled={state.busy} onChange={event => {
-        const fund = event.target.value;
-        if (fund) action(async () => { await changePurchase(company, "configure", { type: type.id, fund }); await load(); });
-      }}><option value="">Sin fondo asociado</option>{funds.map(fund =>
-        <option key={fund.id} value={fund.id} disabled={!fund.active}>{fund.fund_name}{fund.active ? "" : " · Inactivo"}</option>
-      )}</SearchSelect></label>)}
-      {funds.map(fund => <label className="check-label" key={fund.id}><input type="checkbox" checked={fund.active} disabled={state.busy}
-        onChange={event => { const active = event.target.checked; action(async () => { await changePurchase(company, "configure", { fund: fund.id, active }); await load(); }); }} />
-        {fund.fund_name} activo</label>)}
     </section>}
     {state.error && !draft && <p className="error" role="alert">{state.error}</p>}
     {draft && <div className="overlay commercial-overlay"><section className="modal commercial-dialog purchase-capture" data-navigation-dirty={dirty} role="dialog" aria-modal="true" aria-label="Compra de proveedor">

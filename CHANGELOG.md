@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.2.21
+
+- Incorpora una ventana de Asignación de fondos por clasificación y traslada la administración de fondos a su módulo.
+- Corrige la proyección de Compras y el capital requerido con compromisos de planificación y borradores, sin duplicarlos.
+- Distingue las alertas de clasificación y asignación, y aplica colores semánticos a los saldos.
+
 ## 0.2.20
 
 - Permite eliminar materiales sin historial o archivar materiales vinculados desde el catálogo.

@@ -274,3 +274,26 @@
   border-bottom: 0;
   letter-spacing: normal;
 }
+.dashboard-purchase-funds { gap: 9px; }
+.dashboard-purchase-funds > * { min-width: 0; }
+.dashboard-purchase-funds .dashboard-business-card strong > span { display: block; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.dashboard-purchase-funds .dashboard-business-card h3,
+.dashboard-purchase-funds .dashboard-report-header h2,
+.dashboard-purchase-funds > .muted { margin: 0; }
+.dashboard-purchase-funds .dashboard-panel-content { min-width: 0; overflow-x: auto; }
+.dashboard-fund-alert span > small { display: block; }
+@media (max-width:760px) {
+  .dashboard-fund-alert > button { grid-column: 2; justify-self: start; }
+  .dashboard-purchase-funds .dashboard-business { gap: 6px; }
+}
+.shell .dashboard-purchase-funds .dashboard-report-header .dashboard-panel-toggle {
+  display: flex;
+  justify-content: flex-start;
+  gap: 7px;
+  min-height: 38px;
+  padding: 5px 9px;
+  text-align: start;
+  font-size: .92rem;
+}
+.dashboard-purchase-funds .dashboard-panel-toggle > span:has(strong) { flex: 1; min-width: 0; text-align: start; }
+.dashboard-purchase-funds .dashboard-panel-toggle > svg:last-child { flex: none; margin-inline-start: auto; }

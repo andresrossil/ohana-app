@@ -1,6 +1,8 @@
+import PurchaseFundAssignment from "./PurchaseFundAssignment";
+import { fundAmountTone, purchaseProjection } from "./purchase-fund-model";
 import { useEffect, useState, type ComponentProps } from "react";
 import { request } from "./commerce";
-import { money, operation, today, type Row } from "./operations";
+import { money, today, type Row } from "./operations";
 import ResponsiveTable from "./ResponsiveTable";
 import SearchSelect from "./SearchSelect";
 import { AppButton, AppIcon } from "./AppIcon";
@@ -22,15 +24,9 @@ export default function PurchaseFundDashboard({company,onPurchases,onFunds,onMat
 }) {
   const [criteria,setCriteria]=useState(()=>({from:today().slice(0,7)+"-01",to:today(),fund:""}));
   const [report,setReport]=useState<Row>();
-  const [planning,setPlanning]=useState<number>();
-  useEffect(()=>{
-    let active=true;
-    setPlanning(undefined);
-    void operation(company,"purchase_plan").then((lines:Row[])=>{
-      if(active)setPlanning(lines.filter(line=>!line.purchased&&!line.purchase_document_id).length);
-    }).catch(()=>{});
-    return()=>{active=false;};
-  },[company]);
+  useEffect(() => { setReport(undefined); setAssignment(false); }, [company]);
+  const [assignment, setAssignment] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [error,setError]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -39,49 +35,78 @@ export default function PurchaseFundDashboard({company,onPurchases,onFunds,onMat
       void request("purchase_fund_report",{p_company:company,p_criteria:criteria}).then(value=>{if(active)setReport(value);})
         .catch(()=>{if(active)setError(true);});
     return()=>{active=false;};
-  },[company,criteria]);
+  },[company,criteria,revision]);
   if(error)return <p role="alert">No se pudo cargar Compras y fondos.</p>;
   if(!report)return <p role="status">Consultando Compras y fondos…</p>;
   const currencies=[...new Set<string>([report.currency,...report.funds.map((row:Row)=>row.currency)])];
-  const total=(field:string,currency:string)=>report.funds.filter((row:Row)=>row.currency===currency)
-    .reduce((sum:number,row:Row)=>sum+Number(row[field]),0);
-  const current=currencies.map(currency=>money(total("balance",currency),currency)).join(" · ");
-  const projected=currencies.map(currency=>money(total("balance",currency)-(currency===report.currency?Number(report.pending_total):0),currency)).join(" · ");
-  const deficit=currencies.map(currency=>money(total("deficit",currency),currency)).join(" · ");
+  const cents = (value: unknown) => Math.round(Number(value ?? 0) * 100);
+  const pending = cents(report.pending_total);
+  const summaries = currencies.map(currency => {
+    const funds = report.funds.filter((row: Row) => row.currency === currency);
+    const balance = funds.reduce((sum: number, row: Row) => sum + cents(row.balance), 0);
+    const deficit = funds.reduce((sum: number, row: Row) => sum + cents(row.deficit), 0);
+    return { currency, balance, ...purchaseProjection(balance, currency === report.currency ? pending : 0, deficit) };
+  });
+  const estimated = Number(report.invalid_count) > 0 || Number(report.planning_unresolved) > 0;
+  const unassigned = Number(report.unassigned_purchases ?? report.invalid_count ?? 0);
+  const affected = Number(report.alerts.missing_fund) + Number(report.alerts.inactive_fund);
+  const typesPending = Number(report.alerts.types_pending ?? 0);
   const classificationTotal=report.classifications.reduce((sum:number,row:Row)=>sum+Number(row.amount),0);
   const metrics = [
-    ["Saldo actual de fondos", current, "module.funds"],
-    ["Compras planificadas", money(report.pending_total,report.currency), "module.purchases"],
-    ["Saldo proyectado", projected, "action.calculate"],
-    ["Capital adicional requerido", deficit, "module.reports"],
+    { label: "Saldo actual de fondos", icon: "module.funds", values: summaries.map(row => ({
+      currency: row.currency, amount: row.balance, tone: fundAmountTone(row.balance),
+    })) },
+    { label: "Compras planificadas", icon: "module.purchases", values: [{ currency: report.currency, amount: pending, tone: "neutral" }] },
+    { label: "Saldo proyectado", icon: "action.calculate", values: summaries.map(row => ({
+      currency: row.currency, amount: row.projected, tone: fundAmountTone(row.projected),
+    })) },
+    { label: "Capital adicional requerido", icon: "module.reports", values: summaries.map(row => ({
+      currency: row.currency, amount: row.capital, tone: fundAmountTone(-row.capital, !estimated),
+    })), estimate: estimated },
   ];
-  const materialsToReview = report.alerts.unclassified + report.alerts.missing_fund + report.alerts.inactive_fund;
+  const alertAction = <AppButton className="secondary" iconKey="module.settings" onClick={() => setAssignment(true)}>Asignación de fondos</AppButton>;
   return <section className="dashboard-purchase-funds" aria-labelledby="purchase-funds-heading">
     <h2 className="dashboard-purchase-heading" id="purchase-funds-heading"><AppIcon name="module.funds"/>Compras y fondos</h2>
     <div className="dashboard-business">
-      {metrics.map(([label,value,icon])=>
+      {metrics.map(({label,values,icon,estimate}) =>
         <div className="dashboard-surface dashboard-business-card" key={label}>
-          <h3><AppIcon name={icon}/>{label}</h3><strong>{value}</strong>
+          <h3><AppIcon name={icon}/>{label}</h3>
+          <strong>{values.map(({currency,amount,tone}) =>
+            <span key={currency} data-fund-tone={tone}>{money(amount / 100, currency)}</span>)}</strong>
+          {estimate && <small data-fund-tone="warning">Estimado · proyección incompleta</small>}
         </div>)}
     </div>
-    {planning!=null&&planning>0&&<p className="muted">
-      {planning} {planning===1?"línea":"líneas"} en planificación por convertir a borrador
+    {report.planning_count > 0 && <p className="muted">
+      {report.planning_count} {report.planning_count===1?"línea":"líneas"} en planificación por convertir a borrador
     </p>}
-    {report.invalid_count>0&&<div className="dashboard-surface dashboard-fund-alert" role="status">
-      <AppIcon name="status.warning"/><span><strong>Proyección incompleta</strong>
-      <small>{report.invalid_count} {report.invalid_count===1?"compra":"compras"} por revisar · {money(report.unassigned,report.currency)} por clasificar.</small></span>
+    {unassigned > 0 && <div className="dashboard-surface dashboard-fund-alert" role="status">
+      <AppIcon name="status.warning"/><span><strong>Compras pendientes de asignación a fondos</strong>
+      <small>{unassigned} {unassigned===1?"compra":"compras"} por revisar · {money(report.unassigned,report.currency)} conocidos por asignar.</small></span>
+      {alertAction}
+    </div>}
+    {report.planning_unresolved > 0 && unassigned === 0 && <div className="dashboard-surface dashboard-fund-alert" role="status">
+      <AppIcon name="status.warning"/><span><strong>Planificación pendiente de valorar</strong>
+      <small>Completa los importes en la moneda de la empresa y revisa los fondos asignados.</small></span>
+      <AppButton className="secondary" onClick={() => onPurchases()}>Ver compras</AppButton>
     </div>}
     {!!report.funds.some((row:Row)=>Number(row.balance)<0)&&<div className="dashboard-surface dashboard-fund-alert">
       <AppIcon name="status.warning"/><strong>Fondos con saldo negativo</strong>
       <AppButton className="secondary" onClick={onFunds}>Ver fondos</AppButton>
     </div>}
-    {materialsToReview>0&&<div className="dashboard-surface dashboard-fund-alert">
-      <AppIcon name="status.warning"/><span><strong>Materiales por revisar</strong>
-      <small>{materialsToReview} {materialsToReview===1?"material afectado":"materiales afectados"}</small></span>
+    {report.alerts.unclassified > 0 && <div className="dashboard-surface dashboard-fund-alert">
+      <AppIcon name="status.warning"/><span><strong>Materiales sin clasificación</strong>
+      <small>{report.alerts.unclassified} {report.alerts.unclassified===1?"material afectado":"materiales afectados"}</small></span>
       <AppButton className="secondary" onClick={onMaterials}>Ver materiales</AppButton>
     </div>}
+    {typesPending > 0 && <div className="dashboard-surface dashboard-fund-alert">
+      <AppIcon name="status.warning"/><span><strong>Clasificaciones sin fondo asociado</strong>
+      <small>{typesPending} {typesPending===1?"clasificación pendiente":"clasificaciones pendientes"} · {affected} {affected===1?"material afectado":"materiales afectados"}</small></span>
+      {alertAction}
+    </div>}
+    {assignment && <PurchaseFundAssignment key={company} company={company} onClose={() => setAssignment(false)}
+      onSaved={() => setRevision(previous => previous + 1)} />}
     <FundReport id="fund-projection" title="Proyección por fondo" icon="module.funds">
-      <PurchaseFundImpact rows={report.funds}/><AppButton className="secondary" onClick={onFunds}>Abrir Fondos</AppButton>
+      <PurchaseFundImpact rows={report.funds} estimated={estimated}/><AppButton className="secondary" onClick={onFunds}>Abrir Fondos</AppButton>
     </FundReport>
     <FundReport id="pending-purchases" title="Compras pendientes de recepción" icon="module.purchases" count={report.drafts.length}>
       <ResponsiveTable showAllMobileFields><thead><tr><th>Compra</th><th>Proveedor</th><th>Fecha</th><th>Importe</th><th>Fondos</th><th>Estado</th></tr></thead>

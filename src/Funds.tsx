@@ -1,3 +1,4 @@
+import { configurePurchaseFunds, type PurchaseFund } from "./PurchaseFundAssignment";
 import { compactMoney as displayMoney } from "./commercial-compact";
 import "./supply-planning.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -45,6 +46,9 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [managingFunds, setManagingFunds] = useState(false);
+  const [purchaseFunds, setPurchaseFunds] = useState<PurchaseFund[]>([]);
+  const [newFund, setNewFund] = useState("");
   const [detail, setDetail] = useState<Row | null>(null);
   const origin = balances.find((fund) => fundId(fund) === entry.origin);
   const currencies = [...new Set(balances.map((fund) => fund.currency))];
@@ -124,6 +128,13 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
 
   useEffect(() => { void run(() => load(initialFilters, 0)); }, [company]);
 
+  async function loadPurchaseFunds() {
+    const result = await db.from("purchase_funds").select("id,fund_name,currency,active")
+      .eq("company_id", company).order("fund_name");
+    if (result.error) throw result.error;
+    setPurchaseFunds(result.data);
+  }
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (capitalizing ? !validCapitalization : withdrawingAll ? !withdrawable.length : !origin) return;
@@ -196,6 +207,11 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
         }}>Capitalizar fondos</AppButton>
         <AppButton className="secondary" iconKey="action.download" disabled={busy || !balances.length || !!mode} onClick={() => fundAction("expense")}>Registrar salida</AppButton>
         <AppButton className="secondary" iconKey="control.sort" disabled={busy || !balances.some((a) => balances.some((b) => a !== b && a.currency === b.currency)) || !!mode} onClick={() => fundAction("transfer")}>Transferir fondos</AppButton>
+        <AppButton className="secondary" iconKey="module.settings" disabled={busy || !!mode}
+          aria-expanded={managingFunds} onClick={() => {
+            setManagingFunds(!managingFunds);
+            if (!managingFunds) void run(async () => { await configurePurchaseFunds(company); await loadPurchaseFunds(); });
+          }}>Administrar fondos</AppButton>
         <AppButton className="secondary" iconKey={showHistory ? "action.back" : "action.history"}
           disabled={busy || !!mode} aria-expanded={showHistory} onClick={() => {
             setShowHistory(!showHistory);
@@ -209,6 +225,38 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
     </section>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    {managingFunds && <section className="catalog funds-administration">
+      <div className="catalog-head"><h2>Administrar fondos</h2></div>
+      <form className="actions" onSubmit={event => {
+        event.preventDefault();
+        const name = newFund.trim();
+        if (!name) return;
+        void run(async () => {
+          await configurePurchaseFunds(company, { create_fund: name });
+          setNewFund("");
+          await Promise.all([loadPurchaseFunds(), load()]);
+        });
+      }}>
+        <label>Nombre del fondo<input value={newFund} onChange={event => setNewFund(event.target.value)} maxLength={100} required /></label>
+        <AppButton type="submit" iconKey="action.add" disabled={busy || !newFund.trim()}>Crear fondo</AppButton>
+      </form>
+      <ResponsiveTable showAllMobileFields>
+        <thead><tr><th>Fondo</th><th>Moneda</th><th>Estado</th></tr></thead>
+        <tbody>{purchaseFunds.map(fund => <tr key={fund.id}>
+          <td>{fund.fund_name}</td><td>{fund.currency}</td>
+          <td data-sort-value={fund.active ? "Activo" : "Inactivo"}>
+            <label className="check-label"><input type="checkbox" checked={fund.active} disabled={busy}
+              aria-label={"Activar " + fund.fund_name} onChange={event => {
+                const active = event.target.checked;
+                void run(async () => {
+                  await configurePurchaseFunds(company, { fund: fund.id, active });
+                  await loadPurchaseFunds();
+                });
+              }}/>{fund.active ? "Activo" : "Inactivo"}</label>
+          </td>
+        </tr>)}</tbody>
+      </ResponsiveTable>
+    </section>}
     {mode && <div className="overlay commercial-overlay"><section className="modal commercial-dialog" role="dialog" aria-modal="true" aria-label="Movimiento de fondos">
       <header className="commercial-header"><h2>{capitalizing ? "Capitalizar fondos" : withdrawingAll ? "Retirar todos los fondos" : mode === "transfer" ? "Transferir entre fondos" : "Registrar salida"}</h2>
       <AppButton className="secondary" iconKey="action.cancel" aria-label="Cerrar" disabled={busy} onClick={closeEntry}>×</AppButton></header>

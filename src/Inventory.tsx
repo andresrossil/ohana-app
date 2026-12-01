@@ -1,3 +1,4 @@
+import PurchaseFundAssignment from "./PurchaseFundAssignment";
 import InventoryWallToWall from "./InventoryWallToWall";
 import PurchaseFunds from "./PurchaseFunds";
 import PurchasePlanning from "./PurchasePlanning";
@@ -31,6 +32,7 @@ export default function Inventory({
   canManage?: boolean;
   initialPurchase?:string; onPurchaseOpened?:()=>void;
 }) {
+  const [fundAssignment, setFundAssignment] = useState(false);
   const [plannedPurchase,setPlannedPurchase]=useState<string>();
   const [minimums,setMinimums]=useState<{materials:Row[];products:Row[]}>({materials:[],products:[]});
   const [viewReceipt, setViewReceipt] = useState<Row | null>(null);
@@ -103,6 +105,8 @@ export default function Inventory({
           </p>
         </div>
         <div className="actions">
+          {canManage && state.canWrite && <AppButton className="secondary" iconKey="module.settings"
+            onClick={() => setFundAssignment(true)}>Configurar fondos</AppButton>}
           {purchases && <AppButton className="secondary" iconKey={showPurchasePlan ? "action.back" : "action.add"}
             onClick={() => setShowPurchasePlan(value => !value)}>
             {showPurchasePlan ? "Compras recibidas" : "Sugerencia de compras"}
@@ -214,6 +218,8 @@ export default function Inventory({
           </section>
         </div>
       )}
+      {purchases && fundAssignment && <PurchaseFundAssignment key={company} company={company}
+        onClose={() => setFundAssignment(false)} onSaved={refresh} />}
       {purchases && !showPurchasePlan && <PurchaseFunds company={company} catalog={data} currency={currency} canManage={canManage} onChanged={load} catalogVersion={curingRevision} initialId={plannedPurchase??initialPurchase} onInitialOpen={()=>{setPlannedPurchase(undefined);onPurchaseOpened?.();}} />}
       {purchases && showPurchasePlan ? (
         <PurchasePlanning key={company} company={company} catalog={data} refresh={curingRevision} currency={currency} onOpenPurchase={id=>{setPlannedPurchase(id);setShowPurchasePlan(false);}} />
