@@ -36,10 +36,10 @@ export default function PurchasePriceHistory({ company, material, name }: {
     (!filter.origin||row.origin===filter.origin));
   return <>
     <AppButton type="button" className="secondary" iconKey="action.history" onClick={()=>setOpen(true)}>Historial de precios</AppButton>
-    {open&&createPortal(<div className="overlay purchase-price-overlay"><section className="modal operations-dialog" role="dialog" aria-modal="true"
+    {open&&createPortal(<div className="overlay purchase-price-overlay"><section className="modal commercial-dialog purchase-capture purchase-history-dialog" role="dialog" aria-modal="true"
       aria-label="Historial de precios" onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();setOpen(false);}}}>
-      <header><div><h2>Historial de precios</h2><p>{name}</p></div><AppButton type="button" className="secondary" onClick={()=>setOpen(false)}>Cerrar</AppButton></header>
-      <div className="commercial-fields">
+      <header className="commercial-header"><div><h2>Historial de precios</h2><p>{name}</p></div><AppButton type="button" className="secondary" aria-label="Cerrar" onClick={()=>setOpen(false)}>×</AppButton></header>
+      <div className="commercial-body"><details className="commercial-details"><summary>Filtrar historial</summary><div className="commercial-fields">
         {(["supplier","presentation"] as const).map((field,index)=><label key={field}>{index?"Presentación":"Proveedor"}
           <SearchSelect value={filter[field]} onChange={event=>setFilter({...filter,[field]:event.target.value})}>
             <option value="">Todos</option>{[...new Map(rows?.filter(row=>row[field+"_id"]).map(row=>[row[field+"_id"],row[field]])).entries()]
@@ -50,8 +50,9 @@ export default function PurchasePriceHistory({ company, material, name }: {
           <option value="">Todos</option>{Object.entries(priceOrigins).map(([id,label])=><option key={id} value={id}>{label}</option>)}
         </SearchSelect></label>
       </div>
+      </details>
       {error?<p role="alert">{error}</p>:!rows?<p role="status">Consultando precios…</p>:!visible?.length?<p>No hay registros para estos filtros.</p>:
-        <div className="table-wrap"><ResponsiveTable showAllMobileFields><thead><tr>
+        <div className="table-wrap"><ResponsiveTable mobileInitiallyExpanded={false}><thead><tr>
           {["Fecha","Proveedor","Presentación","Unidad","Precio","Precio / UM base","Origen","Usuario","Referencia"].map(label=><th key={label}>{label}</th>)}
         </tr></thead><tbody>{visible.map(row=><tr key={row.id}>
           <td data-sort-value={row.date??""}>{row.date??"Sin fecha"}</td><td>{row.supplier??"—"}</td>
@@ -60,6 +61,7 @@ export default function PurchasePriceHistory({ company, material, name }: {
           <td data-sort-value={row.unit_price}>{precisePrice(row.unit_price,row.currency)}</td>
           <td>{priceOrigins[row.origin]}{row.cancelled?" · Anulada":""}</td><td>{row.actor??"—"}</td><td>{row.reference??"—"}</td>
         </tr>)}</tbody></ResponsiveTable></div>}
+      </div>
     </section></div>,document.querySelector(".chrome-shell") ?? document.body)}
   </>;
 }

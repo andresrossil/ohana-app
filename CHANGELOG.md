@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.19
+
+- Compacta la captura de compras en escritorio y móvil, con líneas contraíbles y acciones fijas.
+- Permite editar el total de cada línea y elegir si el precio de recepción actualiza el maestro.
+
 ## 0.2.18
 
 - Unifica la lista de planificación de compras, con borradores por proveedor y proyección de fondos.

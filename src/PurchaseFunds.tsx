@@ -1,10 +1,16 @@
+import "./purchase-capture.css";
+import PurchaseAmounts from "./PurchaseAmounts";
+import PurchaseCapturedLines from "./PurchaseCapturedLines";
+import { purchaseLineTotal, purchasePricePolicy, savedPurchasePricePolicy } from "./purchase-line-model";
+import PurchasePriceHistory from "./PurchasePriceHistory";
+import PurchaseSupplierPicker from "./PurchaseSupplierPicker";
 import "./commercial-compact.css";
 import "./sales-worklist.css";
 import "./supply-planning.css";
 import { useEffect, useRef, useState } from "react";
 import { AppButton } from "./AppIcon";
 import { request } from "./commerce";
-import { keyedRequest, money, today, useOperation, type Row } from "./operations";
+import { keyedRequest, operation, money, today, useOperation, type Row } from "./operations";
 import SearchSelect from "./SearchSelect";
 import ResponsiveTable from "./ResponsiveTable";
 import { confirmAction } from "./ConfirmDialog";
@@ -14,7 +20,7 @@ const readPurchase = (company: string, action: string, data: Row = {}) =>
   request("manage_purchase", { p_company: company, p_action: action, p_data: data });
 const changePurchase = (company: string, action: string, data: Row) =>
   keyedRequest(company, "manage_purchase", data, action);
-const line = () => ({ material: "", presentation: "", unit: "", quantity: "1", unit_price: "0", discount: "0" });
+const line = () => ({ material: "", presentation: "", unit: "", quantity: "1", unit_price: "0", discount: "0", price_policy: "keep" });
 const expense = () => ({ concept: "", amount: "", fund: "", notes: "", acquisition: false });
 const labels: Record<string,string> = { draft: "Borrador", received: "Recibida", cancelled: "Cancelada" };
 
@@ -56,6 +62,21 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
   const [capitalizing, setCapitalizing] = useState(false);
   const [capital, setCapital] = useState<Record<string,string>>({});
   const lock = useRef(false);
+  const [original, setOriginal] = useState("");
+  const [activeLine, setActiveLine] = useState<number | null>(null);
+  const [extraSuppliers, setExtraSuppliers] = useState<Row[]>([]);
+  const suppliers = [...new Map<string, Row>([...catalog.suppliers, ...extraSuppliers].map(row => [row.id, row])).values()];
+  const dirty = !!draft && JSON.stringify(draft) !== original;
+  const start = (data: Row, active: number | null) => {
+    setDraft(data);
+    setOriginal(JSON.stringify(data));
+    setActiveLine(active);
+    state.setError("");
+  };
+  const focusLine = (index: number) => {
+    setActiveLine(index);
+    requestAnimationFrame(() => document.getElementById("purchase-material-" + index)?.focus());
+  };
   const blank = () => ({ supplier: "", reference: "", date: today(), currency, exchange_rate: "1", notes: "", lines: [line()], expenses: [] });
   async function load() {
     const [rows, configuration, materialTypes] = await Promise.all([
@@ -75,7 +96,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     ]).then(([offers,history])=>{if(active){setPresentations(offers.data??[]);setPrices(history.data??[]);}});
     return()=>{active=false;};
   },[company]);
-  useEffect(() => { if (create) setDraft(blank()); }, [create]);
+  useEffect(() => { if (create) start(blank(), 0); }, [create]);
   useEffect(() => {
     setProjection(null);
     if (!draft || !draft.lines.every((item: Row) => item.material && Number(item.quantity) > 0)) return;
@@ -85,12 +106,15 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     }, 200);
     return () => { active = false; window.clearTimeout(timer); };
   }, [company, draft, funds, types]);
-  const open = (row: Row) => { setSelected(row); setDraft(row.draft); setWarning(null); setReason(""); setCapitalizing(false); };
+  const open = (row: Row) => { setSelected(row); start(row.draft, null); setWarning(null); setReason(""); setCapitalizing(false); };
   useEffect(() => {
     const match = initialId && documents.find(row => row.id === initialId);
     if (match) { open(match); onInitialOpen?.(); }
   }, [initialId,documents]);
   const close = () => { setDraft(null); setSelected(null); setWarning(null); setCapitalizing(false); onClose?.(); };
+  const discard = async () => {
+    if (!state.busy && (!dirty || await confirmAction("¿Salir de la compra sin guardar los cambios?"))) close();
+  };
   const editable = !selected || selected.state === "draft";
   const action = (work: () => Promise<void>) => {
     if (lock.current) return;
@@ -98,8 +122,9 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     void state.run(work).finally(() => { lock.current = false; });
   };
   const save = async () => {
-    const updated = await changePurchase(company, "save", { id: selected?.id, revision: selected?.revision, purchase: draft });
+    const updated = await changePurchase(company, "save", { id: selected?.id, revision: selected?.revision, purchase: { ...draft, lines: draft?.lines.map((item: Row) => ({ ...item, ...savedPurchasePricePolicy(item) })) } });
     setSelected(updated);
+    setOriginal(JSON.stringify(draft));
     await load();
     return updated;
   };
@@ -121,7 +146,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
   return <>
     {!create && <section className="catalog">
       <div className="sales-worklist-header"><h2>Compras</h2><div className="actions">
-        {state.canWrite && <AppButton iconKey="action.add" onClick={() => { setSelected(null); setDraft(blank()); }}>Nueva compra</AppButton>}
+        {state.canWrite && <AppButton iconKey="action.add" onClick={() => { setSelected(null); start(blank(), 0); }}>Nueva compra</AppButton>}
         {canManage && <AppButton className="secondary" onClick={() => setConfig(!config)}>Tipos y fondos</AppButton>}
       </div></div>
       <div className="commercial-fields">
@@ -160,17 +185,17 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
         {fund.fund_name} activo</label>)}
     </section>}
     {state.error && !draft && <p className="error" role="alert">{state.error}</p>}
-    {draft && <div className="overlay commercial-overlay"><section className="modal commercial-dialog" role="dialog" aria-modal="true" aria-label="Compra de proveedor">
+    {draft && <div className="overlay commercial-overlay"><section className="modal commercial-dialog purchase-capture" data-navigation-dirty={dirty} role="dialog" aria-modal="true" aria-label="Compra de proveedor">
       <header className="commercial-header"><h2>{selected ? `Compra #${selected.purchase_number} · ${labels[selected.state]}` : "Nueva compra"}</h2>
-        <AppButton className="secondary" iconKey="action.cancel" disabled={state.busy} onClick={close}>Cerrar</AppButton></header>
+        <AppButton className="secondary" aria-label="Cerrar" disabled={state.busy} onClick={() => void discard()}>×</AppButton></header>
       <div className="commercial-body">
         {state.error && <p className="error" role="alert">{state.error}</p>}
-        <form id="purchase-fund-document" onSubmit={event => { event.preventDefault(); action(async () => { await save(); }); }}>
+        <form id="purchase-fund-document" data-dirty-managed onSubmit={event => { event.preventDefault(); action(async () => { await save(); }); }}>
           <fieldset className="commercial-fields" disabled={state.busy || !editable || !state.canWrite}>
-            <label>Proveedor<SearchSelect value={draft.supplier} onChange={event => setDraft({ ...draft, supplier: event.target.value })}>
-              <option value="">Sin proveedor</option>{catalog.suppliers.map((item: Row) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </SearchSelect></label>
             <label>Fecha<input type="date" required value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} /></label>
+          </fieldset>
+          <details className="commercial-details" onInvalid={event => { event.currentTarget.open = true; }}><summary>Referencia, moneda y observaciones</summary>
+          <fieldset className="commercial-fields" disabled={state.busy || !editable || !state.canWrite}>
             <label>Referencia del proveedor<input value={draft.reference} maxLength={250} onChange={event => setDraft({ ...draft, reference: event.target.value })} /></label>
             <label>Moneda<input required value={draft.currency} pattern="[A-Z]{3}" maxLength={3}
               onChange={event => setDraft({ ...draft, currency: event.target.value.toUpperCase(), exchange_rate: "" })} /></label>
@@ -178,41 +203,77 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
               onChange={event => setDraft({ ...draft, exchange_rate: event.target.value })} /></label>}
             <label>Observaciones<textarea value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} /></label>
           </fieldset>
+          </details>
           {duplicate && <p role="status">Ya existe una compra de este proveedor con la misma referencia.</p>}
-          <fieldset disabled={state.busy || !editable || !state.canWrite}>
-            <legend>Materiales</legend>
+          <section aria-label="Materiales">
+            <h3>Materiales</h3>
             {draft.lines.map((item: Row, index: number) => {
               const material = catalog.materials.find((candidate: Row) => candidate.id === item.material);
               const base = catalog.units.find((candidate: Row) => candidate.id === material?.unit_id);
               const offers=presentations.filter(offer=>offer.raw_material_id===item.material && (!draft.supplier || offer.supplier_id===draft.supplier));
-              return <div key={index} className="commercial-fields purchase-receipt-line">
-                <label>Material<SearchSelect required value={item.material} onChange={event => {
+              return <div key={index} hidden={activeLine !== index} onInvalid={event => {
+                if (activeLine !== index) { event.preventDefault(); focusLine(index); }
+              }}>
+              <fieldset className="purchase-line-grid" disabled={state.busy || !editable || !state.canWrite}>
+                <label>Material<SearchSelect id={"purchase-material-" + index} required value={item.material} onChange={event => {
                   const materialId = event.target.value;
                   editItem("lines", index, { material: materialId, unit: catalog.materials.find((candidate: Row) => candidate.id === materialId)?.unit_id ?? "", presentation: "" });
                 }}><option value="">Seleccionar</option>{catalog.materials.map((candidate: Row) =>
                   <option key={candidate.id} value={candidate.id}>{[candidate.sku,candidate.name].filter(Boolean).join(" · ")}</option>)}</SearchSelect></label>
+                <label>Proveedor de la compra<SearchSelect value={draft.supplier} onChange={event => {
+                  const supplier = event.target.value;
+                  if (supplier !== draft.supplier) setDraft({ ...draft, supplier, lines: draft.lines.map((entry: Row) => ({ ...entry, presentation: "" })) });
+                }}><option value="">Sin proveedor</option>{suppliers.map(row =>
+                  <option key={row.id} value={row.id}>{row.name}</option>)}</SearchSelect></label>
                 <label>Presentación<SearchSelect value={item.presentation} onChange={event=>{
                   const offer=offers.find(candidate=>candidate.id===event.target.value);
                   const price=prices.find(candidate=>candidate.presentation_id===offer?.id && candidate.currency===draft.currency);
                   editItem("lines",index,{presentation:offer?.id??"",...(offer?{unit:offer.unit_id,quantity:String(offer.quantity)}:{}),
                     ...(price&&Number(offer?.quantity)>0?{unit_price:String(Number(price.amount)/Number(offer?.quantity))}:{})});
                 }}><option value="">Sin presentación</option>{offers.map(offer=><option key={offer.id} value={offer.id}>{offer.name}</option>)}</SearchSelect></label>
-                <label>Unidad<SearchSelect required value={item.unit} onChange={event => editItem("lines", index, { unit: event.target.value })}>
+                <label>UM<SearchSelect required value={item.unit} onChange={event => editItem("lines", index, { unit: event.target.value })}>
                   <option value="">Seleccionar</option>{catalog.units.filter((unit: Row) => !base || unit.dimension === base.dimension).map((unit: Row) =>
                     <option key={unit.id} value={unit.id}>{unit.name}</option>)}</SearchSelect></label>
-                {([["quantity","Cantidad","0.00000001"],["unit_price","Precio unitario","0"],["discount","Descuento","0"]] as const).map(([field,label,min]) =>
-                  <label key={field}>{label}<input type="number" inputMode="decimal" min={min} step="any" required value={item[field]}
-                    onChange={event => editItem("lines", index, { [field]: event.target.value })} /></label>)}
-                {editable&&<label className="check-label"><input type="checkbox" checked={!!item.exceptional_price}
-                  onChange={event=>editItem("lines",index,{exceptional_price:event.target.checked})}/> Precio excepcional</label>}
-                <span>{money(lineTotal(item), draft.currency)}</span>
-                {editable && draft.lines.length>1 && <AppButton type="button" className="secondary" iconKey="action.delete"
-                  onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_: Row, i: number) => i!==index) })}>Quitar material</AppButton>}
+                <PurchaseAmounts quantity={item.quantity} price={item.unit_price} discount={item.discount} required currency={draft.currency}
+                  onQuantity={value => editItem("lines", index, { quantity: value })}
+                  onPrice={value => editItem("lines", index, { unit_price: value })}
+                  onDiscount={value => editItem("lines", index, { discount: value })}/>
+              </fieldset>
+              <details className="commercial-details"><summary>Referencias comerciales</summary>
+                {material && <PurchasePriceHistory company={company} material={material.id} name={material.name} />}
+                {canManage && editable && activeLine === index && <PurchaseSupplierPicker company={company} onSupplier={async supplier => {
+                  const next = await operation(company, "inventory");
+                  setExtraSuppliers(next.suppliers ?? []);
+                  setDraft(current => current && ({ ...current, supplier, lines: current.lines.map((entry: Row) => ({ ...entry, presentation: "" })) }));
+                }} />}
+              </details>
+              {editable && state.canWrite && <fieldset className="purchase-price-actions" disabled={state.busy}>
+                <label className="check-label"><input type="checkbox" disabled={!draft.supplier}
+                  checked={purchasePricePolicy(item) === "update"} onChange={event => editItem("lines", index, { price_policy: event.target.checked ? "update" : "keep" })}/>
+                  Actualizar maestro al recibir</label>
+                <label className="check-label"><input type="checkbox" checked={purchasePricePolicy(item) === "exceptional"}
+                  onChange={event => editItem("lines", index, { price_policy: event.target.checked ? "exceptional" : "keep" })}/> Precio excepcional</label>
+              </fieldset>}
+              <AppButton type="button" className="secondary" onClick={() => setActiveLine(null)}>Contraer línea</AppButton>
               </div>;
             })}
-            {editable && <AppButton type="button" className="secondary" iconKey="action.add" disabled={draft.lines.length>=100}
-              onClick={() => setDraft({ ...draft, lines: [...draft.lines,line()] })}>Agregar material</AppButton>}
-          </fieldset>
+          </section>
+          <PurchaseCapturedLines editable={editable && state.canWrite && !state.busy} lines={draft.lines.flatMap((item: Row, index: number) =>
+            item.material ? [{ key: index, material: catalog.materials.find((row: Row) => row.id === item.material)?.name ?? "Material inactivo",
+              supplier: suppliers.find(row => row.id === draft.supplier)?.name ?? "", quantity: item.quantity, currency: draft.currency,
+              total: purchaseLineTotal(item.quantity, item.unit_price, item.discount) }] : [])}
+            onEdit={key => focusLine(Number(key))} onRemove={key => {
+              const remaining = draft.lines.filter((_: Row, index: number) => index !== key);
+              setDraft({ ...draft, lines: remaining.length ? remaining : [line()] });
+              setActiveLine(remaining.length ? null : 0);
+            }} />
+          {editable && state.canWrite && <AppButton type="button" className="secondary purchase-capture-add" iconKey="action.add"
+            disabled={state.busy || draft.lines.length >= 100} onClick={() => {
+              const blankIndex = draft.lines.findIndex((item: Row) => !item.material);
+              if (blankIndex >= 0) { focusLine(blankIndex); return; }
+              setDraft({ ...draft, lines: [...draft.lines, line()] });
+              focusLine(draft.lines.length);
+            }}>Agregar línea</AppButton>}
           <fieldset disabled={state.busy || !editable || !state.canWrite}>
             <legend>Gastos adicionales</legend>
             {draft.expenses.map((item: Row,index: number) => <div className="commercial-fields" key={index}>
@@ -228,7 +289,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
             {editable && <AppButton type="button" className="secondary" iconKey="action.add" disabled={draft.expenses.length>=100}
               onClick={() => setDraft({ ...draft, expenses: [...draft.expenses, expense()] })}>Agregar gasto</AppButton>}
           </fieldset>
-          <p><strong>Total de compra {money(purchaseTotal(draft),draft.currency)}</strong></p>
+
           {editable && projection && <><h3>Afectación de fondos</h3><PurchaseFundImpact rows={projection.funds} />
             {projection.issues.map((issue: Row,index:number) => <p key={index}>{[issue.sku,issue.name,issue.type,issue.reason].filter(Boolean).join(" · ")}</p>)}</>}
         </form>
@@ -272,17 +333,22 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
             <AppButton disabled={state.busy||!Object.values(capital).some(value=>Number(value)>0)}>Confirmar capitalización</AppButton>
           </form>}
         </section>}
-        {selected?.state !== "cancelled" && selected && state.canWrite && <label>Motivo de anulación<input value={reason} maxLength={500} onChange={event => setReason(event.target.value)} /></label>}
-      </div>
-      <footer className="commercial-footer">
-        {selected?.state !== "cancelled" && selected && state.canWrite && <AppButton className="secondary" disabled={state.busy || reason.trim().length<5}
+        {selected?.state !== "cancelled" && selected && state.canWrite && <details className="commercial-details">
+          <summary>Anulación</summary>
+          <label>Motivo de anulación<input value={reason} maxLength={500} onChange={event => setReason(event.target.value)} /></label>
+          <AppButton className="secondary" disabled={state.busy || reason.trim().length<5}
           onClick={() => action(async () => {
             if (!await confirmAction("¿Anular esta compra?")) return;
             await changePurchase(company,"cancel",{ id:selected.id,revision:selected.revision,reason });
             await Promise.all([load(),onChanged()]);close();
-          })}>Anular compra</AppButton>}
+          })}>Anular compra</AppButton>
+        </details>}
+      </div>
+      <footer className="commercial-footer">
+        <strong className="purchase-capture-tally">{draft.lines.filter((item: Row) => item.material).length} líneas · {money(purchaseTotal(draft), draft.currency)}</strong>
+        <AppButton type="button" className="secondary" disabled={state.busy} onClick={() => void discard()}>Cancelar</AppButton>
         {editable && state.canWrite && <>
-          <AppButton type="submit" form="purchase-fund-document" className="secondary" disabled={state.busy}>Guardar borrador</AppButton>
+          <AppButton type="submit" form="purchase-fund-document" className="secondary" disabled={state.busy}>Guardar</AppButton>
           <AppButton type="button" disabled={state.busy || !!warning} onClick={() => {
             if (!(document.getElementById("purchase-fund-document") as HTMLFormElement)?.reportValidity()) return;
             action(async () => { const saved= await save();await receive(saved); });
@@ -293,9 +359,6 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
   </>;
 }
 
-function lineTotal(line: Row) {
-  return Math.round((Number(line.quantity)*Number(line.unit_price)-Number(line.discount || 0))*100)/100;
-}
 function purchaseTotal(draft: Row) {
-  return draft.lines.reduce((sum:number,item:Row)=>sum+lineTotal(item),0)+draft.expenses.reduce((sum:number,item:Row)=>sum+Number(item.amount||0),0);
+  return draft.lines.reduce((sum:number,item:Row)=>sum+(purchaseLineTotal(item.quantity, item.unit_price, item.discount) ?? 0),0)+draft.expenses.reduce((sum:number,item:Row)=>sum+Number(item.amount||0),0);
 }

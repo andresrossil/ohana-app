@@ -65,16 +65,17 @@ export default forwardRef<
     showAllMobileFields?: boolean;
     compactRowActions?: boolean;
     mobileTable?: boolean;
+    mobileInitiallyExpanded?: boolean;
     sortable?: boolean;
     onSortRows?: (indexes: number[]) => void;
   }
 >(function ResponsiveTable(
-  { children, className, onInvalidCapture, onSortRows, showAllMobileFields, compactRowActions, mobileTable, sortable = true, ...props },
+  { children, className, onInvalidCapture, onSortRows, showAllMobileFields, compactRowActions, mobileTable, mobileInitiallyExpanded = DISCLOSURE_INITIALLY_OPEN, sortable = true, ...props },
   ref,
 ) {
   const [overrides, setOverrides] = useState<Set<string>>(new Set()),
     parts = elements(children);
-  const isExpanded = (key: string) => overrides.has(key) ? !DISCLOSURE_INITIALLY_OPEN : DISCLOSURE_INITIALLY_OPEN;
+  const isExpanded = (key: string) => overrides.has(key) ? !mobileInitiallyExpanded : mobileInitiallyExpanded;
   const table = useRef<HTMLTableElement | null>(null);
   const [sort, setSort] = useState<{
     column: number;
@@ -245,7 +246,7 @@ export default forwardRef<
             e.preventDefault();
             setOverrides((old) => {
               const next = new Set(old);
-              if (DISCLOSURE_INITIALLY_OPEN) next.delete(key);
+              if (mobileInitiallyExpanded) next.delete(key);
               else next.add(key);
               return next;
             });

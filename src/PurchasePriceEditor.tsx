@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AppButton } from "./AppIcon";
-import BusinessPartners from "./BusinessPartners";
+import PurchaseSupplierPicker from "./PurchaseSupplierPicker";
 import PurchasePriceHistory, { precisePrice, priceOrigins } from "./PurchasePriceHistory";
 import SearchSelect from "./SearchSelect";
 import { request } from "./commerce";
@@ -28,17 +28,14 @@ export default function PurchasePriceEditor({ company, article, supplier, offer,
   const configured=price!==""&&Number.isFinite(Number(price))&&Number(price)>=0;
   const complete=!!supplier&&configured&&!!pack.unit&&Number(pack.quantity)>0&&!!pack.name.trim();
   return <>
-    <div className="actions">
+    <div className="purchase-price-actions">
       <PurchasePriceHistory company={company} material={article.id} name={article.name}/>
-      {manage&&<AppButton type="button" className="secondary" onClick={()=>setCreate(true)}>Nuevo proveedor</AppButton>}
-      {state.canWrite&&<AppButton type="button" className="secondary" disabled={!supplier||!configured} onClick={()=>{
+      {manage && <PurchaseSupplierPicker company={company} onSupplier={onSupplier}/>}
+      {state.canWrite&&<label className="check-label"><input type="checkbox" checked={edit} disabled={!supplier||!configured} onChange={()=>{
         setPack({name:offer?.presentation??"", unit:offer?.unit_id??article.unit_id, quantity:String(offer?.quantity??1),origin:"manual"});
         setEdit(value=>!value);
-      }}>Actualizar precio vigente en el maestro</AppButton>}
+      }}/> Actualizar precio vigente en el maestro</label>}
     </div>
-    {create&&createPortal(<BusinessPartners company={company} partnerType="supplier" onDirty={()=>{}} onSaved={async()=>{}}
-      inlineCreate={{close:()=>setCreate(false),saved:id=>{setCreate(false);void onSupplier(id).catch(error=>state.setError(error.message));}}}/>,
-      document.querySelector(".chrome-shell")??document.body)}
     {state.error&&<p role="alert">{state.error}</p>}
     {state.notice&&<p role="status">{state.notice}</p>}
     {edit&&<fieldset disabled={state.busy}>

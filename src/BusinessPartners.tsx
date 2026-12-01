@@ -524,7 +524,7 @@ export default function BusinessPartners({
       {mode && (
         <div className={inlineCreate ? "overlay partner-tab-overlay purchase-price-overlay" : tabbed ? "overlay partner-tab-overlay" : "overlay"}>
           <section
-            className={tabbed ? "modal partner-dialog partner-tab-dialog" : "modal partner-dialog"}
+            className={inlineCreate ? "modal partner-dialog partner-tab-dialog purchase-supplier-dialog" : tabbed ? "modal partner-dialog partner-tab-dialog" : "modal partner-dialog"}
             role="dialog"
             aria-modal="true"
             aria-labelledby="partner-title"

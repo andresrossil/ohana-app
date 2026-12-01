@@ -1,3 +1,5 @@
+import PurchaseAmounts from "./PurchaseAmounts";
+import { purchaseLineTotal } from "./purchase-line-model";
 import PurchasePriceEditor from "./PurchasePriceEditor";
 import SearchSelect from "./SearchSelect";
 import { operation } from "./operations";
@@ -98,18 +100,6 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
     {a.target.missingMinimum&&<p role="status">Falta configurar el mínimo.</p>}
     {!a.auto_purchase&&<p>Fabricación interna · solo selección manual.</p>}
     {a.draft_count>0&&<p role="status">Este material ya está incluido en {a.draft_count} {a.draft_count===1?"borrador vigente":"borradores vigentes"}.</p>}
-    <p>Última compra {a.last? <>{a.last.supplier||"Sin proveedor"} · {a.last.date} · {a.last.presentation||"Sin presentación"} · {qty(a.last.quantity)} {a.last.unit} · {money(a.last.amount,a.last.currency)} · {unitPrice(a.last.unit_cost,a.last.currency)} / {a.unit}</>:"Sin compras registradas"}</p>
-    <ul>{a.offers.map(o=>{
-      const best=a.offers.find(x=>x.currency===o.currency&&offerValue(x.unit_cost));
-      const delta=best?comparableDifference(asNumber(o.unit_cost),asNumber(best.unit_cost),o.currency,best.currency):null;
-      const url=/^https?:\/\//i.test(o.url??"")?o.url:null;
-      return <li key={o.id}><strong>{o.supplier} · {o.presentation}</strong> · {qty(o.quantity)} {o.unit} · {money(o.amount,o.currency)} · {unitPrice(o.unit_cost,o.currency)} / {a.unit}
-        {o.date&&<> · {o.date}</>}{o.id===best?.id?<> · Mejor precio registrado ({o.currency})</>:delta!=null&&<> · {pct(delta)} frente al mejor</>}
-        {o.id===a.last?.presentation_id&&o.supplier_id===a.last?.supplier_id&&<> · Última compra</>}
-        {url&&<> · <a href={url} target="_blank" rel="noreferrer">Ver referencia</a></>}
-      </li>;
-    })}</ul>
-    {!a.offers.length&&<p>Sin presentaciones de proveedores registradas.</p>}
     <div className="supply-fields">
       <label>Proveedor<SearchSelect value={a.chosen.provider} onChange={e=>{
         const id=e.target.value;
@@ -124,11 +114,25 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
       {a.kind==="material"&&<label>Unidad<SearchSelect disabled={!!a.offer} value={a.chosen.unit} onChange={e=>update(a,{unit:e.target.value,price:""})}>
         {units.filter(u=>u.dimension===a.base?.dimension).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
       </SearchSelect></label>}
-      <label>{a.offer?"Número de presentaciones":"Cantidad real"}<input type="number" min="0" step={a.offer||a.kind==="variant"?1:"any"} value={a.chosen.quantity} onChange={e=>update(a,{quantity:e.target.value})}/></label>
-      <label>Precio estimado por {a.offer?"presentación":"unidad"}<input type="number" min="0" step="any" inputMode="decimal" value={a.chosen.price} onChange={e=>update(a,{price:e.target.value})}/></label>
-      <label>Descuento<input type="number" min="0" step="any" value={a.chosen.discount} onChange={e=>update(a,{discount:e.target.value})}/></label>
+      <PurchaseAmounts quantity={a.chosen.quantity} price={a.chosen.price} discount={a.chosen.discount} currency={a.chosen.currency}
+        quantityMinimum="0" quantityLabel={a.offer ? "Número de presentaciones" : "Cantidad real"} step={a.offer || a.kind==="variant" ? "1" : "any"}
+        priceLabel={a.offer ? "Precio por presentación" : "Precio unitario"}
+        onQuantity={value=>update(a,{quantity:value})} onPrice={value=>update(a,{price:value})} onDiscount={value=>update(a,{discount:value})}/>
       <label>Moneda<SearchSelect value={a.chosen.currency} onChange={e=>update(a,{currency:e.target.value,price:""})}>{[...new Set([data.currency,a.chosen.currency,...a.offers.map(o=>o.currency).filter(Boolean)])].map(c=><option key={c}>{c}</option>)}</SearchSelect></label>
     </div>
+    <details className="commercial-details"><summary>Referencias comerciales</summary>
+    <p>Última compra {a.last? <>{a.last.supplier||"Sin proveedor"} · {a.last.date} · {a.last.presentation||"Sin presentación"} · {qty(a.last.quantity)} {a.last.unit} · {money(a.last.amount,a.last.currency)} · {unitPrice(a.last.unit_cost,a.last.currency)} / {a.unit}</>:"Sin compras registradas"}</p>
+    <ul>{a.offers.map(o=>{
+      const best=a.offers.find(x=>x.currency===o.currency&&offerValue(x.unit_cost));
+      const delta=best?comparableDifference(asNumber(o.unit_cost),asNumber(best.unit_cost),o.currency,best.currency):null;
+      const url=/^https?:\/\//i.test(o.url??"")?o.url:null;
+      return <li key={o.id}><strong>{o.supplier} · {o.presentation}</strong> · {qty(o.quantity)} {o.unit} · {money(o.amount,o.currency)} · {unitPrice(o.unit_cost,o.currency)} / {a.unit}
+        {o.date&&<> · {o.date}</>}{o.id===best?.id?<> · Mejor precio registrado ({o.currency})</>:delta!=null&&<> · {pct(delta)} frente al mejor</>}
+        {o.id===a.last?.presentation_id&&o.supplier_id===a.last?.supplier_id&&<> · Última compra</>}
+        {url&&<> · <a href={url} target="_blank" rel="noreferrer">Ver referencia</a></>}
+      </li>;
+    })}</ul>
+    {!a.offers.length&&<p>Sin presentaciones de proveedores registradas.</p>}
     <p>Precio vigente seleccionado {a.offer&&a.offer.currency===a.chosen.currency?unitPrice(a.offer.unit_cost,a.offer.currency)+" / "+a.unit+(a.offer.date?" · "+a.offer.date:""):"Sin precio registrado"}</p>
     {a.best&&<p>Mejor precio comparable {a.best.supplier} · {unitPrice(a.best.unit_cost,a.best.currency)} / {a.unit}
       {a.difference!=null&&<> · {unitPrice(Number(a.best.unit_cost)-Number(a.last?.unit_cost),a.best.currency)} ({pct(a.difference)}) frente a la última compra</>}</p>}
@@ -137,6 +141,7 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
       onSaved={async id=>{await load();if(a.offer)update(a,{offer:id});}}
       onSupplier={async id=>{const data=await operation(company,"inventory");setNewSuppliers(data.suppliers??[]);
         update(a,{provider:id,offer:"",price:""});await load();}}/>}
+    </details>
     <p>Compra {qty(a.quantity)} {a.unit} · Proyectado {qty(a.projected)} {a.unit} · Importe {money(a.amount,a.chosen.currency)}</p>
     {a.maximum!=null&&a.projected>a.maximum&&<p role="status">La existencia proyectada supera el máximo.</p>}
   </div>;
