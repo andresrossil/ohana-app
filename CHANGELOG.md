@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.17
+
+- Rediseño visual de Compras y fondos en Inicio, con indicadores en cuadrícula, alertas compactas y reportes expandibles con el tema de la empresa.
+
 ## 0.2.16
 
 - Borradores de compra con recepción completa, proyección y movimientos de Fondos vinculados.

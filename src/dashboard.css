@@ -223,3 +223,54 @@
 
 .dashboard-tabs[data-extra=true] { grid-template-columns: repeat(5,minmax(0,1fr)); }
 .dashboard-tabs[data-extra=true] button { min-width: 0; overflow-wrap: anywhere; }
+
+.dashboard-purchase-funds { display: grid; gap: 16px; min-width: 0; }
+.shell .dashboard-purchase-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--admin-primary);
+  color: var(--admin-button-text);
+  font-size: 1rem;
+}
+.dashboard-purchase-heading .app-icon { color: inherit; }
+.dashboard-purchase-funds .dashboard-business-card { display: grid; align-content: space-between; gap: 6px; }
+.dashboard-purchase-funds .dashboard-business-card h3 { line-height: 1.25; }
+.dashboard-purchase-funds .dashboard-business-card .app-icon { color: var(--admin-primary); flex: none; }
+.dashboard-purchase-funds .dashboard-business-card > strong { font-size: clamp(1rem, 3vw, 1.45rem); }
+.dashboard-fund-alert {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.dashboard-fund-alert > .app-icon { color: color-mix(in srgb, #965200 55%, var(--admin-text)); }
+.dashboard-fund-alert small { color: var(--admin-muted); }
+.shell .dashboard-fund-alert button { font-size: .82rem; min-height: 40px; padding: 4px 8px; }
+.dashboard-fund-breakdown { margin: 8px 0 0; }
+.dashboard-fund-breakdown > div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.dashboard-fund-breakdown > div + div,
+.dashboard-fund-category + .dashboard-fund-category { border-top: 1px solid var(--admin-border); }
+.dashboard-fund-breakdown dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.dashboard-fund-category { padding: 6px 0; }
+.dashboard-fund-category .commercial-link { margin-inline-end: 8px; }
+@media (max-width: 760px) {
+  .dashboard-tabs[data-extra=true] {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .shell .dashboard-tabs[data-extra=true] button { padding-inline: 9px; white-space: nowrap; }
+  .dashboard-purchase-funds .dashboard-business-card { padding: 9px; }
+}
+
+.dashboard-purchase-funds .dashboard-report-header {
+  height: auto;
+  border-bottom: 0;
+  letter-spacing: normal;
+}
