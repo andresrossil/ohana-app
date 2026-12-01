@@ -459,10 +459,11 @@ function App() {
           .update(payload)
           .eq("company_id", company)
           .eq("id", edit.id)
+          .select("id").maybeSingle()
       : await db.from(tab).insert(payload);
-    if (result.error) {
+    if (result.error || (edit?.id && !result.data)) {
       if (uploadedPhoto) await db.storage.from("catalog-images").remove([uploadedPhoto]);
-      setError(result.error.message);
+      setError(result.error?.message || "No se guardaron los cambios. Revisa tus permisos y vuelve a intentarlo.");
     }
     else {
       if(tab!=="raw_materials"||!sheetDirty)setEdit(undefined);
@@ -470,6 +471,42 @@ function App() {
       await load();
     }
     setBusy(false);
+  }
+  async function deleteMaterial(row: { id: string; name?: string; active?: boolean }) {
+    if (!canWrite || busy || edit !== undefined) return;
+    const name = row.name || "este material";
+    if (!await confirmAction("¿Eliminar " + name + " del catálogo?", { confirmText: "Eliminar material" })) return;
+    if (currentCompany.current !== company) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await db.rpc("delete_unused_material", { p_company: company, p_material: row.id });
+      if (result.error) throw result.error;
+      if (result.data === "linked") {
+        if (row.active === false) {
+          setNotice("El material está archivado y conserva sus vínculos e historial.");
+          return;
+        }
+        const archive = await confirmAction(name + " tiene registros vinculados. ¿Archivarlo para conservar su historial?", {
+          confirmText: "Archivar material",
+        });
+        if (!archive || currentCompany.current !== company) return;
+        const archived = await db.from("raw_materials").update({ active: false })
+          .eq("company_id", company).eq("id", row.id).select("id").maybeSingle();
+        if (archived.error) throw archived.error;
+        if (!archived.data) throw new Error("No se pudo archivar el material. Revisa tus permisos y vuelve a intentarlo.");
+        setNotice("Material archivado.");
+      } else {
+        if (result.data !== "deleted" && result.data !== "missing") throw new Error("No se pudo confirmar la eliminación.");
+        setNotice(result.data === "deleted" ? "Material eliminado." : "El material ya no está en el catálogo.");
+      }
+      await load();
+    } catch (cause) {
+      setError((cause as { message?: string })?.message || "No se pudo eliminar el material.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function showHistory(row: Row) {
     if (currentCompany.current !== company) return;
@@ -774,6 +811,7 @@ function App() {
               {accessLabel}
             </span>
           </header>}
+          {section === "materials" && notice && <p className="sheet-notice" role="status">{notice}</p>}
           {importNotice && (
             <p className="sheet-notice" role="status">
               <AppIcon name="status.info" />
@@ -1180,7 +1218,8 @@ function App() {
                   onPrices={async () => {
                     if (await leaveSheet()) setSection("prices");
                   }}
-                  onEdit={setEdit}
+                  onEdit={row => { setNotice(""); setEdit(row); }}
+                  onDelete={deleteMaterial}
                   onBarcode={setBarcode}
                 />
               )}

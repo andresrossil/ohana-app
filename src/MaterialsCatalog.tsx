@@ -47,23 +47,25 @@ type Props = {
   onSuppliers: () => void;
   onPrices: () => void;
   onEdit: (row: Material) => void;
+  onDelete: (row: Material) => void;
   onBarcode: (row: Material) => void;
 };
 
-function CatalogAction({ label, icon, onClick }: {
+function CatalogAction({ label, icon, disabled, onClick }: {
   label: string;
   icon: string;
+  disabled?: boolean;
   onClick: (trigger: HTMLButtonElement) => void;
 }) {
   return <AppButton type="button" className="secondary catalog-icon-button" iconKey={icon}
-    aria-label={label} title={label} onClick={(event) => onClick(event.currentTarget)} />;
+    aria-label={label} title={label} disabled={disabled} onClick={(event) => onClick(event.currentTarget)} />;
 }
 
 export default function MaterialsCatalog({
   company, rows, origins, units, costs, activeSuppliers, pricedPresentations,
   canWrite, canViewPrices, loading, busy, sheetView, editing, sheet, formatMoney,
   onCreate, onImport, onToggleSheet, onGenerateSkus, onSaved, onSuppliers,
-  onPrices, onEdit, onBarcode,
+  onPrices, onEdit, onDelete, onBarcode,
 }: Props) {
   const [query, setQuery] = useState("");
   const [classification, setClassification] = useState("");
@@ -262,6 +264,8 @@ export default function MaterialsCatalog({
                       editPosition.current = { scroll: window.scrollY, trigger };
                       onEdit(row);
                     }} />}
+                    {canWrite && <CatalogAction label={"Eliminar " + row.name} icon="action.delete" disabled={busy || editing}
+                      onClick={() => onDelete(row)} />}
                     {row.barcode && <CatalogAction label={`Código de barras de ${row.name}`} icon="action.barcode"
                       onClick={() => onBarcode(row)} />}
                   </td>

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.20
+
+- Permite eliminar materiales sin historial o archivar materiales vinculados desde el catálogo.
+- Confirma que las modificaciones del catálogo afectaron al registro antes de cerrar la ficha.
+
 ## 0.2.19
 
 - Compacta la captura de compras en escritorio y móvil, con líneas contraíbles y acciones fijas.

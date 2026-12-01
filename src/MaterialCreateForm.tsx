@@ -203,6 +203,7 @@ export default function MaterialCreateForm({
       catalog.raw_materials,
       types.map((t) => t.key),
     );
+    if (!identity.classification) issues.push("TIPO DE MATERIAL: selecciona una clasificación asociada a un fondo activo.");
     if (catalog.raw_materials.some((m) => normalize(m.name) === normalize(draft.cells[2]))) {
       issues.push("Este material ya existe. Ábrelo desde el catálogo para editarlo o agregar presentaciones.");
     }
