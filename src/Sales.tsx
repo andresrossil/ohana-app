@@ -28,7 +28,7 @@ const orderDate = new Intl.DateTimeFormat("es-GT", {
   timeZone: "America/Guatemala", dateStyle: "short", timeStyle: "short",
 });
 
-export default function Sales({ company, currency = "GTQ", initialFilter = "", initialOrder }: { company: string; currency?: string; initialFilter?: string; initialOrder?: string }) {
+export default function Sales({ company, currency = "GTQ", initialFilter = "", initialOrder, canCreateCustomer = false }: { company: string; currency?: string; initialFilter?: string; initialOrder?: string; canCreateCustomer?: boolean }) {
   const state = useOperation(company, "sales");
   const [filters, setFilters] = useState(() => ({ ...(initialFilter ? { ...salesTodayRange(), from: "0001-01-01" } : salesTodayRange()), customer: "", status: initialFilter }));
   const [applied, setApplied] = useState(filters);
@@ -257,7 +257,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
         <AppButton className="secondary" disabled={state.busy || !hasMore} onClick={() => state.run(() => load(applied, page + 1))}>Siguiente</AppButton>
       </div>}
     </section>
-    {editor !== undefined && <SaleEditor company={company} orderId={editor?.id} currency={editor?.currency || currency} onClose={() => setEditor(undefined)} onSaved={reload} />}
+    {editor !== undefined && <SaleEditor company={company} canCreateCustomer={canCreateCustomer} orderId={editor?.id} currency={editor?.currency || currency} onClose={() => setEditor(undefined)} onSaved={reload} />}
     {viewOrder && <OrderPreparationDialog company={company} orderId={viewOrder.id} finishOnly={viewOrder.finishOnly} onClose={() => setViewOrder(null)} onSaved={reload} />}
     {batchPayments&&<AdminBatchPayments company={company} orders={Object.values(selectedPayments)}
       onClose={()=>setBatchPayments(false)} onSaved={async()=>{await reload();setSelectedPayments({});}}/>}

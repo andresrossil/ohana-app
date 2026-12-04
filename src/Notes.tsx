@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { Folder, FolderOpen } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppButton, AppIcon } from "./AppIcon";
@@ -30,6 +31,30 @@ export default function Notes({ company, user, canManage, onDirty }: {
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [order, setOrder] = useState("updated");
   const [menu, setMenu] = useState("");
+  const [groupMenuAnchor, setGroupMenuAnchor] = useState<HTMLButtonElement|null>(null);
+  const groupOptions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!groupMenuAnchor || !menu || !groupOptions.current) return;
+    const close = () => setMenu("");
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !groupOptions.current?.contains(event.target) &&
+        !groupMenuAnchor.contains(event.target)) close();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { close(); groupMenuAnchor.focus(); }
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    groupOptions.current.querySelector("button")?.focus({preventScroll:true});
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [groupMenuAnchor, menu]);
   const [action, setAction] = useState<{ type: Action; note: Note }>();
   const [groupForm, setGroupForm] = useState<{ item?: NoteLabel }>();
   const [deletion, setDeletion] = useState<{ item: NoteLabel; count: number }>();
@@ -374,9 +399,9 @@ export default function Notes({ company, user, canManage, onDirty }: {
       <aside className="note-groups" aria-label="Carpetas de notas">
         <div className="note-header"><h1>Notas</h1>
           <AppButton className="secondary note-icon" iconKey="action.add" title="Nueva nota" aria-label="Nueva nota" disabled={loading || working} onClick={() => void newNote()} />
+          <AppButton className="secondary note-icon" iconKey="module.notes" aria-label="Nuevo grupo" title="Nuevo grupo" onClick={() => { setMenu("");setGroupForm({});setDeletion(undefined); }} />
           <AppButton className="secondary note-icon" aria-label="Opciones de notas" aria-expanded={menu === "workspace"} onClick={() => setMenu(menu === "workspace" ? "" : "workspace")}>⋮</AppButton>
           {menu === "workspace" && <div className="note-actions-pop">
-            <AppButton className="secondary" onClick={() => { setMenu(""); setGroupForm({}); setDeletion(undefined); }}>Nuevo grupo</AppButton>
             <AppButton className="secondary" disabled={pending || loading} onClick={async () => {
               setMenu("");
               try { await reload(); setError(""); } catch { setError("No se pudieron actualizar las notas."); }
@@ -418,7 +443,7 @@ export default function Notes({ company, user, canManage, onDirty }: {
         </form>}
         <input type="search" placeholder="Buscar notas…" aria-label="Buscar notas" value={query} onChange={event => setQuery(event.target.value)} />
         <details className="note-filters">
-          <summary>Filtros y orden</summary>
+          <summary>Filtros y orden{(groupFilter || statusFilter || tagFilters.length || pinnedOnly) ? " · Activos" : ""}</summary>
           <div className="note-inline">
             <SearchSelect aria-label="Filtrar por grupo" value={groupFilter} onChange={event => setGroupFilter(event.target.value)}>
               <option value="">Cualquier grupo</option><option value={UNASSIGNED}>Sin clasificar</option>
@@ -450,6 +475,7 @@ export default function Notes({ company, user, canManage, onDirty }: {
         {groups.map(item => {
           const expanded = groupIsExpanded(item.id);
           const editable = canManage || item.created_by === user;
+          const anchor = menu === item.id ? groupMenuAnchor?.getBoundingClientRect() : undefined;
           return <div className="note-group" key={item.id} draggable={canManage && !pending}
             onDragStart={event => { event.stopPropagation(); groupDrag.current = item.id; }}
             onDragOver={event => { if (groupDrag.current) event.preventDefault(); }}
@@ -465,8 +491,9 @@ export default function Notes({ company, user, canManage, onDirty }: {
               {folderButton(item.id, item.name)}
               <div className="note-menu">
                 <AppButton className="secondary note-icon" aria-label={"Acciones de " + item.name} aria-expanded={menu === item.id}
-                  onClick={() => setMenu(menu === item.id ? "" : item.id)}>⋮</AppButton>
-                {menu === item.id && <div className="note-actions-pop">
+                  onClick={event => {setGroupMenuAnchor(event.currentTarget);setMenu(menu === item.id ? "" : item.id);}}>⋮</AppButton>
+                {anchor && createPortal(<div className="note-actions-pop note-group-popover" ref={groupOptions}
+                  style={{right:Math.max(8,innerWidth-anchor.right),top:Math.max(8,Math.min(anchor.bottom+4,innerHeight-185))}}>
                   <AppButton className="secondary" iconKey="action.add" onClick={() => void newNote(item.id)}>Crear nota</AppButton>
                   {editable && <>
                     <AppButton className="secondary" iconKey="action.edit" onClick={() => { setGroupForm({ item }); setDeletion(undefined); setMenu(""); }}>Editar y ordenar</AppButton>
@@ -478,7 +505,7 @@ export default function Notes({ company, user, canManage, onDirty }: {
                     })}
                     <AppButton className="secondary danger" iconKey="action.delete" disabled={pending} onClick={() => { setMenu(""); setGroupForm(undefined); void groupDelete(item); }}>Eliminar grupo</AppButton>
                   </>}
-                </div>}
+                </div>,groupMenuAnchor?.closest(".shell") ?? document.body)}
               </div>
             </div>
             {expanded && renderFolderNotes(item.id)}

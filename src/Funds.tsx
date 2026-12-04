@@ -201,12 +201,11 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
       <h1><AppIcon name="module.funds" /> Fondos</h1>
       <AppButton className="secondary" iconKey="action.refresh" aria-label="Actualizar" disabled={busy} onClick={()=>run(()=>load())}>×</AppButton>
       <div className="form-wide funds-totals">{currencies.map(currency=><strong key={currency}>{displayMoney(balances.filter(fund=>fund.currency===currency).reduce((sum,fund)=>sum+Number(fund.balance),0),currency)}{currencies.length>1?" · "+currency:""}</strong>)}</div>
-      <div className="actions">
-        <AppButton iconKey="action.add" disabled={busy || !balances.length || !!mode} onClick={() => {
-          setEntry(initialEntry()); setLines([blankLine()]); setMode("capitalization");
-        }}>Capitalizar fondos</AppButton>
-        <AppButton className="secondary" iconKey="action.download" disabled={busy || !balances.length || !!mode} onClick={() => fundAction("expense")}>Registrar salida</AppButton>
-        <AppButton className="secondary" iconKey="control.sort" disabled={busy || !balances.some((a) => balances.some((b) => a !== b && a.currency === b.currency)) || !!mode} onClick={() => fundAction("transfer")}>Transferir fondos</AppButton>
+      <details className="admin-options">
+        <summary aria-label="Opciones de fondos" title="Opciones de fondos">⋮</summary>
+        <div className="admin-options-menu" onClick={event=>{
+          if ((event.target as HTMLElement).closest("button")) event.currentTarget.closest("details")!.open=false;
+        }}>
         <AppButton className="secondary" iconKey="module.settings" disabled={busy || !!mode}
           aria-expanded={managingFunds} onClick={() => {
             setManagingFunds(!managingFunds);
@@ -219,9 +218,17 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
           }}>
           {showHistory ? "Volver al resumen" : "Historial"}
         </AppButton>
-      </div>
         <AppButton className="secondary fund-withdraw-all" iconKey="action.back" disabled={busy || !withdrawable.length || !!mode}
           onClick={() => setMode("withdraw_all")}>Retirar todos los fondos</AppButton>
+        </div>
+      </details>
+      <div className="actions">
+        <AppButton iconKey="action.add" disabled={busy || !balances.length || !!mode} onClick={() => {
+          setEntry(initialEntry()); setLines([blankLine()]); setMode("capitalization");
+        }}>Capitalizar fondos</AppButton>
+        <AppButton className="secondary" iconKey="action.download" disabled={busy || !balances.length || !!mode} onClick={() => fundAction("expense")}>Registrar salida</AppButton>
+        <AppButton className="secondary" iconKey="control.sort" disabled={busy || !balances.some((a) => balances.some((b) => a !== b && a.currency === b.currency)) || !!mode} onClick={() => fundAction("transfer")}>Transferir fondos</AppButton>
+      </div>
     </section>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}

@@ -33,13 +33,16 @@ const blankLine = (): DraftLine => ({
 });
 const quantity = (value: unknown) => Number(value).toLocaleString("es-GT", { maximumFractionDigits: 8 });
 
-export default function PurchasePlanning({ company, catalog, refresh, currency, onOpenPurchase }: {
+export default function PurchasePlanning({ company, catalog, refresh, currency, onOpenPurchase, onDraftsGenerated, activeTab }: {
+  activeTab: number;
+  onDraftsGenerated: () => void;
   company: string; catalog: Row; refresh: number; currency: string; onOpenPurchase:(id:string)=>void;
 }) {
   const state = useOperation(company, "inventory");
   const [lines, setLines] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [supplierFilter, setSupplierFilter] = useState("");
   const [filter, setFilter] = useState("pending");
   const [activeLine, setActiveLine] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftLine[] | null>(null);
@@ -111,12 +114,13 @@ export default function PurchasePlanning({ company, catalog, refresh, currency, 
     requestAnimationFrame(() => document.getElementById("plan-material-" + key)?.focus());
   };
   const visible = lines.filter(line =>
+    (!supplierFilter || line.supplier_id === supplierFilter) &&
     (filter === "all" || (filter === "purchased" ? line.purchased||line.purchase_state==="received" : !line.purchased&&!line.purchase_document_id)) &&
     [line.material, line.sku, line.supplier, line.notes].join(" ").toLocaleLowerCase("es-GT").includes(query.toLocaleLowerCase("es-GT")),
   );
-  return <><SupplySuggestions company={company} catalog={{...catalog,suppliers}} refresh={refresh+priceRevision} onPlanSaved={async()=>{await Promise.all([load(),loadMarket()]);}}/><section className="catalog purchase-plan-list">
+  return <><div id="purchase-panel-0" role="tabpanel" aria-labelledby="purchase-tab-0" hidden={activeTab !== 0}><SupplySuggestions company={company} catalog={{...catalog,suppliers}} refresh={refresh+priceRevision} onPlanSaved={async()=>{await Promise.all([load(),loadMarket()]);}}/></div><div id="purchase-panel-1" role="tabpanel" aria-labelledby="purchase-tab-1" hidden={activeTab !== 1}><section className="catalog purchase-plan-list">
     <div className="catalog-head">
-      <h2>Lista general de compras</h2>
+      <h2>Lista de compras</h2>
       {state.canWrite && <AppButton disabled={state.busy} onClick={() => open()}>Agregar materiales</AppButton>}
     </div>
     <div className="toolbar">
@@ -127,12 +131,13 @@ export default function PurchasePlanning({ company, catalog, refresh, currency, 
         <option value="purchased">Comprados</option>
         <option value="all">Todos</option>
       </SearchSelect></label>
+      <label>Proveedor<SearchSelect value={supplierFilter} onChange={event => setSupplierFilter(event.target.value)}>
+        <option value="">Todos</option>
+        {suppliers.map(supplier => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+      </SearchSelect></label>
     </div>
     {state.error && !draft && <p className="error" role="alert">{state.error}</p>}
     {state.notice && <p role="status">{state.notice}</p>}
-    <p className="purchase-plan-summary">{included.length} seleccionadas · {new Set(included.map(row=>row.supplier_id).filter(Boolean)).size} proveedores · {ready?
-      money(included.reduce((total,row)=>total+(purchaseLineTotal(row.quantity,row.unit_price,row.discount) ?? 0),0),currency)
-      :included.length?"Presupuesto incompleto":money(0,currency)}</p>
     {included.length>0&&!ready&&<p role="status">Completa el proveedor y el precio en la moneda de la empresa para generar los borradores.</p>}
     {included.length>0&&<details className="commercial-details"><summary>Resumen por proveedor</summary>
       <ul>{[...new Set(included.map(row=>row.supplier_id))].map(id=>{
@@ -151,13 +156,9 @@ export default function PurchasePlanning({ company, catalog, refresh, currency, 
         projection.funds.reduce((sum:number,row:Row)=>sum+Number(row.deficit),0),currency)}</p>
         {projection.issues.map((issue:Row,index:number)=><p key={index}>{issue.name} · {issue.reason}</p>)}</>}
     </details>}
-    {ready&&state.canWrite&&<AppButton disabled={state.busy} onClick={()=>void state.run(async()=>{
-      const result=await keyedRequest(company,"generate_planned_purchases",{ids:included.map(row=>row.id).sort()});
-      setGenerated(result);setSelected([]);await load();
-    })}>Generar borradores de compra</AppButton>}
     {generated.length>0&&<div className="actions">{generated.map(row=><AppButton key={row.id} className="secondary"
       onClick={()=>onOpenPurchase(row.id)}>Abrir compra #{row.number}</AppButton>)}</div>}
-    <div className="table-wrap"><ResponsiveTable showAllMobileFields>
+    <div className="table-wrap"><ResponsiveTable mobileTable={false} mobileInitiallyExpanded={false} compactRowActions>
       <thead><tr><th>Selección</th><th>Estado</th><th>Material</th><th>Proveedor</th><th>Cantidad</th><th>Unidad</th><th>Precio</th><th>Importe</th><th>Notas</th><th>Acciones</th></tr></thead>
       <tbody>{visible.map(line => <tr key={line.id}>
         <td>{!line.purchase_document_id&&!line.purchased&&<input type="checkbox" aria-label={`Seleccionar ${line.material}`}
@@ -174,16 +175,25 @@ export default function PurchasePlanning({ company, catalog, refresh, currency, 
         <td data-sort-value={line.unit_price==null?"":purchaseLineTotal(line.quantity,line.unit_price,line.discount)}>
           {money(line.unit_price==null?null:purchaseLineTotal(line.quantity,line.unit_price,line.discount),line.currency??currency)}</td><td>{line.notes || "—"}</td>
         <td className="actions">{state.canWrite && !line.purchase_document_id && <>
-          <AppButton className="secondary" disabled={state.busy} onClick={() => open(line)}>Editar</AppButton>
-          <AppButton className="secondary" disabled={state.busy} onClick={() => state.run(async () => {
+          <AppButton className="secondary" iconKey="action.edit" aria-label="Editar" title="Editar" disabled={state.busy} onClick={() => open(line)}/>
+          <AppButton className="secondary" iconKey="action.delete" aria-label="Eliminar" title="Eliminar" disabled={state.busy} onClick={() => state.run(async () => {
             if (!await confirmAction(`¿Eliminar ${line.material} de la orden de compra?`)) return;
             await mutate(company, "purchase_plan_delete", { id: line.id, revision: line.revision });
             await load();
-          })}>Eliminar</AppButton>
+          })}/>
         </>}</td>
       </tr>)}</tbody>
     </ResponsiveTable></div>
     {!visible.length && <p className="empty">{loading ? "Consultando orden de compra…" : "No hay materiales para estos filtros."}</p>}
+    {included.length > 0 && <div className="purchase-selection-bar">
+    <p className="purchase-plan-summary">{included.length} seleccionadas · {new Set(included.map(row=>row.supplier_id).filter(Boolean)).size} proveedores · {ready?
+      money(included.reduce((total,row)=>total+(purchaseLineTotal(row.quantity,row.unit_price,row.discount) ?? 0),0),currency)
+      :included.length?"Presupuesto incompleto":money(0,currency)}</p>
+    {ready&&state.canWrite&&<AppButton disabled={state.busy} onClick={()=>void state.run(async()=>{
+      const result=await keyedRequest(company,"generate_planned_purchases",{ids:included.map(row=>row.id).sort()});
+      setGenerated(result);setSelected([]);onDraftsGenerated();await load();
+    })}>Generar borradores de compra</AppButton>}
+    </div>}
     {draft && <div className="overlay commercial-overlay">
       <section className="modal commercial-dialog purchase-capture" role="dialog" aria-modal="true" aria-labelledby="purchase-plan-title"
         data-navigation-dirty={dirty}>
@@ -272,12 +282,12 @@ export default function PurchasePlanning({ company, catalog, refresh, currency, 
               </details>}
               <details className="commercial-details"><summary>Notas</summary><label><textarea aria-label="Notas" maxLength={2000} value={line.notes} onChange={event => change(line.key, { notes: event.target.value })} /></label>
               </details>
-              <AppButton type="button" className="secondary" onClick={() => setActiveLine(null)}>Contraer línea</AppButton>
+              <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.collapse" aria-label="Contraer línea" title="Contraer línea" onClick={() => setActiveLine(null)}/>
             </fieldset>;
           })}
           <PurchaseCapturedLines editable={!state.busy} removable={!draft[0]?.id} lines={draft.filter(line => line.material_id).map(line => ({
             key: line.key, material: catalog.materials.find((row: Row) => row.id === line.material_id)?.name ?? "Material inactivo",
-            supplier: suppliers.find(row => row.id === line.supplier_id)?.name ?? "", quantity: line.quantity, currency: line.currency || currency,
+            supplier: suppliers.find(row => row.id === line.supplier_id)?.name ?? "", quantity: line.quantity, price: line.unit_price, unit: catalog.units.find((row: Row)=>row.id===line.unit_id)?.symbol, currency: line.currency || currency,
             total: purchaseLineTotal(line.quantity, line.unit_price, line.discount),
           }))} onEdit={key => focusLine(String(key))} onRemove={key => {
             if (draft[0]?.id) { void close(); return; }
@@ -303,5 +313,5 @@ export default function PurchasePlanning({ company, catalog, refresh, currency, 
         </footer>
       </section>
     </div>}
-  </section></>;
+  </section></div></>;
 }

@@ -529,7 +529,7 @@ export default function PriceLists({
         </form>
       ) : (
         <>
-          <div className="settings-grid">
+          <div className="price-list-picker">
             <label>
               Lista de precios
               <SearchSelect
@@ -558,7 +558,7 @@ export default function PriceLists({
                   >
                     ×
                   </AppButton>
-                  <details className="commercial-details"><summary>Acciones de lista</summary>
+                  <details className="admin-options"><summary aria-label="Acciones de lista" title="Acciones de lista">⋮</summary><div className="admin-options-menu">
                   <AppButton
                     className="secondary"
                     iconKey="action.delete"
@@ -567,7 +567,7 @@ export default function PriceLists({
                   >
                     Eliminar lista
                   </AppButton>
-                  </details>
+                  </div></details>
                 </>
               )}
             </div>
@@ -801,8 +801,9 @@ export default function PriceLists({
               onPaste={e=>paste(e,r)} onChange={e=>edit(r,{price:e.target.value,active:!value!.id||value!.active})}/>:"—"}</label>
               <label>Costo <strong>{money(estimate.cost,data.currency)}</strong></label>
               <label>Margen <MarginBadge value={price!=null&&price>0&&margin!=null?margin/price*100:null}/></label></div>
-            <small>Diferencia {money(margin,data.currency)}{measure&&<> · Costo {costPerMeasure==null?"—":measureMoney(costPerMeasure)} / {measure.unit} · Venta {unitPrice==null?"—":measureMoney(unitPrice)} / {measure.unit}</>}</small>
+
             <details className="commercial-details"><summary>Detalles del precio</summary>
+            <small>Diferencia {money(margin,data.currency)}{measure&&<> · Costo {costPerMeasure==null?"—":measureMoney(costPerMeasure)} / {measure.unit} · Venta {unitPrice==null?"—":measureMoney(unitPrice)} / {measure.unit}</>}</small>
               <p>{[v&&weightRangeLabel(v),estimate.reason||estimate.source].filter(Boolean).join(" · ")}</p>
               {estimate.manufacturingCost!=null&&<small>Fabricación {money(estimate.manufacturingCost,data.currency)} · Peso promedio {estimate.midpoint} g</small>}
               {estimate.expenses!=null&&<small>Gastos adicionales {money(estimate.expenses,data.currency)}</small>}
@@ -812,7 +813,7 @@ export default function PriceLists({
               {v&&(value!.id||changes[v.id])&&<AppButton className="secondary" disabled={state.busy||!list?.active} onClick={()=>deleteEntry(r)}>{value!.delete?"Conservar precio":"Eliminar precio"}</AppButton>}
             </details>
           </article>)}{!gridRows.length&&<p>No hay productos para estos filtros.</p>}</div>
-          <div className="supply-footer">
+          <div className="supply-footer" hidden={!Object.keys(changes).length}>
             <AppButton
               iconKey="action.save"
               disabled={

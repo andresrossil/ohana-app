@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.2.23
+
+- Reorganiza Compras en pestañas, integra el historial de recepciones y compacta la captura de materiales.
+- Reutiliza el maestro de clientes desde el pedido y conserva los productos capturados.
+- Simplifica la navegación de Materiales, Fondos, Notas y Listas de precios.
+
 ## 0.2.22
 
 - Mantiene visibles los títulos y las columnas de los reportes al recorrer sus tablas.

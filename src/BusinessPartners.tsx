@@ -180,13 +180,19 @@ export default function BusinessPartners({
         setAccounts(detail.account || []);
         setCourierBalance(Number(detail.courier_account || 0));
       } else {
+        const metadata = inlineCreate && partnerType === "customer"
+          ? await api("list", { type: partnerType, page: 1 }) : data;
+        if (inlineCreate && partnerType === "customer") {
+          if (!metadata.canManage) throw Error("Tu usuario no tiene permiso para crear clientes.");
+          setData(metadata);
+        }
         const initial = blank();
         initial.type = partnerType;
         initial.is_customer = partnerType === "customer";
         initial.is_supplier = partnerType === "supplier";
         initial.is_courier = partnerType === "courier";
         initial.code = (await api("suggest", { type: initial.type })).code;
-        if (partnerType === "customer") initial.price_list_id = data.default_price_list || "";
+        if (partnerType === "customer") initial.price_list_id = metadata.default_price_list || "";
         setDraft(initial);
         setRelated({});
         setAccounts([]);

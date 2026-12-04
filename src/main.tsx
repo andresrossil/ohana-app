@@ -805,7 +805,7 @@ function App() {
           }}
         />
         <main className={["dashboard", "materials", "products"].includes(section) ? "dashboard-main" : undefined}>
-          {section!=="customers"&&section!=="suppliers"&&section!=="inventory"&&<header className={["sales","order-preparation","settlements"].includes(section)?"commercial-route":undefined}>
+          {section!=="customers"&&section!=="suppliers"&&section!=="inventory"&&section!=="purchases"&&section!=="materials"&&<header className={["sales","order-preparation","settlements"].includes(section)?"commercial-route":undefined}>
             <span>OHANA / {sectionTitle.toUpperCase()}</span>
             <span className="badge" hidden={accessLabel==="Acceso de edición"}>
               {accessLabel}
@@ -1113,6 +1113,7 @@ function App() {
                 <Sales
                   key={company + section}
                   company={company}
+                  canCreateCustomer={activeCompany?.manage === true}
                   initialOrder={dashboardSales?.company===company?dashboardSales.order:undefined}
                   initialFilter={dashboardSales?.company === company ? dashboardSales.filter : ""}
                   currency={activeCompany?.currency}

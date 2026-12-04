@@ -1,5 +1,4 @@
 import PurchasePriceHistory from "./PurchasePriceHistory";
-import { DISCLOSURE_INITIALLY_OPEN } from "./disclosure-default";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EllipsisVertical, Table2 } from "lucide-react";
 import { AppButton, AppIcon } from "./AppIcon";
@@ -86,7 +85,7 @@ export default function MaterialsCatalog({
   },[company,rows]);
   const [origin, setOrigin] = useState("");
   const [status, setStatus] = useState<(typeof statusOptions)[number][0]>("all");
-  const [filtersOpen, setFiltersOpen] = useState(DISCLOSURE_INITIALLY_OPEN);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const editPosition = useRef<{ scroll: number; trigger: HTMLButtonElement } | null>(null);
@@ -144,6 +143,7 @@ export default function MaterialsCatalog({
         }
       }}>
         {minimumTrigger}
+        {canWrite && <AppButton type="button" className="secondary" iconKey="action.duplicate" disabled={loading} onClick={onImport}>Copiar de tabla</AppButton>}
         {canWrite && <AppButton type="button" className="secondary" iconKey="action.barcode"
           disabled={busy} onClick={onGenerateSkus}>Generar SKU faltantes</AppButton>}
         <AppButton type="button" className="secondary" onClick={onToggleSheet}>
@@ -155,18 +155,14 @@ export default function MaterialsCatalog({
   }
 
   return <div className="materials-home">
-    <div className="dashboard-welcome materials-welcome">
-      <span>La base de cada creación</span>
-      <h1 className="module-title"><AppIcon name="module.materials" /> Materiales</h1>
-      <p>Conoce lo que compras. Cuida lo que creas.</p>
-    </div>
-    {canWrite && <div className="materials-entry">
-      <AppButton type="button" iconKey="action.add" disabled={loading} onClick={async (event) => {
+    <header className="admin-module-heading">
+      <h1 className="module-title">Materiales</h1>
+      {canWrite && <AppButton type="button" iconKey="action.add" disabled={loading} onClick={async (event) => {
         const position = { scroll: window.scrollY, trigger: event.currentTarget };
         if (await onCreate()) editPosition.current = position;
-      }}>Nuevo material</AppButton>
-      <AppButton type="button" className="secondary" iconKey="action.duplicate" disabled={loading} onClick={onImport}>Copiar de tabla</AppButton>
-    </div>}
+      }}>Nuevo material</AppButton>}
+      {canWrite ? <MaterialMinimums company={company} onSaved={onSaved} renderTrigger={actions} /> : actions()}
+    </header>
     <section className="dashboard-surface materials-stats" aria-label="Indicadores de Materiales">
       <MaterialMetric icon="module.materials" label="Materiales activos" count={rows.filter((row) => row.active).length} />
       <MaterialMetric icon="module.suppliers" label="Proveedores activos" count={activeSuppliers} onClick={onSuppliers} />
@@ -183,9 +179,7 @@ export default function MaterialsCatalog({
 
     <section className="dashboard-surface materials-catalog" hidden={sheetView} aria-label="Tu catálogo">
       <div className="materials-catalog-heading">
-        <h2 className="dashboard-section-heading">Tu catálogo</h2>
         <small role="status">{filtered ? `${results.length} de ` : ""}{rows.length} registros</small>
-        {canWrite ? <MaterialMinimums company={company} onSaved={onSaved} renderTrigger={actions} /> : actions()}
       </div>
       <div className="materials-search-tools">
         <div className="materials-search-bar">
@@ -200,7 +194,7 @@ export default function MaterialsCatalog({
           <AppButton type="button" className="secondary materials-filter-toggle" iconKey="control.filter"
             aria-expanded={filtersOpen} aria-controls="materials-filters"
             onClick={() => setFiltersOpen(!filtersOpen)}>
-            <AppIcon name="control.filter" /> Filtros{filtersCount > 0 ? ` (${filtersCount})` : ""}
+            Filtros{filtersCount > 0 ? ` (${filtersCount})` : ""}
             <AppIcon name={filtersOpen ? "action.collapse" : "action.expand"} />
           </AppButton>
         </div>
@@ -211,21 +205,21 @@ export default function MaterialsCatalog({
             <option value="">Todas</option><option value="unclassified">Sin clasificación</option>
             <option value="no-fund">Sin fondo asociado</option><option value="inactive">Fondo inactivo</option>
           </SearchSelect></label>
+      <div className="materials-status-filter" role="group" aria-label="Estado del material">
+        {statusOptions.map(([value, label]) => <button type="button" key={value} aria-pressed={status === value}
+          onClick={() => setStatus(value)}>{label}</button>)}
+      </div>
           {filtersCount > 0 && <AppButton type="button" className="secondary materials-clear-filters" iconKey="action.cancel"
             onClick={() => { setClassification(""); setOrigin(""); setStatus("all"); setFundFilter(""); }}>
             Limpiar filtros ({filtersCount})
           </AppButton>}
         </div>
       </div>
-      <div className="materials-status-filter" role="group" aria-label="Estado del material">
-        {statusOptions.map(([value, label]) => <button type="button" key={value} aria-pressed={status === value}
-          onClick={() => setStatus(value)}>{label}</button>)}
-      </div>
       <div className="materials-results" aria-busy={loading}>
         {loading && !rows.length ? <p className="materials-empty" role="status">Cargando catálogo…</p>
           : !rows.length ? <p className="materials-empty">Aún no hay materiales en el catálogo.</p>
           : <div className="table-wrap materials-table-wrap">
-            <ResponsiveTable className="materials-table" compactRowActions hidden={!results.length}>
+            <ResponsiveTable className="materials-table" mobileTable={false} mobileInitiallyExpanded={false} compactRowActions hidden={!results.length}>
               <thead><tr>
                 <th>Material</th><th>SKU</th><th>Estado</th><th>Clasificación</th><th>Origen</th>
                 <th>Código de barras</th><th>Inventario mínimo</th><th>Unidad base</th><th>Costo actual</th><th>Acciones</th>
@@ -236,12 +230,12 @@ export default function MaterialsCatalog({
                 return <tr key={row.id}>
                   <td className="material-name" data-sort-value={row.name}>
                     <strong>{row.name}</strong>
-                    <div className="material-mobile-identity">{row.sku || "—"} <CatalogBadge active={row.active} /></div>
+                    <div className="material-mobile-identity">{row.sku || "—"} · <MaterialTypeLabel typeKey={row.classification} /> <CatalogBadge active={row.active} /></div>
                     <div className="material-extra">
                       {row.photo_path && <div className="material-photo"><ProductImage path={row.photo_path} name={row.name} /></div>}
                       {row.notes && <small>{row.notes}</small>}
                       {url && <a href={url} target="_blank" rel="noopener noreferrer"><AppIcon name="action.expand" /> Ver enlace</a>}
-                      {!row.notes && !row.photo_path && !url && <small className="material-no-extra">Sin notas, foto ni enlace.</small>}
+                      {row.maximum_stock != null && <small>Inventario máximo {row.maximum_stock}</small>}
                     </div>
                   </td>
                   <td className="material-desktop-identity">{row.sku || "—"}</td>
@@ -264,8 +258,13 @@ export default function MaterialsCatalog({
                       editPosition.current = { scroll: window.scrollY, trigger };
                       onEdit(row);
                     }} />}
-                    {canWrite && <CatalogAction label={"Eliminar " + row.name} icon="action.delete" disabled={busy || editing}
-                      onClick={() => onDelete(row)} />}
+                    {canWrite && <details className="admin-options">
+                      <summary aria-label={`Opciones de ${row.name}`}>⋮</summary>
+                      <div className="admin-options-menu">
+                        <AppButton type="button" className="secondary danger" iconKey="action.delete" disabled={busy || editing}
+                          onClick={event=>{event.currentTarget.closest("details")!.open=false;onDelete(row);}}>Eliminar o archivar</AppButton>
+                      </div>
+                    </details>}
                     {row.barcode && <CatalogAction label={`Código de barras de ${row.name}`} icon="action.barcode"
                       onClick={() => onBarcode(row)} />}
                   </td>

@@ -98,6 +98,9 @@ export default function NoteEditor({ note, company, user, onChange, onUploading 
     void upload(files.length ? files : embeddedNoteImages(html));
   }
 
+  const links = [...new Set((note.body.match(/https?:\/\/[^\s<>"']+/gi) ?? [])
+    .map(value=>value.replace(/[.,;!?]+$/,""))
+    .filter(value=>{try { return Boolean(new URL(value).hostname); } catch { return false; }}))];
   return <>
     {uploading && <span className="note-save-state" role="status">Subiendo imagen…</span>}
     {error && <p role="alert" className="error">{error}</p>}
@@ -118,5 +121,9 @@ export default function NoteEditor({ note, company, user, onChange, onUploading 
         const item = (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>("li[data-check]");
         if (item) { event.preventDefault(); item.dataset.check = item.dataset.check === "yes" ? "no" : "yes"; report(); }
       }} />
+    {links.length > 0 && <details className="note-reference-links">
+      <summary>Enlaces de la nota ({links.length})</summary>
+      <ul>{links.map(link=><li key={link}><a href={link} target="_blank" rel="noopener noreferrer">{link}</a></li>)}</ul>
+    </details>}
   </>;
 }

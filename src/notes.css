@@ -163,3 +163,11 @@
   .note-groups { position: static; }
   .note-folder-scroll { max-height: 60dvh; }
 }
+.shell .note-group-popover {
+  position:fixed;
+  bottom:auto;
+  inset-inline-start:auto;
+  z-index:24;
+  max-height:calc(100dvh - 16px);
+  overflow:auto;
+}

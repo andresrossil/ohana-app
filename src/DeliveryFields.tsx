@@ -5,7 +5,7 @@ import { deliveryStatus } from "./delivery-model";
 import type { Row } from "./operations";
 import { applyCourierChoice, applyDeliveryAddress, deliveryTariff, syncShippingCost } from "./delivery-address";
 
-export default function DeliveryFields({value,options,onChange,currency="GTQ",customerId=""}:{value:Row;options:Row;onChange:(v:Row)=>void;currency?:string;customerId?:string}) {
+export default function DeliveryFields({value,options,onChange,currency="GTQ",customerId="",showNotes=true}:{value:Row;options:Row;onChange:(v:Row)=>void;currency?:string;customerId?:string;showNotes?:boolean}) {
   const courier=options.couriers?.find((c:Row)=>c.id===value.courier_id);
   const addresses=(options.addresses||[]).filter((a:Row)=>a.partner_id===customerId);
   const destination=courier?.mode==="zone"?String(value.zone||""):courier?.mode==="department"?value.department||"":"general";
@@ -41,6 +41,6 @@ export default function DeliveryFields({value,options,onChange,currency="GTQ",cu
       <label>Guía de envío · automática<input readOnly value={value.guide||""} placeholder="SIGLAS-NÚMERO DE PEDIDO"/><small>Usa las siglas de la empresa y el número definitivo del pedido al confirmarlo.</small></label>
     </>}
     <label>Estado de entrega<SearchSelect value={value.status||"pending"} onChange={e=>change("status",e.target.value)}>{Object.entries(deliveryStatus).map(([key,label])=><option key={key} value={key}>{label}</option>)}</SearchSelect></label>
-    <label className="form-wide">Observaciones de entrega<AutoTextarea maxLength={2000} value={value.notes||""} onChange={e=>change("notes",e.target.value)}/></label>
+    {showNotes && <label className="form-wide">Observaciones de entrega<AutoTextarea maxLength={2000} value={value.notes||""} onChange={e=>change("notes",e.target.value)}/></label>}
   </fieldset>;
 }

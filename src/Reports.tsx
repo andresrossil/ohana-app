@@ -138,27 +138,11 @@ export default function Reports({
   const title = reports.find(([key]) => key === view)?.[1] || "Reportes";
   return (
     <>
-      <section className="intro">
-        <div>
-          <p className="eyebrow">UNA EMPRESA A LA VEZ</p>
-          <h1 className="module-title">
-            <AppIcon name="module.reports" />
-            Reportes
-          </h1>
-          <p>
-            Selecciona el reporte que deseas consultar. Los datos se cargan al
-            solicitarlo.
-          </p>
-        </div>
-        {view && view !== "kardex" && (
-          <AppButton
-            iconKey="action.refresh"
-            onClick={() => setRevision((r) => r + 1)}
-          >
-            Actualizar reporte
-          </AppButton>
-        )}
-      </section>
+      <header className="admin-module-heading">
+        <h1>Reportes</h1>
+        {view && view !== "kardex" && <AppButton className="secondary" iconKey="action.refresh"
+          aria-label="Actualizar reporte" title="Actualizar reporte" onClick={() => setRevision(value => value + 1)} />}
+      </header>
       <div
         className="actions report-selectors"
         role="group"

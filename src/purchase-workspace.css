@@ -1,0 +1,75 @@
+.purchase-heading,.purchase-filter-row,.purchase-selection-bar {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+.purchase-heading {justify-content:space-between;margin-bottom:8px}
+.purchase-heading h1,.purchase-selection-bar p {margin:0}
+.purchase-tabs.dashboard-tabs {grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}
+.purchase-filter-row > :is(input,.pool-search) {flex:1 1 15rem;min-width:0;width:auto}
+.purchase-filter-row .supply-filters {display:flex;flex-wrap:wrap;gap:4px}
+.shell :is(.purchase-filter-row,.purchase-heading) button {padding-block:4px}
+.purchase-selection-bar {
+  position:sticky;
+  bottom:0;
+  z-index:5;
+  padding:8px;
+  border:1px solid var(--admin-border);
+  border-radius:8px;
+  background:var(--admin-background);
+}
+.purchase-selection-bar > :is(p,strong) {flex:1 1 12rem}
+:is(.purchase-plan-list,.purchase-receipts,.supply-planning) .table-wrap {max-height:65dvh;overflow:auto}
+:is(.purchase-plan-list,.purchase-receipts,.supply-planning) :is(th,td) {padding:5px 8px}
+.purchase-plan-list td:is(:nth-child(5),:nth-child(7),:nth-child(8)),
+.purchase-receipts td:nth-child(5),.supply-desktop td:is(:nth-child(3),:nth-child(4),:nth-child(n+7)) {text-align:right}
+.supply-desktop td small,.purchase-capture .commercial-header h2 small {display:block}
+.purchase-note span {display:block;max-width:22ch;overflow-wrap:anywhere}
+[data-purchase-status] {white-space:nowrap}
+[data-purchase-status=received] {color:var(--status-success,#197247)}
+[data-purchase-status=cancelled] {color:var(--status-danger,#a82432)}
+@media (max-width:720px) {
+  :is(.purchase-plan-list,.purchase-receipts,.supply-planning) .table-wrap {max-height:none}
+  .purchase-selection-bar > :is(p,strong) {flex-basis:100%}
+}
+@media (max-width:760px) {
+  .purchase-receipts .mobile-cell-label,.purchase-receipts .purchase-empty-reference {display:none!important}
+  .purchase-receipts .purchase-receipt-code {grid-column:1/-1}
+  .purchase-receipts .table-wrap {overflow:visible}
+  .purchase-receipts .mobile-actions-cell {padding-block:0}
+}
+.shell .purchase-sticky-heading {
+  position:sticky;
+  top:var(--chrome-height,0px);
+  z-index:9;
+  padding:4px 0;
+  background:var(--admin-background);
+}
+.purchase-sticky-heading .purchase-tabs {position:static;margin-bottom:0}
+.shell .purchase-sticky-heading .purchase-heading h1 {font-size:1.35rem}
+.shell .purchase-heading .actions {width:auto;display:flex;flex-wrap:wrap;gap:4px}
+.shell .purchase-heading .actions > button {width:auto;flex:0 0 auto}
+.shell .purchase-heading .actions > button[aria-label="Actualizar"] {min-width:42px;padding-inline:6px}
+.purchase-filter-row > .pool-search-field {flex:1 1 13rem;min-width:0;width:auto}
+.purchase-mobile-supplier {display:none}
+@media (max-width:760px) {
+  .shell .purchase-receipts .responsive-table > tbody > tr {
+    grid-template-columns:minmax(0,1fr) auto auto;
+    gap:3px 8px;
+    padding:5px 8px;
+  }
+  .shell .purchase-receipts .responsive-table > tbody > tr > :is(td,.mobile-record-title) {
+    padding:0;
+  }
+  .shell .purchase-receipts .responsive-table tbody :is(.purchase-receipt-provider,.mobile-actions-cell) {display:none!important}
+  .purchase-receipts .purchase-receipt-code,.purchase-receipts .purchase-receipt-reference {grid-column:1/-1}
+  .purchase-receipts .purchase-receipt-date {grid-column:1;grid-row:2}
+  .purchase-receipts .purchase-receipt-status {grid-column:2;grid-row:2}
+  .purchase-receipts .purchase-receipt-total {grid-column:3;grid-row:2}
+  .purchase-mobile-supplier {display:inline}
+  .shell .purchase-receipts .purchase-receipt-code button {padding:2px 0;text-align:left;width:100%;min-height:36px}
+  .shell .purchase-filter-row .supply-filters button {font-size:.79rem;padding-inline:6px}
+  .shell .purchase-tabs.dashboard-tabs {width:100%}
+}

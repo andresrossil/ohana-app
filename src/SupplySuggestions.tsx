@@ -36,7 +36,6 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
   const load=async()=>{const result=await supabase.rpc("supply_planning",{p_company:company});if(result.error)throw result.error;setData(result.data);};
   useEffect(()=>{void state.run(load);},[company,refresh]);
   const [newSuppliers,setNewSuppliers]=useState<Row[]>([]);
-  const [mode,setMode]=useState<"manual"|"suggested">("suggested");
   const suppliers=[...new Map<string,Row>([...(catalog.suppliers??[]),...newSuppliers].map(row=>[row.id,row])).values()];
   const units:Row[]=catalog.units??[];
   const articles=(data.articles as (Row & {id:string;name:string;kind:string;unit:string;unit_id:string|null;sku:string|null;classification:string;origin:string;physical:number;reserved:number;auto_purchase:boolean;draft_count:number;last:Row|null})[]).map(a=>{
@@ -71,7 +70,6 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
     if(classification&&a.classification!==classification||origin&&a.origin!==origin||
       provider&&a.last?.supplier_id!==provider&&!a.offers.some(o=>o.supplier_id===provider))return false;
     if(!searchKey([a.name,a.sku,a.last?.supplier,...a.offers.map(o=>o.supplier)].join(" ")).includes(searchKey(query.trim())))return false;
-    if(mode==="manual") return a.kind==="material" && (Boolean(query.trim())||a.chosen.selected);
     switch(filter){
       case "suggested":return a.target.suggested>0;
       case "low":return a.target.triggered;
@@ -146,9 +144,14 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
     {a.maximum!=null&&a.projected>a.maximum&&<p role="status">La existencia proyectada supera el máximo.</p>}
   </div>;
   const checkbox=(a:Article)=><input type="checkbox" aria-label={"Seleccionar "+a.name} checked={a.chosen.selected}
-    onChange={e=>update(a,{selected:e.target.checked,quantity:a.chosen.quantity||(mode==="manual"?"1":String(a.offer?Math.max(1,Math.ceil(a.target.suggested/Number(a.offer.base_quantity))):a.target.suggested||""))})}/>;
+    onChange={e=>update(a,{selected:e.target.checked,quantity:a.chosen.quantity||(String(a.offer?Math.max(1,Math.ceil(a.target.suggested/Number(a.offer.base_quantity))):a.target.suggested||""))})}/>;
+  const addToList = state.canWrite&&<AppButton className="secondary" disabled={state.busy||!chosen.length||missing||chosen.length>100||chosen.some(a=>a.kind!=="material")} onClick={()=>state.run(async()=>{
+          await mutate(company,"purchase_plan_save",{lines:chosen.map(a=>({material_id:a.id,supplier_id:a.chosen.provider,unit_id:a.chosen.unit||a.unit_id,
+            presentation_id:a.offer?.id,quantity:Number(a.chosen.quantity)*Number(a.offer?.quantity??1),
+            unit_price:Number(a.chosen.price)/Number(a.offer?.quantity??1),currency:a.chosen.currency,discount:Number(a.chosen.discount),from_suggestion:true}))});
+          setSelection({});setProposal(false);setNotice("Lista de compras actualizada. Las sugerencias que ya estaban pendientes se conservaron.");await onPlanSaved();
+        })}>Agregar a lista de compras</AppButton>;
   return <section className="catalog supply-planning">
-    <header className="supply-heading"><h2>Sugerencia de compras</h2><AppButton aria-label="Recalcular" iconKey="action.refresh" className="secondary" disabled={state.busy} onClick={()=>state.run(load)}>×</AppButton></header>
     {state.error&&<p role="alert" className="error">{state.error}</p>}
     {notice&&<p role="status">{notice}</p>}
     {proposal?<section aria-label="Propuesta de compra">
@@ -166,26 +169,20 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
           const text=[...groups.values()].map(items=>[items[0].providerName,...items.map(a=>`${a.name}\t${a.offer?.presentation??""}\t${a.quantity} ${a.unit}\t${money(a.amount,a.chosen.currency)}`),`Subtotal ${moneyTotals(items)}`].join("\n")).join("\n\n");
           await navigator.clipboard.writeText(text+"\n\nPresupuesto "+moneyTotals(chosen));setNotice("Propuesta copiada.");
         })}>Copiar propuesta</AppButton>
-        {state.canWrite&&<AppButton className="secondary" disabled={state.busy||missing||chosen.length>100||chosen.some(a=>a.kind!=="material")} onClick={()=>state.run(async()=>{
-          await mutate(company,"purchase_plan_save",{lines:chosen.map(a=>({material_id:a.id,supplier_id:a.chosen.provider,unit_id:a.chosen.unit||a.unit_id,
-            presentation_id:a.offer?.id,quantity:Number(a.chosen.quantity)*Number(a.offer?.quantity??1),
-            unit_price:Number(a.chosen.price)/Number(a.offer?.quantity??1),currency:a.chosen.currency,discount:Number(a.chosen.discount),from_suggestion:true}))});
-          setSelection({});setProposal(false);setNotice("Lista de compras actualizada. Las sugerencias que ya estaban pendientes se conservaron.");await onPlanSaved();
-        })}>Agregar a la orden de compra</AppButton>}
+        {addToList}
       </div>
     </section>:<>
-      <div role="group" aria-label="Modalidad de planificación" className="actions">
-        <AppButton aria-pressed={mode==="manual"} className={mode==="manual"?"":"secondary"} onClick={()=>setMode("manual")}>Ingreso manual</AppButton>
-        <AppButton aria-pressed={mode==="suggested"} className={mode==="suggested"?"":"secondary"} onClick={()=>setMode("suggested")}>Compra sugerida</AppButton>
-      </div>
+      <div className="purchase-filter-row">
       <SearchField aria-label="Buscar artículo o proveedor" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Artículo, SKU o proveedor"/>
-      {mode==="suggested"&&<div className="commercial-toggle supply-filters" role="group" aria-label="Filtros de abastecimiento">
+      <div className="commercial-toggle supply-filters" role="group" aria-label="Filtros de abastecimiento">
         {[["suggested","Sugeridos"],["all","Todos"],["low","Bajo mínimo"],["no-parameters","Sin parámetros"],["no-supplier","Sin proveedor"],["no-price","Sin precio"]].map(([id,label])=><button key={id} className="secondary" aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</button>)}
-      </div>}
-      <details className="commercial-details"><summary>Filtros adicionales</summary><div className="supply-fields">
-        <label>Clasificación<select value={classification} onChange={e=>setClassification(e.target.value)}><option value="">Todas</option>{[...new Set(articles.map(a=>a.classification).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select></label>
-        <label>Origen<select value={origin} onChange={e=>setOrigin(e.target.value)}><option value="">Todos</option>{[...new Set(articles.map(a=>a.origin).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select></label>
-        <label>Proveedor<select value={provider} onChange={e=>setProvider(e.target.value)}><option value="">Todos</option>{suppliers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      </div>
+      </div>
+      <details className="commercial-details"><summary>Filtros adicionales{(classification || origin || provider) ? " · Activos" : ""}</summary><div className="supply-fields">
+        <label>Clasificación<SearchSelect value={classification} onChange={e=>setClassification(e.target.value)}><option value="">Todas</option>{[...new Set(articles.map(a=>a.classification).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</SearchSelect></label>
+        <label>Origen<SearchSelect value={origin} onChange={e=>setOrigin(e.target.value)}><option value="">Todos</option>{[...new Set(articles.map(a=>a.origin).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</SearchSelect></label>
+        <label>Proveedor<SearchSelect value={provider} onChange={e=>setProvider(e.target.value)}><option value="">Todos</option>{suppliers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</SearchSelect></label>
+        <AppButton className="secondary" type="button" onClick={()=>{setClassification("");setOrigin("");setProvider("");}}>Limpiar filtros</AppButton>
       </div></details>
 
       <div className="supply-desktop">
@@ -193,13 +190,15 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
           "Presentación / UM","Cantidad","Precio unitario","Importe"].map(h=><th key={h}>{h}</th>)}</tr></thead>
           <tbody>{visible.map(a=><tr key={a.id}>
             <td data-sort-value={Number(a.chosen.selected)}>{checkbox(a)}</td>
-            <td data-sort-value={a.name}><button className="secondary" aria-expanded={expanded===a.id}
+            <td data-sort-value={a.name}><button type="button" className="commercial-link" aria-expanded={expanded===a.id}
               onClick={()=>setExpanded(expanded===a.id?"":a.id)}>{a.name}</button></td>
             <td data-sort-value={a.available}>{qty(a.available)} {a.unit}</td>
-            <td data-sort-value={a.target.suggested}>{mode==="suggested"?qty(a.target.suggested):"—"}</td>
+            <td data-sort-value={a.target.suggested}>{qty(a.target.suggested)} {a.unit}</td>
             <td>{a.providerName}</td><td>{a.offer?.presentation??units.find(u=>u.id===a.chosen.unit)?.symbol??a.unit}</td>
             <td data-sort-value={a.chosen.quantity}>{a.chosen.quantity||"—"}</td>
-            <td data-sort-value={a.chosen.price}>{unitPrice(asNumber(a.chosen.price),a.chosen.currency)}</td>
+            <td data-sort-value={a.chosen.price}>{unitPrice(asNumber(a.chosen.price),a.chosen.currency)}
+              <small>{a.offer ? "Por presentación" : "Por " + (units.find(u=>u.id===a.chosen.unit)?.symbol ?? a.unit)}</small>
+              {a.offer && <small>{unitPrice(asNumber(a.chosen.price) === null ? null : Number(a.chosen.price) / Number(a.offer.base_quantity),a.chosen.currency)} / {a.unit}</small>}</td>
             <td data-sort-value={a.amount??""}>{money(a.amount,a.chosen.currency)}</td>
           </tr>)}</tbody>
         </ResponsiveTable></div>
@@ -208,7 +207,7 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
         </section>)}
       </div>
       <div className="supply-mobile">{visible.map(a=><article key={a.id} className="commercial-card">
-        <label className="supply-select">{checkbox(a)}<strong>{a.name}</strong></label><small>{[a.sku,a.unit,a.origin].filter(Boolean).join(" · ")}</small>
+        <label className="supply-select">{checkbox(a)}<strong>{a.name}</strong></label><small>{[a.sku,a.unit,a.providerName].filter(Boolean).join(" · ")}</small>
         <p className="supply-stats"><span>Disponible <strong>{qty(a.available)}</strong></span><span>Mín. {qty(a.minimum)} · Máx. {qty(a.maximum)}</span><span>Sugerida <strong>{qty(a.target.suggested)}</strong></span></p>
         <small>Última compra {a.last?`${a.last.supplier??"Sin proveedor"} · ${unitPrice(a.last.unit_cost,a.last.currency)} / ${a.unit}`:"sin registro"}</small>
         {a.best&&<small>Mejor precio {a.best.supplier} · {unitPrice(a.best.unit_cost,a.best.currency)} / {a.unit}{a.difference!=null?" · "+pct(a.difference):""}</small>}
@@ -219,7 +218,11 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
         </details>
       </article>)}</div>
       {!visible.length&&<p>No hay artículos para estos filtros.</p>}
-      <div className="supply-footer"><span>{chosen.length} seleccionados</span><AppButton disabled={!chosen.length} onClick={()=>setProposal(true)}>Generar propuesta de compra</AppButton></div>
+      {chosen.length > 0 && <div className="purchase-selection-bar">
+        <strong>{chosen.length} seleccionados · Estimado {moneyTotals(chosen) || "pendiente"}</strong>
+        <AppButton className="secondary" onClick={()=>setProposal(true)}>Ver propuesta</AppButton>
+        {addToList}
+      </div>}
     </>}
   </section>;
 }
