@@ -27,7 +27,7 @@ export default function SaleEditor({company,orderId,currency,onClose,onSaved,can
  const state=useOperation(company,"sales");
  const [catalog,setCatalog]=useState<Row>({customers:[],variants:[]}),[options,setOptions]=useState<Row>({}),[original,setOriginal]=useState<Row|null>(null),[commercialInfo,setCommercialInfo]=useState<Row|null>(null),[ready,setReady]=useState(false),[dirty,setDirty]=useState(false);
  const [customer,setCustomer]=useState(""),[payment,setPayment]=useState(""),[delivery,setDelivery]=useState<Row>(blankDelivery),[lines,setLines]=useState<Row[]>([]),[credit,setCredit]=useState(""),[accounts,setAccounts]=useState<Row[]>([]);
- const [creatingCustomer,setCreatingCustomer]=useState(false);
+ const [customerPortal,setCustomerPortal]=useState<HTMLElement|null>(null);
  const [lineEdit,setLineEdit]=useState<{line:Row; existing:boolean}|null>(null);
  const [lineError,setLineError]=useState("");
  const captureForm=useRef<HTMLFormElement>(null);
@@ -78,6 +78,7 @@ export default function SaleEditor({company,orderId,currency,onClose,onSaved,can
  const deliveryName=courier?.name || (delivery.kind==="pickup"?"Recoger pedido":delivery.kind==="own"?"Entrega propia":"Mensajería pendiente");
  const unitCount=lines.reduce((sum,line)=>sum+Number(line.quantity),0);
  const closeLine=()=>{setLineEdit(null);setLineError("");requestAnimationFrame(()=>returnFocus.current?.focus({preventScroll:true}));};
+ const closeCustomer=()=>{setCustomerPortal(null);requestAnimationFrame(()=>returnFocus.current?.focus({preventScroll:true}));};
  const openLine=(line?:Row)=>{
   returnFocus.current=document.activeElement as HTMLElement|null;
   setLineError("");
@@ -99,7 +100,7 @@ export default function SaleEditor({company,orderId,currency,onClose,onSaved,can
  }
  const changeCustomer=(id:string)=>{const list=catalog.customers.find((c:Row)=>c.id===id)?.price_list_id||catalog.default_price_list;setLines(old=>old.map(l=>({...l,regular_price:String(suggestedPrice(l.variant,list)??""),unit_price:l.is_gift?"0":String(suggestedPrice(l.variant,list)??"")})));setCustomer(id);setCredit("");const preferred=catalog.customers.find((x:Row)=>x.id===id)?.payment_preference;setPayment(preferred==="cod"?"cash":preferred||"");const a=options.addresses?.find((x:Row)=>x.partner_id===id&&x.is_primary);setDelivery(old=>applyDeliveryAddress(old,a||{address:catalog.customers.find((x:Row)=>x.id===id)?.address||""},options));setDirty(true);};
  const l=lineEdit?.line;
- return <><div className="overlay sale-editor-overlay" inert={!!lineEdit || creatingCustomer}><section className="modal operations-dialog sale-editor sale-editor-redesign" role="dialog" aria-modal="true" aria-label={orderId?"Editar factura":"Nuevo pedido"} data-navigation-dirty={dirty}>
+ return <><div className="overlay sale-editor-overlay" inert={!!lineEdit || !!customerPortal}><section className="modal operations-dialog sale-editor sale-editor-redesign" role="dialog" aria-modal="true" aria-label={orderId?"Editar factura":"Nuevo pedido"} data-navigation-dirty={dirty}>
   <header className="hierarchy-toolbar"><h2>{original?`Editar documento #${original.invoice_number || original.number}`:"Nuevo pedido"}</h2><AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" aria-label="Cerrar factura" title="Cerrar factura" disabled={state.busy} onClick={close} /></header>
   {state.error&&<p className="error" role="alert"><AppIcon name="status.error"/>{state.error}</p>}
   {ready&&<form className="sale-main-form" data-dirty-managed onInvalidCapture={revealInvalid} aria-busy={state.busy} onChange={()=>setDirty(true)} onSubmit={e=>{e.preventDefault();if(!lines.length||lineEdit||!state.canWrite||state.busy)return;if(lines.some(l=>!saleLineTotals(l).valid)){state.setError("Revisa los descuentos por línea. No pueden superar el importe de la línea ni el 100 %.");return;}if(totals.discount<0||totals.discount>totals.subtotal){state.setError("Revisa el descuento; no puede superar el subtotal.");return;}void state.run(async()=>{
@@ -111,7 +112,10 @@ export default function SaleEditor({company,orderId,currency,onClose,onSaved,can
    <fieldset className="sale-main-fields" disabled={state.busy||!state.canWrite}>
    <details className="sale-section" open={!orderId}><summary><strong>Cliente</strong><small>{clientName || "Cliente pendiente"} · {paymentName} · {listName}</small></summary><div className="sale-section-content"><div className="settings-grid"><label>Cliente<SearchSelect required disabled={!!original?.invoice_number} value={customer} onChange={e=>changeCustomer(e.target.value)}><option value="">Seleccionar cliente</option>{original&&!catalog.customers.some((c:Row)=>c.id===customer)&&<option value={customer}>{original.customer_snapshot.name}</option>}{catalog.customers.filter((c:Row)=>c.active||c.id===customer).map((c:Row)=><option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}</SearchSelect></label>
 
-    {canCreateCustomer && !original?.invoice_number && <AppButton type="button" className="secondary" iconKey="action.add" onClick={()=>setCreatingCustomer(true)}>Nuevo cliente</AppButton>}
+    {canCreateCustomer && !original?.invoice_number && <AppButton type="button" className="secondary" iconKey="action.add" onClick={event=>{
+      returnFocus.current=event.currentTarget;
+      setCustomerPortal(event.currentTarget.closest<HTMLElement>(".chrome-shell") ?? document.body);
+    }}>Nuevo cliente</AppButton>}
    </div>
    <CustomerCommercialInfo info={catalog.customers.find((c:Row)=>c.id===customer) ?? (customer===original?.customer_id?commercialInfo:null)} />
    <p className="muted">Lista de precios: <strong>{catalog.price_lists?.find((p:Row)=>p.id===selectedList)?.name||"Sin lista activa"}</strong></p></div></details>
@@ -172,11 +176,11 @@ export default function SaleEditor({company,orderId,currency,onClose,onSaved,can
    </footer>
   </form>}
  </section></div>
- {creatingCustomer && createPortal(<BusinessPartners company={company} partnerType="customer" onDirty={()=>{}}
+ {customerPortal && createPortal(<BusinessPartners company={company} partnerType="customer" onDirty={()=>{}}
    onSaved={async()=>{}} inlineCreate={{
-     close:()=>setCreatingCustomer(false),
+     close:closeCustomer,
      saved:id=>{
-       setCreatingCustomer(false);
+       closeCustomer();
        void state.run(async()=>{
          const [detail, nextOptions] = await Promise.all([
            request("partners",{p_company:company,p_action:"get",p_data:{id}}),courierRead(company,"options"),
@@ -192,7 +196,7 @@ export default function SaleEditor({company,orderId,currency,onClose,onSaved,can
          setDirty(true);
        });
      },
-   }}/>,document.body)}
+   }}/>,customerPortal)}
  {lineEdit&&l&&<div className="overlay sale-capture-overlay"><section className="modal operations-dialog sale-line-dialog" role="dialog" aria-modal="true"
    aria-label={lineEdit.existing?"Editar producto":"Agregar producto"} data-navigation-dirty={!!l.variant || l.quantity!=="1"} onKeyDown={event=>{if(event.key==="Escape")closeLine();}}>
    <h2>{lineEdit.existing?"Editar producto":"Agregar producto"}</h2>

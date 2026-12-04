@@ -230,3 +230,9 @@
   .partner-card-state[data-active="true"] { color: var(--admin-text); }
   .shell .partner-mobile-record > .catalog-icon-button { flex: none; min-width: 44px; min-height: 44px; padding: 0; }
 }
+
+/* Inline customer creation sits above the order while retaining the shell's theme and viewport. */
+.overlay.order-client-overlay,
+.shell .overlay.order-client-overlay {
+  z-index: 1040;
+}

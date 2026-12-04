@@ -55,6 +55,8 @@ export default function BusinessPartners({
   onSaved: () => Promise<void>;
   inlineCreate?: { close: () => void; saved: (id: string) => void };
 }) {
+  const inlineOverlay = partnerType === "customer"
+    ? "purchase-price-overlay order-client-overlay" : "purchase-price-overlay";
   const [data, setData] = useState<Row>({
       rows: [],
       total: 0,
@@ -523,12 +525,12 @@ export default function BusinessPartners({
         )}
       </section>
       </>}
-      {inlineCreate && !mode && <div className="overlay purchase-price-overlay"><section className="modal">
+      {inlineCreate && !mode && <div className={`overlay ${inlineOverlay}`}><section className="modal">
         <p role={error ? "alert" : "status"}>{error || "Abriendo formulario…"}</p>
         <AppButton type="button" className="secondary" onClick={inlineCreate.close}>Cerrar</AppButton>
       </section></div>}
       {mode && (
-        <div className={inlineCreate ? "overlay partner-tab-overlay purchase-price-overlay" : tabbed ? "overlay partner-tab-overlay" : "overlay"}>
+        <div className={inlineCreate ? `overlay partner-tab-overlay ${inlineOverlay}` : tabbed ? "overlay partner-tab-overlay" : "overlay"}>
           <section
             className={inlineCreate ? "modal partner-dialog partner-tab-dialog purchase-supplier-dialog" : tabbed ? "modal partner-dialog partner-tab-dialog" : "modal partner-dialog"}
             role="dialog"

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.25
+
+- Corrige la apertura de Nuevo cliente sobre la ventana del pedido y devuelve el foco al regresar.
+
 ## 0.2.24
 
 - Unifica encabezados, pestañas, filtros y formatos administrativos.
