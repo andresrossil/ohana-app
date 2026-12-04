@@ -1,3 +1,4 @@
+import { AdminHeading } from "./AdminLayout";
 import { compactMoney as money } from "./commercial-compact";
 import { marginRange } from "./margins";
 import "./supply-planning.css";
@@ -439,10 +440,7 @@ export default function PriceLists({
   const measureMoney=(value:number)=>unitPriceFormat.format(value).replace(/^GTQ\s*/,"Q");
   return (
     <section className="catalog additional-cost-settings price-lists">
-      <div className="hierarchy-toolbar">
-        <h2>
-          <AppIcon name="action.calculate" /> Listas de precios
-        </h2>
+      <AdminHeading title="Listas de precios">
         <div className="actions">
           <AppButton
             iconKey="action.add"
@@ -463,7 +461,7 @@ export default function PriceLists({
             ×
           </AppButton>
         </div>
-      </div>
+      </AdminHeading>
       {state.error && (
         <p role="alert" className="error">
           <AppIcon name="status.error" />

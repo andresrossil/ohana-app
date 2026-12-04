@@ -1,8 +1,11 @@
+import { adminMoney as money } from "./admin-presentation";
+import { AdminHeading } from "./AdminLayout";
+import { DashboardTableContext } from "./sticky-table";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { lazyWithRecovery as lazy } from "./lazy-module";
 import { AppButton, AppIcon } from "./AppIcon";
 import { request } from "./commerce";
-import { useOperation, money, type Row } from "./operations";
+import { useOperation, type Row } from "./operations";
 import ResponsiveTable from "./ResponsiveTable";
 import ReportExport from "./ReportExport";
 const Kardex = lazy(() => import("./Kardex"));
@@ -57,7 +60,6 @@ function SummaryReport({ company, view }: { company: string; view: string }) {
           : ["Moneda", "Valor conocido", "Registros con costo pendiente"];
   return (
     <section className="catalog">
-      <h2>{reports.find(([key]) => key === view)?.[1]}</h2>
       <div className="table-wrap">
         <ResponsiveTable>
           <thead>
@@ -138,11 +140,10 @@ export default function Reports({
   const title = reports.find(([key]) => key === view)?.[1] || "Reportes";
   return (
     <>
-      <header className="admin-module-heading">
-        <h1>Reportes</h1>
+      <AdminHeading title="Reportes">
         {view && view !== "kardex" && <AppButton className="secondary" iconKey="action.refresh"
           aria-label="Actualizar reporte" title="Actualizar reporte" onClick={() => setRevision(value => value + 1)} />}
-      </header>
+      </AdminHeading>
       <div
         className="actions report-selectors"
         role="group"
@@ -176,7 +177,10 @@ export default function Reports({
               filtros y el orden mostrado.
             </p>
           )}
+          <section className="admin-report-region" aria-labelledby="active-report-title">
+          <header className="admin-report-title" data-admin-report-title><h2 id="active-report-title">{title}</h2></header>
           <div ref={target}>
+            <DashboardTableContext.Provider value>
             <Suspense fallback={<p role="status">Abriendo reporte…</p>}>
               {["summary", "sales", "purchases", "stock"].includes(view) && (
                 <SummaryReport
@@ -215,7 +219,9 @@ export default function Reports({
                 <PhysicalReport key={company + revision} company={company} />
               )}
             </Suspense>
+            </DashboardTableContext.Provider>
           </div>
+          </section>
         </>
       )}
     </>

@@ -73,3 +73,13 @@
   .shell .purchase-filter-row .supply-filters button {font-size:.79rem;padding-inline:6px}
   .shell .purchase-tabs.dashboard-tabs {width:100%}
 }
+.purchase-expenses {display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px}
+.purchase-expenses > details {flex:1 1 13rem;min-width:0}
+.purchase-expenses > details[open] {flex-basis:100%}
+.purchase-expenses > details fieldset {border:0;margin:0;padding:0}
+.purchase-expenses > details .commercial-fields {margin-bottom:8px}
+@media (max-width:760px) {
+  .purchase-receipt-row {cursor:pointer}
+  .shell .purchase-receipts .purchase-receipt-status {font-size:.79rem;white-space:normal}
+  .shell .purchase-receipts [data-purchase-status] {white-space:normal}
+}

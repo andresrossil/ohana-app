@@ -1,3 +1,4 @@
+import { adminDate } from "./admin-presentation";
 import { configurePurchaseFunds, type PurchaseFund } from "./PurchaseFundAssignment";
 import { compactMoney as displayMoney } from "./commercial-compact";
 import "./supply-planning.css";
@@ -372,7 +373,7 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
       {historyLoaded && <ResponsiveTable>
         <thead><tr>{["Fecha", "Tipo", "Documento", "Cliente", "Producto", "Fondo", "Concepto", "Importe", "Acciones"].map((label) => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>{history.map((row) => <tr key={row.id}>
-          <td>{row.occurred_on}</td><td>{movementKind(row)}</td>
+          <td data-sort-value={row.occurred_on}>{adminDate(row.occurred_on)}</td><td>{movementKind(row)}</td>
           <td>{row.document_number != null ? "#" + row.document_number : row.reference || "—"}</td>
           <td>{row.customer_name || "—"}</td><td>{row.product_name || "—"}</td>
           <td>{historyFundName(row.fund_name)}</td><td>{row.description}</td>
@@ -388,7 +389,7 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
     </section>}
     {detail && <div className="modal-backdrop"><section className="modal funds-report" role="dialog" aria-modal="true" aria-label="Detalle del movimiento">
       <h2>{movementKind(detail)} · {historyFundName(detail.fund_name)}</h2>
-      <p>{detail.description} · {detail.occurred_on}</p>
+      <p>{detail.description} · {adminDate(detail.occurred_on)}</p>
       {detail.kind !== "pending" && <p className={detail.kind === "capitalization" ? "fund-amount-positive" : undefined}>{movementAmount(detail)}</p>}
       {detail.kind === "capitalization" && detail.detail?.capital_origin && <p>{capitalOrigins[detail.detail.capital_origin]}</p>}
       {detail.detail?.notes && <p>{detail.detail.notes}</p>}

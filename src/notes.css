@@ -171,3 +171,6 @@
   max-height:calc(100dvh - 16px);
   overflow:auto;
 }
+@media (max-width:800px) {
+  .shell .note-editor .note-rich {min-height:clamp(7rem,calc(var(--ohana-vh, 100dvh) - 15rem),34rem)}
+}

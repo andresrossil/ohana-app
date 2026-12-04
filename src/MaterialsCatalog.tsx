@@ -1,3 +1,4 @@
+import { AdminHeading } from "./AdminLayout";
 import PurchasePriceHistory from "./PurchasePriceHistory";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EllipsisVertical, Table2 } from "lucide-react";
@@ -155,14 +156,13 @@ export default function MaterialsCatalog({
   }
 
   return <div className="materials-home">
-    <header className="admin-module-heading">
-      <h1 className="module-title">Materiales</h1>
+    <AdminHeading title="Materiales">
       {canWrite && <AppButton type="button" iconKey="action.add" disabled={loading} onClick={async (event) => {
         const position = { scroll: window.scrollY, trigger: event.currentTarget };
         if (await onCreate()) editPosition.current = position;
       }}>Nuevo material</AppButton>}
       {canWrite ? <MaterialMinimums company={company} onSaved={onSaved} renderTrigger={actions} /> : actions()}
-    </header>
+    </AdminHeading>
     <section className="dashboard-surface materials-stats" aria-label="Indicadores de Materiales">
       <MaterialMetric icon="module.materials" label="Materiales activos" count={rows.filter((row) => row.active).length} />
       <MaterialMetric icon="module.suppliers" label="Proveedores activos" count={activeSuppliers} onClick={onSuppliers} />

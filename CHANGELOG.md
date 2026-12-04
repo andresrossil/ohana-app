@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.2.24
+
+- Unifica encabezados, pestañas, filtros y formatos administrativos.
+- Coordina la cinta, los títulos de reportes y las columnas fijas en contenedores con desplazamiento.
+- Compacta las recepciones y los gastos de compra. Conserva la precisión de los precios unitarios.
+
 ## 0.2.23
 
 - Reorganiza Compras en pestañas, integra el historial de recepciones y compacta la captura de materiales.

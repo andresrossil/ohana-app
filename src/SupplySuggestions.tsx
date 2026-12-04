@@ -1,3 +1,5 @@
+import { adminMoney } from "./admin-presentation";
+import { AdminFilters } from "./AdminLayout";
 import PurchaseAmounts from "./PurchaseAmounts";
 import { purchaseLineTotal } from "./purchase-line-model";
 import PurchasePriceEditor from "./PurchasePriceEditor";
@@ -18,9 +20,7 @@ const blank = (currency: string): Selection => ({selected:false,provider:"",offe
 const qty = (n: number | null) => n == null ? "—" : Number(n).toLocaleString("es-GT",{maximumFractionDigits:8});
 const searchKey = (s: string) => s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
 const asNumber = (value: unknown) => offerValue(value) ? Number(value) : null;
-const unitPrice = (value:number|null,currency:string) => value==null?"Pendiente":currency==="GTQ"
-  ?"Q"+new Intl.NumberFormat("en-GT",{minimumFractionDigits:2,maximumFractionDigits:6}).format(Number(value))
-  : new Intl.NumberFormat("es-GT",{style:"currency",currency,maximumFractionDigits:6}).format(Number(value));
+const unitPrice = (value: number | null, currency: string) => adminMoney(value, currency, 6);
 const pct = (n: number|null) => n == null ? "—" : (n>0?"+":"")+qty(Math.round(n*100)/100)+"%";
 
 export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:{company:string;catalog:Row;refresh:number;onPlanSaved:()=>Promise<void>}) {
@@ -178,12 +178,12 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
         {[["suggested","Sugeridos"],["all","Todos"],["low","Bajo mínimo"],["no-parameters","Sin parámetros"],["no-supplier","Sin proveedor"],["no-price","Sin precio"]].map(([id,label])=><button key={id} className="secondary" aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</button>)}
       </div>
       </div>
-      <details className="commercial-details"><summary>Filtros adicionales{(classification || origin || provider) ? " · Activos" : ""}</summary><div className="supply-fields">
+      <AdminFilters active={Boolean(classification || origin || provider)} className="supply-fields"
+        onClear={()=>{setClassification("");setOrigin("");setProvider("");}}>
         <label>Clasificación<SearchSelect value={classification} onChange={e=>setClassification(e.target.value)}><option value="">Todas</option>{[...new Set(articles.map(a=>a.classification).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</SearchSelect></label>
         <label>Origen<SearchSelect value={origin} onChange={e=>setOrigin(e.target.value)}><option value="">Todos</option>{[...new Set(articles.map(a=>a.origin).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</SearchSelect></label>
         <label>Proveedor<SearchSelect value={provider} onChange={e=>setProvider(e.target.value)}><option value="">Todos</option>{suppliers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</SearchSelect></label>
-        <AppButton className="secondary" type="button" onClick={()=>{setClassification("");setOrigin("");setProvider("");}}>Limpiar filtros</AppButton>
-      </div></details>
+      </AdminFilters>
 
       <div className="supply-desktop">
         <div className="table-wrap"><ResponsiveTable><thead><tr>{["Selección","Material","Disponible","Sugerida","Proveedor",

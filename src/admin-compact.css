@@ -191,3 +191,35 @@
 .shell .materials-filter-toggle {display:inline-flex}
 .shell .materials-table tr:has(.admin-options[open]) {overflow:visible}
 .shell .supply-price-mobile .margin-badge {border:0;padding:0;background:transparent;gap:3px}
+
+.shell .admin-module-heading[data-admin-sticky] {
+  position:sticky;
+  top:var(--chrome-height,0px);
+  z-index:9;
+  min-height:48px;
+  background:var(--admin-background);
+}
+.shell .admin-module-heading h1 {font-size:1.35rem;line-height:1.2}
+.shell .admin-report-region {min-width:0}
+.shell .admin-report-title {
+  position:sticky;
+  top:calc(var(--chrome-height,0px) + 48px);
+  z-index:5;
+  padding:6px 9px;
+  background:var(--admin-primary);
+  color:var(--admin-button-text);
+  border-radius:8px 8px 0 0;
+}
+.shell .admin-report-title h2 {margin:0;font-size:1rem;color:inherit}
+.shell .admin-report-region .responsive-table td[data-sort-value]:not(:first-child) {font-variant-numeric:tabular-nums}
+@media (max-width:760px) {
+  .shell .admin-report-region .table-wrap {min-width:0;max-width:100%}
+}
+.shell .admin-filter-panel > summary {padding:6px 3px}
+.shell .price-lists .supply-filters button {padding:4px 8px;font-size:.85rem}
+.shell .price-lists .supply-filters {gap:4px}
+.shell .report-selectors {gap:5px;margin-block:6px}
+.shell .report-selectors button {min-height:40px;padding:4px 8px;font-size:.86rem}
+@media (max-width:760px) {
+  .shell .funds-compact-heading .actions button {width:auto;min-width:0;font-size:.83rem}
+}

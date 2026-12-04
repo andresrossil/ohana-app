@@ -1,3 +1,5 @@
+import { AdminFilters } from "./AdminLayout";
+import { adminDate, adminMoney as money } from "./admin-presentation";
 import { fundAmountTone } from "./purchase-fund-model";
 import "./purchase-capture.css";
 import PurchaseAmounts from "./PurchaseAmounts";
@@ -11,7 +13,7 @@ import "./supply-planning.css";
 import { useEffect, useRef, useState } from "react";
 import { AppButton } from "./AppIcon";
 import { request } from "./commerce";
-import { keyedRequest, operation, money, today, useOperation, type Row } from "./operations";
+import { keyedRequest, operation, today, useOperation, type Row } from "./operations";
 import SearchSelect from "./SearchSelect";
 import ResponsiveTable from "./ResponsiveTable";
 import { confirmAction } from "./ConfirmDialog";
@@ -71,6 +73,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     setDraft(data);
     setOriginal(JSON.stringify(data));
     setActiveLine(active);
+    setExpensesOpen(false);
     state.setError("");
   };
   const focusLine = (index: number) => {
@@ -135,6 +138,11 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     await Promise.all([load(), onChanged()]);
     close();
   };
+  const [expensesOpen,setExpensesOpen] = useState(false);
+  const addExpense = () => {
+    setExpensesOpen(true);
+    setDraft(previous => previous && ({...previous,expenses:[...previous.expenses,expense()]}));
+  };
   const editItem = (group: "lines" | "expenses", index: number, values: Row) => setDraft(previous => previous && ({
     ...previous, [group]: previous[group].map((item: Row, position: number) => position === index ? { ...item, ...values } : item),
   }));
@@ -157,25 +165,26 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
               onClick={()=>setFilter(value)}>{label}</button>)}
         </div>
       </div>
-      <details className="commercial-details"><summary>Filtros adicionales{(supplierFilter || from || to) ? " · Activos" : ""}</summary>
-        <div className="commercial-fields">
+      <AdminFilters active={Boolean(supplierFilter || from || to)} className="commercial-fields"
+        onClear={()=>{setSupplierFilter("");setFrom("");setTo("");}}>
           <label>Proveedor<SearchSelect value={supplierFilter} onChange={event => setSupplierFilter(event.target.value)}><option value="">Todos</option>
             {catalog.suppliers.map((item: Row) => <option key={item.id} value={item.id}>{item.name}</option>)}</SearchSelect></label>
           <label>Desde<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
           <label>Hasta<input type="date" value={to} onChange={event => setTo(event.target.value)} /></label>
-          <AppButton type="button" className="secondary" onClick={()=>{setSupplierFilter("");setFrom("");setTo("");}}>Limpiar filtros</AppButton>
-        </div>
-      </details>
+      </AdminFilters>
       <div className="table-wrap"><ResponsiveTable mobileTable={false} mobileInitiallyExpanded={false} compactRowActions>
         <thead><tr><th>Compra</th><th>Proveedor</th><th>Fecha</th><th>Referencia</th><th>Importe</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>{visible.map(({row,historical,status,total}) => {
           const openRow = () => historical ? onViewHistorical?.(row) : open(row);
           const label = historical && status === "received" && row.cancelled_count > 0 ? "Parcialmente cancelada" : labels[status];
-          return <tr key={row.id}>
+          return <tr key={row.id} className="purchase-receipt-row" onClick={event=>{
+            if (matchMedia("(max-width:760px)").matches && event.target instanceof Element &&
+              !event.target.closest("button,a,input,summary")) openRow();
+          }}>
             <td data-mobile-visible className="purchase-receipt-code" data-sort-value={row.purchase_number ?? ""}><button type="button" className="commercial-link" onClick={openRow}>
               <span className="purchase-mobile-supplier" aria-hidden="true">{row.supplier_name || "Sin proveedor"} · Compra </span>
               {row.purchase_number != null ? `#${row.purchase_number}` : "Compra histórica"}</button></td>
-            <td className="purchase-receipt-provider">{row.supplier_name || "Sin proveedor"}</td><td className="purchase-receipt-date" data-mobile-visible>{row.received_on}</td><td data-mobile-visible className={row.reference ? "purchase-receipt-reference" : "purchase-empty-reference"}>{row.reference}</td>
+            <td className="purchase-receipt-provider">{row.supplier_name || "Sin proveedor"}</td><td className="purchase-receipt-date" data-mobile-visible data-sort-value={row.received_on}>{adminDate(row.received_on)}</td><td data-mobile-visible className={row.reference ? "purchase-receipt-reference" : "purchase-empty-reference"}>{row.reference}</td>
             <td className="purchase-receipt-total" data-mobile-visible data-sort-value={total}>{money(total, row.currency)}</td>
             <td className="purchase-receipt-status" data-mobile-visible><span data-purchase-status={status}>{label}</span></td>
             <td><AppButton type="button" className="secondary catalog-icon-button" iconKey="action.expand" aria-label="Abrir compra" title="Abrir compra" onClick={openRow}/></td>
@@ -274,7 +283,9 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
               setDraft({ ...draft, lines: [...draft.lines, line()] });
               focusLine(draft.lines.length);
             }}>Agregar línea</AppButton>}
-          <details className="commercial-details" onInvalid={event => { event.currentTarget.open = true; }}>
+          <div className="purchase-expenses">
+          <details className="commercial-details" open={expensesOpen && draft.expenses.length > 0}
+            onToggle={event=>setExpensesOpen(event.currentTarget.open)} onInvalid={()=>setExpensesOpen(true)}>
             <summary>Gastos adicionales{draft.expenses.length ? ` · ${draft.expenses.length}` : ""}</summary>
           <fieldset disabled={state.busy || !editable || !state.canWrite}>
             {draft.expenses.map((item: Row,index: number) => <div className="commercial-fields" key={index}>
@@ -287,11 +298,12 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
               <label className="check-label"><input type="checkbox" checked={item.acquisition} onChange={event => editItem("expenses",index,{acquisition:event.target.checked})} /> Incorporar al costo de adquisición</label>
               {editable && <AppButton type="button" className="secondary" iconKey="action.delete" onClick={() => setDraft({ ...draft, expenses:draft.expenses.filter((_:Row,i:number)=>i!==index) })}>Quitar gasto</AppButton>}
             </div>)}
-            {editable && <AppButton type="button" className="secondary" iconKey="action.add" disabled={draft.expenses.length>=100}
-              onClick={() => setDraft({ ...draft, expenses: [...draft.expenses, expense()] })}>Agregar gasto</AppButton>}
           </fieldset></details>
+          {editable && state.canWrite && <AppButton type="button" className="secondary" iconKey="action.add"
+            disabled={state.busy || draft.expenses.length>=100} onClick={addExpense}>Agregar gasto</AppButton>}
+          </div>
 
-          {editable && projection && <><h3>Afectación de fondos</h3><PurchaseFundImpact rows={projection.funds.filter((row: Row) => Number(row.amount) !== 0 || Number(row.deficit) > 0)} />
+          {editable && projection && <><h3>Afectación de fondos</h3><PurchaseFundImpact rows={projection.funds.filter((row: Row) => Number(row.amount) !== 0)} />
             {projection.issues.map((issue: Row,index:number) => <p key={index}>{[issue.sku,issue.name,issue.type,issue.reason].filter(Boolean).join(" · ")}</p>)}</>}
         </form>
         {warning && <section role="alert">

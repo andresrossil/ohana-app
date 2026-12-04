@@ -1,3 +1,5 @@
+import { AdminTabs } from "./AdminLayout";
+import { adminDate, adminMoney as money } from "./admin-presentation";
 import PurchaseFundAssignment from "./PurchaseFundAssignment";
 import InventoryWallToWall from "./InventoryWallToWall";
 import PurchaseFunds from "./PurchaseFunds";
@@ -14,7 +16,7 @@ import { useEffect, useState } from "react";
 import {
   operation,
   useOperation,
-  money,
+
   type Row,
 } from "./operations";
 const purchaseTabs = ["Compra sugerida", "Lista de compras", "Recepciones"];
@@ -98,7 +100,7 @@ export default function Inventory({
           <AppButton className="secondary" onClick={()=>setForm("wall-to-wall")}>Levantamientos</AppButton>
         </div>
         <AppButton className="secondary inventory-open-curing" iconKey="status.pending" onClick={()=>setShowCuring(true)}>Productos en curación</AppButton>
-      </section>:<header className="purchase-sticky-heading">
+      </section>:<header className="purchase-sticky-heading" data-admin-sticky>
         <div className="purchase-heading">
         <h1>Compras</h1>
         <div className="actions">
@@ -108,18 +110,8 @@ export default function Inventory({
             disabled={state.busy} onClick={refresh}/>
         </div>
         </div>
-        <div className="dashboard-tabs purchase-tabs" role="tablist" aria-label="Secciones de Compras">
-          {purchaseTabs.map((label, index) => <button key={label} type="button" role="tab"
-            id={`purchase-tab-${index}`} aria-controls={`purchase-panel-${index}`}
-            aria-selected={purchaseTab === index} tabIndex={purchaseTab === index ? 0 : -1}
-            onClick={() => setPurchaseTab(index)} onKeyDown={event => {
-              const next = { ArrowLeft: (index + 2) % 3, ArrowRight: (index + 1) % 3, Home: 0, End: 2 }[event.key];
-              if (next == null) return;
-              event.preventDefault();
-              setPurchaseTab(next);
-              document.getElementById(`purchase-tab-${next}`)?.focus();
-            }}>{label}</button>)}
-        </div>
+        <AdminTabs id="purchase" panelPrefix="purchase-panel" label="Secciones de Compras"
+          items={purchaseTabs} selected={purchaseTab} onSelect={setPurchaseTab} className="purchase-tabs" />
       </header>}
       {state.error && !form && (
         <p className="error" role="alert">
@@ -181,7 +173,7 @@ export default function Inventory({
               <h2 id="purchase-detail-title">Compra recibida{viewReceipt.reference ? ` · ${viewReceipt.reference}` : ""}</h2>
               <AppButton className="secondary" onClick={() => setViewReceipt(null)}>Cerrar</AppButton>
             </header>
-            <p>{viewReceipt.received_on} · {data.suppliers.find((s: Row) => s.id === viewReceipt.supplier_id)?.name || viewReceipt.supplier_name || "Sin proveedor"}</p>
+            <p>{adminDate(viewReceipt.received_on)} · {data.suppliers.find((s: Row) => s.id === viewReceipt.supplier_id)?.name || viewReceipt.supplier_name || "Sin proveedor"}</p>
             <div className="table-wrap"><ResponsiveTable>
               <thead><tr><th>Material</th><th>Cantidad recibida</th><th>Importe</th><th>Estado</th></tr></thead>
               <tbody>{viewReceipt.lines.map((line: Row) => <tr key={line.id}>

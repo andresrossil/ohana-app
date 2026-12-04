@@ -1,3 +1,4 @@
+import { adminDate } from "./admin-presentation";
 import ResponsiveTable from "./ResponsiveTable";
 import { Fragment, useState } from "react";
 import { AppButton } from "./AppIcon";
@@ -7,7 +8,6 @@ import type { Row } from "./operations";
 import "./order-shortages.css";
 
 const normalize=(s:string)=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
-const date=new Intl.DateTimeFormat("es-GT",{dateStyle:"short",timeZone:"America/Guatemala"});
 export function shortageTotals(rows:Row[]){
  const totals=new Map<string,number>();
  for(const row of rows)totals.set(row.unit,(totals.get(row.unit)??0)+Number(row.shortage));
@@ -29,7 +29,7 @@ export default function PendingOrderShortages({rows,failed,stock,onOpen,embedded
  };
  const related=(row:Row)=><ul className="shortage-orders">{row.orders.map((order:Row)=><li key={order.id}>
    <AppButton className="secondary" iconKey="action.expand" onClick={()=>onOpen(order.id)}>Pedido #{order.number}</AppButton>
-   <span>{date.format(new Date(order.created_at))} · {order.customer||"Cliente sin nombre"} · {n(order.quantity)} {row.unit}</span>
+   <span>{adminDate(order.created_at)} · {order.customer||"Cliente sin nombre"} · {n(order.quantity)} {row.unit}</span>
  </li>)}</ul>;
  return <section className={embedded?"pending-shortages pending-shortages-embedded":"dashboard-surface pending-shortages"} aria-labelledby={embedded?"dashboard-shortages-label":"pending-shortage-title"}>
   {!embedded&&<h2 id="pending-shortage-title">Faltantes por pedidos pendientes</h2>}

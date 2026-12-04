@@ -1,3 +1,4 @@
+import { adminMoney as unitMoney } from "./admin-presentation";
 import "./purchase-capture.css";
 import PurchaseAmounts from "./PurchaseAmounts";
 import PurchaseCapturedLines from "./PurchaseCapturedLines";
@@ -171,12 +172,14 @@ export default function PurchasePlanning({ company, catalog, refresh, currency, 
         <td>{line.material}{line.sku && <small>{line.sku}</small>}</td>
         <td>{line.supplier || "Por definir"}</td>
         <td data-sort-value={line.quantity}>{quantity(line.quantity)}</td>
-        <td>{line.unit}</td><td data-sort-value={line.unit_price}>{money(line.unit_price,line.currency??currency)}</td>
+        <td>{line.unit}</td><td data-sort-value={line.unit_price}>{unitMoney(line.unit_price,line.currency??currency,8)}</td>
         <td data-sort-value={line.unit_price==null?"":purchaseLineTotal(line.quantity,line.unit_price,line.discount)}>
-          {money(line.unit_price==null?null:purchaseLineTotal(line.quantity,line.unit_price,line.discount),line.currency??currency)}</td><td>{line.notes || "—"}</td>
+          {money(line.unit_price==null?null:purchaseLineTotal(line.quantity,line.unit_price,line.discount),line.currency??currency)}</td><td data-sort-value={line.notes || ""}>{line.notes && <details className="purchase-note">
+          <summary aria-label={`Notas de ${line.material}`}>Ver nota</summary><span>{line.notes}</span>
+        </details>}</td>
         <td className="actions">{state.canWrite && !line.purchase_document_id && <>
           <AppButton className="secondary" iconKey="action.edit" aria-label="Editar" title="Editar" disabled={state.busy} onClick={() => open(line)}/>
-          <AppButton className="secondary" iconKey="action.delete" aria-label="Eliminar" title="Eliminar" disabled={state.busy} onClick={() => state.run(async () => {
+          <AppButton className="secondary danger" iconKey="action.delete" aria-label="Eliminar" title="Eliminar" disabled={state.busy} onClick={() => state.run(async () => {
             if (!await confirmAction(`¿Eliminar ${line.material} de la orden de compra?`)) return;
             await mutate(company, "purchase_plan_delete", { id: line.id, revision: line.revision });
             await load();

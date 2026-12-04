@@ -2,47 +2,56 @@ import { createContext, useLayoutEffect, type RefObject } from "react";
 
 export const DashboardTableContext = createContext(false);
 
-/** A horizontal scroll area traps native sticky positioning, so keep the real header
- * in the table and supply only the missing vertical offset in those areas. */
+/** Preserve the real table head and its sort controls, including in a horizontal scroller. */
 export function useStickyTable(ref: RefObject<HTMLTableElement | null>, enabled: boolean, wideMobile: boolean) {
   useLayoutEffect(() => {
     const table = ref.current;
     const head = table?.tHead;
     if (!table || !head || !enabled) return;
-    const report = table.closest(".dashboard-panel");
-    const title = report?.querySelector<HTMLElement>(":scope > .dashboard-report-header");
-    const filters = table.closest(".materials-catalog")?.querySelector<HTMLElement>(".materials-search-tools");
-    const shell = table.closest(".shell");
-    const moduleHeader = table.closest("main")?.querySelector<HTMLElement>(":scope > header");
-    const topBar = shell?.querySelector<HTMLElement>(".app-topbar");
-    const tabs = report?.closest(".ohana-home")?.querySelector<HTMLElement>(".dashboard-tabs");
+    const dialog = table.closest('[role="dialog"]');
+    const scope = dialog ?? table.closest("main");
+    const topBar = dialog ? null : table.closest(".shell")?.querySelector(".app-topbar");
+    const report = table.closest(".dashboard-panel, .admin-report-region");
+    const title = report?.querySelector(":scope > .dashboard-report-header, :scope > [data-admin-report-title]");
+    const tabs = table.closest(".ohana-home")?.querySelector(".dashboard-tabs");
+    const heading = scope?.querySelector(":scope > [data-admin-sticky], :scope > header");
+    const filters = table.closest(".materials-catalog")?.querySelector(".materials-search-tools");
     const ancestors: HTMLElement[] = [];
-    for (let node = table.parentElement; node && node !== document.body; node = node.parentElement) ancestors.push(node);
-
+    for (let node = table.parentElement; node && node !== document.body; node = node.parentElement) {
+      ancestors.push(node);
+      if (node === dialog) break;
+    }
     let scrollRoot: HTMLElement | undefined;
-    let horizontalBarrier = false;
+    let barrier = false;
     let translation = 0;
-    let top = 0;
     let frame = 0;
-    let listening = false;
 
-    function updateOffset() {
-      if (!table || !head || !horizontalBarrier) return;
-      const bounds = table.getBoundingClientRect();
-      const header = head.getBoundingClientRect();
-      const naturalTop = header.top - translation;
-      const limit = scrollRoot ? scrollRoot.getBoundingClientRect().top + scrollRoot.clientTop + top : top;
-      const next = Math.max(0, Math.min(limit - naturalTop, bounds.bottom - naturalTop - header.height));
-      if (next === translation) return;
+    function update() {
+      if (!table || !head || !table.getClientRects().length) return;
+      const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top + scrollRoot.clientTop : 0;
+      let limit = Math.max(rootTop, topBar?.getBoundingClientRect().bottom ?? 0);
+      for (const item of [heading, tabs, title, filters]) {
+        if (!item) continue;
+        const style = getComputedStyle(item);
+        const bounds = item.getBoundingClientRect();
+        if (style.position === "sticky" && bounds.height && bounds.top <= limit + 1) {
+          limit = Math.max(limit, bounds.bottom);
+        }
+      }
+      const naturalTop = head.getBoundingClientRect().top - translation;
+      const next = barrier ? Math.max(0, Math.min(limit - naturalTop,
+        table.getBoundingClientRect().bottom - naturalTop - head.offsetHeight)) : 0;
+      if (next !== translation) head.style.setProperty("--table-sticky-shift", next + "px");
       translation = next;
-      head.style.setProperty("--table-sticky-shift", next + "px");
+      head.style.setProperty("--table-sticky-top", Math.max(0, limit - rootTop) + "px");
     }
+
     function schedule() {
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; updateOffset(); });
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; update(); });
     }
+
     function measure() {
-      if (!table || !head) return;
-      horizontalBarrier = false;
+      barrier = false;
       scrollRoot = undefined;
       for (const ancestor of ancestors) {
         const { overflowY } = getComputedStyle(ancestor);
@@ -51,39 +60,22 @@ export function useStickyTable(ref: RefObject<HTMLTableElement | null>, enabled:
           scrollRoot = ancestor;
           break;
         }
-        horizontalBarrier = true;
+        barrier = true;
       }
-      top = scrollRoot ? 0 : (topBar?.getBoundingClientRect().height ?? 0);
-      if (title) {
-        const titleTop = parseFloat(getComputedStyle(title).top);
-        top = (Number.isFinite(titleTop) ? titleTop : top) + title.getBoundingClientRect().height;
-      } else if (!scrollRoot) {
-        for (const heading of [moduleHeader, filters]) {
-          if (!heading) continue;
-          const style = getComputedStyle(heading);
-          if (style.position === "sticky" && style.display !== "none") {
-            top = Math.max(top, (parseFloat(style.top) || 0) + heading.getBoundingClientRect().height);
-          }
-        }
-      }
-      head.style.setProperty("--table-sticky-top", (horizontalBarrier ? 0 : top) + "px");
-      head.toggleAttribute("data-sticky-offset", horizontalBarrier);
-      if (listening !== horizontalBarrier) {
-        listening = horizontalBarrier;
-        if (listening) window.addEventListener("scroll", schedule, { capture: true, passive: true });
-        else window.removeEventListener("scroll", schedule, true);
-      }
-      if (horizontalBarrier) updateOffset();
-      else {
+      head?.toggleAttribute("data-sticky-offset", barrier);
+      if (!barrier) {
         translation = 0;
-        head.style.removeProperty("--table-sticky-shift");
+        head?.style.removeProperty("--table-sticky-shift");
       }
+      update();
     }
+
     const sizes = new ResizeObserver(measure);
-    for (const node of [table, head, title, filters, moduleHeader, topBar, tabs, table.parentElement, ...ancestors]) {
+    for (const node of [table, head, topBar, title, filters, heading, tabs, ...ancestors]) {
       if (node) sizes.observe(node);
     }
     window.addEventListener("resize", measure);
+    window.addEventListener("scroll", schedule, { capture: true, passive: true });
     measure();
     return () => {
       sizes.disconnect();

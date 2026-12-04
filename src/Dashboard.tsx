@@ -1,3 +1,5 @@
+import { adminMoney as money } from "./admin-presentation";
+import { AdminTabs } from "./AdminLayout";
 import PurchaseFundDashboard from "./PurchaseFundDashboard";
 import DashboardPanel from "./DashboardReport";
 import PendingOrderShortages, { shortageTotals } from "./PendingOrderShortages";
@@ -6,7 +8,7 @@ import { DISCLOSURE_INITIALLY_OPEN } from "./disclosure-default";
 import { useEffect, useState, type ReactNode } from "react";
 import { Bell, ChevronRight } from "lucide-react";
 import { supabase } from "./client";
-import { money } from "./operations";
+
 import ResponsiveTable from "./ResponsiveTable";
 import { AppButton, AppIcon } from "./AppIcon";
 import { IconDetails, SearchField } from "./PoolControls";
@@ -138,9 +140,7 @@ export default function Dashboard({ company, currency, companyName, corporationN
   const low = data?.reorder_materials?.length ?? data?.reorder;
   const settlements = data?.pending_settlements;
   const tally = (value: Quantity, unit?: string | null) => [number(value), unit].filter(Boolean).join(" ");
-  const cash = (value: Quantity) => currency === "GTQ" ? "Q " + Number(value).toLocaleString("es-GT", {
-    minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }) : money(value, currency);
+  const cash = (value: Quantity) => money(value, currency);
   const amount = (key: string) => data?.[key] == null ? "—" : cash(Number(data[key]));
   const missing = (key: string) => Number(data?.[key]) > 0 ? `Valor parcial · ${number(Number(data?.[key]))} sin precio o costo` : undefined;
   const previous = Number(data?.sales_previous);
@@ -183,17 +183,8 @@ export default function Dashboard({ company, currency, companyName, corporationN
       <h1>Inicio</h1>
       {companyName&&<p><strong>{companyName}</strong></p>}
     </header>
-    <div id="dashboard-tabs" className="dashboard-tabs" data-extra={tabs.length === 5} role="tablist" aria-label="Secciones de Inicio">
-      {tabs.map((label,index)=><button key={label} type="button" role="tab" id={`dashboard-tab-${index}`}
-        aria-selected={tab===label} aria-controls={`dashboard-tabpanel-${index}`} tabIndex={tab===label?0:-1}
-        onClick={()=>selectTab(label)} onKeyDown={event=>{
-          const offset=event.key==="ArrowRight"?1:event.key==="ArrowLeft"?-1:0;
-          if(!offset&&event.key!=="Home"&&event.key!=="End")return;
-          event.preventDefault();
-          const next=event.key==="Home"?0:event.key==="End"?tabs.length-1:(index+offset+tabs.length)%tabs.length;
-          selectTab(tabs[next]);document.getElementById(`dashboard-tab-${next}`)?.focus();
-        }}>{label}</button>)}
-    </div>
+    <AdminTabs id="dashboard" panelPrefix="dashboard-tabpanel" label="Secciones de Inicio"
+      items={tabs} selected={tabs.indexOf(tab)} onSelect={index=>selectTab(tabs[index])} />
     {failed && <p className="error" role="alert">No se pudieron cargar los indicadores del dashboard.</p>}
     {!data && !failed && <p role="status">Cargando indicadores…</p>}
     <div className="dashboard-tabpanel" role="tabpanel" id="dashboard-tabpanel-0" aria-labelledby="dashboard-tab-0" hidden={tab!=="Resumen"}>

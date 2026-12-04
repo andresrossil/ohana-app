@@ -1,3 +1,4 @@
+import { adminDate, adminMoney as money } from "./admin-presentation";
 import { OrderShortageMetrics } from "./OrderShortageMetrics";
 import "./order-shortages.css";
 import { useEffect, useState } from "react";
@@ -6,7 +7,7 @@ import { roundMoney } from "./sale-form-model";
 import { AppButton } from "./AppIcon";
 import { confirmAction } from "./ConfirmDialog";
 import { salesTodayRange, salesWorklist } from "./commerce";
-import { keyedRequest, money, useOperation, type Row } from "./operations";
+import { keyedRequest, useOperation, type Row } from "./operations";
 import AdminBatchPayments from "./AdminBatchPayments";
 import OrderDeliveryDialog from "./OrderDeliveryDialog";
 import OrderPreparationDialog, { fulfillmentLabels } from "./OrderPreparationDialog";
@@ -23,9 +24,8 @@ const statusLabels: Record<string, string> = {
 };
 const pageSize = 50;
 const beginning = "0001-01-01";
-const salesDay = new Intl.DateTimeFormat("es-GT", { dateStyle: "short", timeZone: "UTC" });
 const orderDate = new Intl.DateTimeFormat("es-GT", {
-  timeZone: "America/Guatemala", dateStyle: "short", timeStyle: "short",
+  timeZone: "America/Guatemala", timeStyle: "short",
 });
 
 export default function Sales({ company, currency = "GTQ", initialFilter = "", initialOrder, canCreateCustomer = false }: { company: string; currency?: string; initialFilter?: string; initialOrder?: string; canCreateCustomer?: boolean }) {
@@ -99,8 +99,8 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
   }
 
   const filterSummary = [
-    applied.from === beginning ? "Desde el inicio" : salesDay.format(new Date(applied.from)),
-    salesDay.format(new Date(applied.to)),
+    applied.from === beginning ? "Desde el inicio" : adminDate(applied.from),
+    adminDate(applied.to),
     customers.find(client => client.id === applied.customer)?.name || "Todos los clientes",
     statusLabels[applied.status] || "Todos los estados",
   ].join(" · ");
@@ -225,7 +225,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
                 });}}/>}</td>
               <td className="sales-row-client"><strong>{order.customer_snapshot.name}</strong></td>
               <td className="sales-row-number" data-sort-value={order.invoice_number || order.number}>{document}</td>
-              <td className="sales-row-date" data-sort-value={order.created_at}>{orderDate.format(new Date(order.created_at))}</td>
+              <td className="sales-row-date" data-sort-value={order.created_at}>{adminDate(order.created_at)} · {orderDate.format(new Date(order.created_at))}</td>
               <td className="sales-row-total" data-sort-value={order.total}><strong>{money(order.total, order.currency)}</strong></td>
               <td className="sales-row-paid" data-sort-value={paid ?? ""}><strong className={paid == null ? "sales-amount-na" : "sales-amount-ok"}>{paid == null ? "—" : money(paid, order.currency)}</strong></td>
               <td className="sales-row-balance" data-sort-value={balance ?? ""}><strong className={balance == null ? "sales-amount-na" : balance > 0 ? "sales-amount-due" : "sales-amount-ok"}>{balance == null ? "—" : money(balance, order.currency)}</strong></td>

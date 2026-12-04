@@ -1,3 +1,4 @@
+import { adminDate } from "./admin-presentation";
 import DOMPurify from "dompurify";
 import { supabase } from "./client";
 
@@ -13,7 +14,11 @@ export type Note = {
 
 export const noteFields = "id,author_id,title,body,rich_body,group_id,status_id,pinned,position,revision,created_at,updated_at,note_markers(marker_id)";
 export const normalizeNoteText = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es");
-export const noteDate = (date: string | null) => date ? new Date(date).toLocaleString("es-GT", { dateStyle: "short", timeStyle: "short" }) : "Fecha sin registrar";
+const noteTime = new Intl.DateTimeFormat("es-GT", { timeZone: "America/Guatemala", timeStyle: "short" });
+export const noteDate = (date: string | null) => {
+  const day = adminDate(date);
+  return date && day !== "—" ? day + " · " + noteTime.format(new Date(date)) : "Fecha sin registrar";
+};
 export const markerIds = (note: Note) => note.note_markers.map(({ marker_id }) => marker_id);
 export const compareNoteLabels = (a: NoteLabel, b: NoteLabel) => a.position - b.position || a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id);
 
