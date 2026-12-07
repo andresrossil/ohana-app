@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.2.26
+
+- Compacta el ajuste de inventario y separa la captura de la revisión previa.
+- Muestra avance por artículo único y reorganiza la captura, los registros y el consolidado de levantamientos.
+- Adapta el catálogo de fórmulas a tarjetas móviles y agrupa el historial por familia.
+- Coordina el desplazamiento de ventanas y la posición de los menús con el área visible.
+
 ## 0.2.25
 
 - Corrige la apertura de Nuevo cliente sobre la ventana del pedido y devuelve el foco al regresar.

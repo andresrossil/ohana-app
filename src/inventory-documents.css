@@ -127,3 +127,24 @@
   color: #b91c1c;
   font-weight: 700;
 }
+
+.shell .inventory-adjustment-dialog .inventory-add-line {margin:5px 0}
+.adjustment-review-lines {list-style:none;margin:6px 0;padding:0}
+.adjustment-review-lines li {display:flex;flex-wrap:wrap;gap:3px 8px;padding:5px;border-bottom:1px solid var(--admin-border)}
+.adjustment-review-lines li span {margin-inline-start:auto}
+.adjustment-review-lines li small {width:100%}
+.shell .inventory-adjustment-dialog .inventory-edit-table :is(th,td) {padding:4px}
+.shell .inventory-adjustment-dialog .adjustment-row-summary {display:flex;align-items:center;text-align:start;justify-content:space-between;gap:4px;width:100%;padding:4px}
+.adjustment-row-summary small {display:block;overflow-wrap:break-word}
+.inventory-edit-table tr[data-adjustment-collapsed=true] .adjustment-article-control {display:none}
+@media(max-width:760px) {
+  .shell .inventory-adjustment-dialog .inventory-edit-table {min-width:0;width:100%}
+  .inventory-edit-table tr[data-adjustment-collapsed=true] > td:not(.adjustment-article):not(:last-child) {display:none!important}
+  .inventory-edit-table .adjustment-article {grid-column:1/-1}
+}
+.shell .inventory-adjustment-dialog .adjustment-row-summary {
+  background:transparent;color:var(--admin-heading);border:0;min-height:34px;
+}
+.shell .inventory-adjustment-dialog .inventory-adjustment-footer {flex-wrap:nowrap}
+.shell .inventory-adjustment-dialog .inventory-adjustment-footer button {font-size:.78rem;min-width:0}
+.shell .inventory-adjustment-dialog .inventory-adjustment-footer button > span:not(.app-icon) {overflow-wrap:normal}

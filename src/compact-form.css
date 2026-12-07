@@ -135,3 +135,13 @@
   .compact-form-actions > button { flex: 1; }
   .compact-form-actions > button[type="submit"] { flex: 1.4; }
 }
+
+.shell .overlay > .admin-scroll-dialog {overflow:hidden}
+.shell .admin-scroll-dialog > .compact-form {flex:1 1 auto;min-height:0;margin:0;border:0;padding:0}
+.shell .admin-scroll-dialog [data-admin-scroll] {flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+.shell .admin-scroll-dialog .compact-form-actions {flex:none;position:static;gap:4px;padding:5px 8px}
+.shell .admin-scroll-dialog .compact-form-header {position:static;padding:5px 8px}
+.shell .admin-scroll-dialog :is(.compact-form-header,.compact-form-actions) button {min-height:36px;padding:4px 7px;width:auto}
+@media (max-height:550px) and (max-width:760px) {
+  .shell .admin-scroll-dialog .compact-form-actions {padding-block:2px}
+}

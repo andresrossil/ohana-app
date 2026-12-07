@@ -40,3 +40,10 @@ export function AdminFilters({ active, onClear, children, className = "" }: {
     </div>
   </details>;
 }
+
+export function AdminClose({ label, disabled, onClose }: {
+  label: string; disabled?: boolean; onClose: () => void;
+}) {
+  return <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel"
+    aria-label={label} title="Cerrar" disabled={disabled} onClick={onClose} />;
+}

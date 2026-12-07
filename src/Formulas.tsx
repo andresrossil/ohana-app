@@ -1,3 +1,6 @@
+import { AdminClose, AdminHeading } from "./AdminLayout";
+import { adminMoney } from "./admin-presentation";
+import { formulaVersionGroups } from "./formula-catalog-groups";
 import { centralVariant } from "./central-variant";
 import { variantLabel } from "./variant-label";
 import { MarginBadge } from "./MarginBadge";
@@ -108,6 +111,8 @@ export default function Formulas({
     [draft, setDraft] = useState<Row>(initial),
     [lines, setLines] = useState<RecipeLine[]>([blankLine()]),
     [query, setQuery] = useState(""),
+    [catalogState, setCatalogState] = useState(""),
+    [openVersions, setOpenVersions] = useState<Set<string>>(new Set()),
     [compactIngredients, setCompactIngredients] = useState(false),
     [productText, setProductText] = useState(""),
     [dirty, setDirty] = useState(false),
@@ -543,7 +548,7 @@ export default function Formulas({
       <section className="formula-lines">
         <div className="formula-line-frame">
           <div className="formula-table-scroll">
-            <ResponsiveTable className="formula-edit-lines" showAllMobileFields>
+            <ResponsiveTable className="formula-edit-lines" mobileTable={false} showAllMobileFields>
               <thead>
                 <tr>
                   <th>
@@ -715,7 +720,7 @@ export default function Formulas({
                           <DecimalInput
                             disabled={state.busy}
                             aria-label={`Cantidad fila ${index + 1}`}
-                            type="number"
+                            type="number" inputMode="decimal"
                             min="0.00000001"
                             max="999999999999"
                             step="any"
@@ -791,7 +796,7 @@ export default function Formulas({
                               Densidad (g/ml)
                               <DecimalInput
                                 aria-label={`Densidad fila ${index + 1}`}
-                                type="number"
+                                type="number" inputMode="decimal"
                                 min="0.00000001"
                                 max="999999.99999999"
                                 step="any"
@@ -822,7 +827,7 @@ export default function Formulas({
                             <DecimalInput
                               disabled={state.busy}
                               aria-label={`Porcentaje fila ${index + 1}`}
-                              type="number"
+                              type="number" inputMode="decimal"
                               min="0.00000001"
                               max="100"
                               step="any"
@@ -938,6 +943,7 @@ export default function Formulas({
     );
   }
   const filtered = formulas.filter((f) =>
+    (!catalogState || f.state === catalogState) &&
     [
       f.code,
       f.own_reference,
@@ -950,6 +956,12 @@ export default function Formulas({
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
+  const groupRows = formulaVersionGroups(filtered.map(f=>({ id:String(f.id),
+    family_id:f.family_id as string|undefined, version:Number(f.version), state:String(f.state), formula:f })))
+    .flatMap(({key,primary,history})=>[
+      { formula:primary.formula, group:key, history:history.length, prior:false },
+      ...(openVersions.has(key) ? history.map(version=>({formula:version.formula,group:key,history:0,prior:true})) : []),
+    ]);
   const draftWarnings = mode ? [
     !draft.product && "Producto sin seleccionar.",
     !(Number(draft.estimated_units) > 0) && "Unidades estimadas sin definir.",
@@ -959,16 +971,7 @@ export default function Formulas({
   const compared = formulas.find((f) => f.id === comparison);
   return (
     <>
-      <section className="intro formula-intro">
-        <div>
-          <h1 className="module-title">
-            <AppIcon name="module.formulas" />
-            Fórmulas
-          </h1>
-          <p>
-            Composición, versiones y costos estimados.
-          </p>
-        </div>
+      <AdminHeading title="Fórmulas" className="formula-intro">
         <div className="form-actions">
           {state.canWrite && (
             <AppButton disabled={state.busy} onClick={() => open("new")}>
@@ -982,7 +985,7 @@ export default function Formulas({
             onClick={() => state.run(load)}
           />
         </div>
-      </section>
+      </AdminHeading>
       {!mode && state.error && (
         <p role="alert" className="error">
           <AppIcon name="status.error" />
@@ -994,30 +997,34 @@ export default function Formulas({
         <div className="toolbar">
           <SearchField
             aria-label="Buscar fórmula"
-            placeholder="Código, producto, fórmula o estado…"
+            placeholder="Código o fórmula"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+        <div className="commercial-toggle formula-filters" role="group" aria-label="Estado de fórmulas">
+          {[["","Todas"],["current","Vigentes"],["inactive","Inactivas"]].map(([key,label])=>
+            <button key={key} type="button" className="secondary" aria-pressed={catalogState===key} onClick={()=>setCatalogState(key)}>{label}</button>)}
+        </div>
         <div className="formula-table-scroll formula-gallery">
-          <ResponsiveTable className="formula-catalog-table" showAllMobileFields compactRowActions>
+          <ResponsiveTable className="formula-catalog-table" mobileTable={false} showAllMobileFields compactRowActions>
             <thead>
               <tr>
                 <th>Código</th>
                 <th>Producto / fórmula</th>
                 <th>Versión</th>
                 <th>Estado</th>
-                <th>Precio BASE / unidad</th>
-                <th>Costo estimado / unidad</th>
+                <th>Precio base</th>
+                <th>Costo estimado</th>
                 <th>
-                  Margen aprox. (monto)<small>Precio − costo / unidad</small>
+                  Diferencia
                 </th>
-                <th>Margen aprox. (%)</th>
+                <th>Margen (%)</th>
                 <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((f) => {
+              {groupRows.map(({formula:f,group,history,prior}) => {
                 const presentation = centralVariant(
                   catalog.presentations || [],
                   f.product_id,
@@ -1046,7 +1053,7 @@ export default function Formulas({
                     ? (margin / price) * 100
                     : null;
                 return (
-                  <tr key={f.id}>
+                  <tr key={f.id} data-prior-version={prior || undefined}>
                     <td className="formula-catalog-code">{f.code}</td>
                     <td className="formula-catalog-product">
                       <div className="formula-product">
@@ -1065,6 +1072,12 @@ export default function Formulas({
                           {f.name && f.name.trim().toLocaleLowerCase() !== f.product_name?.trim().toLocaleLowerCase() && <small>{f.name}</small>}
                         </div>
                       </div>
+                      {history>0 && <button type="button" className="commercial-link formula-version-toggle"
+                        aria-expanded={openVersions.has(group)} onClick={()=>setOpenVersions(previous=>{
+                          const next=new Set(previous);
+                          if(next.has(group))next.delete(group);else next.add(group);
+                          return next;
+                        })}>{openVersions.has(group) ? "Ocultar versiones" : `Versiones anteriores (${history})`}</button>}
                     </td>
                     <td className="formula-catalog-version">v{f.version}</td>
                     <td className="formula-catalog-state">
@@ -1081,7 +1094,8 @@ export default function Formulas({
                             }
                           />
                         </span>
-                        {state.canWrite ? (
+                        <span className={state.canWrite ? "formula-state-label formula-state-mobile" : "formula-state-label"}>{labels[f.state]}</span>
+                        {state.canWrite && <div className="formula-state-control">
                           <SearchSelect
                             aria-label={`Estado ${f.code} v${f.version}`}
                             value={f.state}
@@ -1094,31 +1108,27 @@ export default function Formulas({
                               </option>
                             ))}
                           </SearchSelect>
-                        ) : (
-                          <span className="formula-state-label">
-                            {labels[f.state]}
-                          </span>
-                        )}
+                        </div>}
                       </div>
                     </td>
                     <td
-                      className="formula-amount"
+                      className="formula-amount formula-price-cell"
                       data-sort-value={price ?? ""}
                     >
                       {price == null
                         ? "Pendiente"
-                        : money(price, catalog.currency)}
+                        : adminMoney(price, catalog.currency)}
                     </td>
                     <td
-                      className="formula-amount"
+                      className="formula-amount formula-cost-cell"
                       data-sort-value={shownCost ?? ""}
                     >
                       {shownCost == null
                         ? "Pendiente"
-                        : money(shownCost, catalog.currency)}
+                        : adminMoney(shownCost, catalog.currency)}
                       {estimate.costPerGram != null && (
                         <small>
-                          {money(estimate.costPerGram, catalog.currency)} / g ·
+                          {adminMoney(estimate.costPerGram, catalog.currency, 6)} / g ·
                           fabricación
                         </small>
                       )}
@@ -1126,7 +1136,7 @@ export default function Formulas({
                     <td
                       data-sort-value={margin ?? ""}
                       className={
-                        "formula-amount" +
+                        "formula-amount formula-difference-cell" +
                         (margin == null || margin === 0
                           ? ""
                           : margin > 0
@@ -1138,9 +1148,9 @@ export default function Formulas({
                         ? f.production_mode === "variable_weight"
                           ? "Según peso real"
                           : "Pendiente"
-                        : money(margin, catalog.currency)}
+                        : adminMoney(margin, catalog.currency)}
                     </td>
-                    <td data-sort-value={marginPercent ?? ""}>
+                    <td className="formula-margin-cell" data-sort-value={marginPercent ?? ""}>
                       <MarginBadge value={marginPercent} />
                     </td>
                     <td className="actions formula-actions">
@@ -1183,6 +1193,8 @@ export default function Formulas({
                           >
                             Duplicar fórmula
                           </AppButton>
+                          {f.state !== "testing" && <AppButton className="secondary" disabled={state.busy}
+                            onClick={() => void changeState(f,"testing")}>Marcar en prueba</AppButton>}
                           {f.state !== "current" && (
                             <AppButton
                               className="secondary"
@@ -1206,6 +1218,13 @@ export default function Formulas({
                       )}
                       <IconDetails className="formula-estimate-details" open={false}>
                         <summary>Detalles de costos</summary>
+                      {estimate.cost!=null&&<small>Costo estimado total: {adminMoney(estimate.cost,catalog.currency)}</small>}
+                      {estimate.productionCost!=null&&<small>Fabricación por unidad: {adminMoney(estimate.productionCost,catalog.currency)}</small>}
+                      {estimate.referenceMaterials&&Object.entries({ingredients:"Ingredientes",packaging:"Empaque",supplies:"Insumos",intermediates:"Elaboraciones intermedias"})
+                        .map(([key,label])=>{
+                          const value=estimate.referenceMaterials[key as keyof typeof estimate.referenceMaterials];
+                          return value!=null&&Number(value)!==0?<small key={key}>{label}: {adminMoney(value,catalog.currency)}</small>:null;
+                        })}
                       {presentation && (
                         <small>
                           Variante central: {variantLabel(presentation)}
@@ -1245,7 +1264,7 @@ export default function Formulas({
       {mode && (
         <div className="overlay compact-form-overlay">
           <section
-            className="modal formula-dialog compact-form-dialog formula-compact-dialog"
+            className="modal formula-dialog compact-form-dialog formula-compact-dialog admin-scroll-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="formula-title"
@@ -1258,8 +1277,7 @@ export default function Formulas({
                 {actionNames[mode]}
                 {readOnly ? ` · ${draft.code} · v${draft.version}` : ""}
               </h2>
-              <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel"
-                aria-label="Cerrar fórmula" title="Cerrar" disabled={state.busy} onClick={close} />
+              <AdminClose label="Cerrar fórmula" disabled={state.busy} onClose={close} />
             </div>
             <form key={mode} className="compact-form" aria-busy={state.busy}
               data-dirty-managed
@@ -1280,7 +1298,7 @@ export default function Formulas({
                 if (!readOnly || mode === "notes") save(false);
               }}
             >
-              <div className="compact-form-body" ref={formulaBody}>
+              <div className="compact-form-body" ref={formulaBody} data-admin-scroll>
             {state.error && (
               <p role="alert" className="error">
                 <AppIcon name="status.error" />
@@ -1404,7 +1422,7 @@ export default function Formulas({
                   <label>
                     Días de curado
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       min="1"
                       max="3650"
                       step="1"
@@ -1438,7 +1456,7 @@ export default function Formulas({
                         ? "Cantidad total base"
                         : "Cantidad total a preparar"}
                       <DecimalInput
-                        type="number"
+                        type="number" inputMode="decimal"
                         min="0.00000001"
                         max="999999999999"
                         step="any"
@@ -1493,7 +1511,7 @@ export default function Formulas({
                 <label>
                   Unidades estimadas
                   <DecimalInput
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="1"
                     max="999999999999"
                     step="1"
@@ -1613,7 +1631,7 @@ export default function Formulas({
                     <label>
                       Contenido por unidad
                       <DecimalInput
-                        type="number"
+                        type="number" inputMode="decimal"
                         min="0.00000001"
                         max="999999999999"
                         step="any"
@@ -1634,7 +1652,7 @@ export default function Formulas({
                 <label>
                   Rendimiento final estimado del lote (g)
                   <DecimalInput
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0.00000001"
                     max="999999999999"
                     step="any"
@@ -1719,7 +1737,7 @@ export default function Formulas({
                     <label>
                       Porcentaje de merma
                       <DecimalInput
-                        type="number"
+                        type="number" inputMode="decimal"
                         min="0"
                         max="100"
                         step="any"
@@ -1758,7 +1776,7 @@ export default function Formulas({
                 <label className="formula-scale">
                   Factor de escala para esta vista
                   <DecimalInput
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0.00000001"
                     max="1000000"
                     step="any"
@@ -1836,7 +1854,7 @@ export default function Formulas({
                           .map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
                       </SearchSelect>
                     </label>
-                    <label>Cantidad<input type="number" min={selected?.whole_units ? 1 : 0.00000001} step={selected?.whole_units ? 1 : "any"} required readOnly={readOnly}
+                    <label>Cantidad<input type="number" inputMode="decimal" min={selected?.whole_units ? 1 : 0.00000001} step={selected?.whole_units ? 1 : "any"} required readOnly={readOnly}
                       value={line.quantity} onChange={(event) => update({ quantity: event.target.value })} /></label>
                     <label>Unidad
                       {selected?.whole_units && <small>Esta variante se consume en unidades enteras.</small>}
@@ -2104,14 +2122,6 @@ export default function Formulas({
                       : "Guardar"}
                   </AppButton>
                 )}
-                <AppButton
-                  type="button"
-                  className="secondary"
-                  disabled={state.busy}
-                  onClick={close}
-                >
-                  {readOnly ? "Volver" : "Cancelar"}
-                </AppButton>
               </div>
             </form>
           </section>

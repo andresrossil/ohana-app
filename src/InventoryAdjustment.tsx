@@ -1,3 +1,5 @@
+import { AdminClose } from "./AdminLayout";
+import { adminDate } from "./admin-presentation";
 import { useEffect, useRef, useState } from "react";
 import { request } from "./commerce";
 import { keyedRequest, today, useOperation, type Row } from "./operations";
@@ -103,13 +105,12 @@ export default function InventoryAdjustment({
     [review, setReview] = useState<Row | null>(null),
     [dirty, setDirty] = useState(false);
   useEffect(() => {
-    if (!countMode) return;
     if (state.error) scrollCompactFormToStart(body.current);
     else if (review) {
       reviewSection.current?.focus({ preventScroll: true });
       reviewSection.current?.scrollIntoView({ block: "start", inline: "nearest" });
     }
-  }, [countMode, review, state.error]);
+  }, [review, state.error]);
   useEffect(() => {
     state.run(async () => {
       const c = await inventoryRequest(company, "catalog");
@@ -360,6 +361,7 @@ export default function InventoryAdjustment({
   async function preview() {
     await state.run(async () => {
       validateCountChoices();
+      if (!reason.trim() || !date) throw Error("Completa la fecha y el motivo del documento.");
       if (rows.some((r) => !r.item_id) && !reversal)
         throw Error("Selecciona un artículo válido en todas las filas.");
       if (countMode) {
@@ -397,7 +399,7 @@ export default function InventoryAdjustment({
         })
       }
     >
-      Confirmar documento
+      {countMode ? "Confirmar documento" : "Confirmar ajuste"}
     </AppButton>
   );
   const reviewButton = (
@@ -455,10 +457,7 @@ export default function InventoryAdjustment({
           }}
         />
       </label>
-      {countMode ? <div className="inventory-document-value"><strong>Número de documento</strong><span>Automático al confirmar · INV-000001…</span></div> : <label>
-        Número de documento
-        <input readOnly value="Automático al confirmar · INV-000001…" />
-      </label>}
+      <small className="inventory-document-value">Número automático al confirmar</small>
       <label>
         Motivo obligatorio
         <AutoTextarea
@@ -485,6 +484,7 @@ export default function InventoryAdjustment({
   function addLine() {
     const line = empty();
     changed();
+    if (!countMode) setCollapsedRows(previous => new Set([...previous, ...rows.filter(row=>row.item_id&&String(row.quantity).trim()).map(row=>row.line_key)]));
     setRows(previous => [...previous, line]);
     requestAnimationFrame(() => {
       const article = document.getElementById(`inventory-line-${line.line_key}`)?.querySelector<HTMLInputElement>("input[data-search-select]");
@@ -564,6 +564,8 @@ export default function InventoryAdjustment({
     <div className="table-wrap">
       <ResponsiveTable
         className={countMode ? "inventory-count-table" : "inventory-edit-table"}
+        mobileTable={false}
+        compactRowActions
         onSortRows={(indexes) => {
           setReview(null);
           setRows(indexes.map((i) => rows[i]));
@@ -586,13 +588,13 @@ export default function InventoryAdjustment({
             const a = articles.find((a) => a.key === r.article),
               bu = cat.units.find((u: Row) => u.id === a?.unit_id);
             const values = countMode ? countValues(r) : null;
-            const unit = countMode ? cat.units.find((u: Row) => u.id === (r.unit_id || a?.unit_id))?.symbol : undefined;
+            const unit = cat.units.find((u: Row) => u.id === (r.unit_id || a?.unit_id))?.symbol;
             const rowOpen = !collapsedRows.has(r.line_key);
             const direction = values?.difference == null ? "Pendiente"
               : values.difference > 0 ? "Entrada" : values.difference < 0 ? "Salida" : "Sin diferencia";
             const action = countActions[r.count_action || "count"];
             return (
-              <tr key={r.line_key} id={`inventory-line-${r.line_key}`} data-count-collapsed={countMode && !rowOpen ? "true" : undefined}>
+              <tr key={r.line_key} id={`inventory-line-${r.line_key}`} data-count-collapsed={countMode && !rowOpen ? "true" : undefined} data-adjustment-collapsed={!countMode && !rowOpen ? "true" : undefined}>
                 <td className={countMode ? "count-index" : undefined}>{i + 1}</td>
                 <td className={countMode ? "count-type" : undefined}>
                   {r.item_kind === "material"
@@ -605,7 +607,8 @@ export default function InventoryAdjustment({
                 {columns.map(([key], ci) => (
                   <td
                     key={key}
-                    className={countMode ? "count-field count-" + key : undefined}
+                    data-sort-value={key === "article" ? a?.label : key === "unit" ? unit : undefined}
+                    className={countMode ? "count-field count-" + key : "adjustment-field adjustment-" + key}
                     onPaste={(e) => {
                       if (
                         e.clipboardData
@@ -620,7 +623,7 @@ export default function InventoryAdjustment({
                   >
                     {key === "article" ? (
                       <>
-                        {countMode && <button type="button" className="count-row-summary" aria-expanded={rowOpen}
+                        {(countMode || a || r.unresolved) && <button type="button" className={countMode ? "count-row-summary" : "adjustment-row-summary"} aria-expanded={rowOpen}
                           onClick={() => setCollapsedRows(old => {
                             const next = new Set(old);
                             if (next.has(r.line_key)) next.delete(r.line_key);
@@ -629,14 +632,15 @@ export default function InventoryAdjustment({
                           })}>
                           <span><strong>{a?.displayName || r.unresolved || `Artículo ${i + 1}`}</strong>
                             {a?.sku && <small>SKU {a.sku}</small>}
-                            {!rowOpen && <small>{action} · {r.quantity === "" ? "Sin cantidad" : [r.quantity, unit].filter(Boolean).join(" ")} · Diferencia {countText(values?.difference ?? null, unit, true)}</small>}
+                            {!rowOpen && <small>{r.quantity === "" ? "Sin cantidad" : [r.quantity, unit].filter(Boolean).join(" ")}
+                              {countMode ? ` · ${action} · Diferencia ${countText(values?.difference ?? null, unit, true)}` : r.notes ? ` · ${r.notes}` : ""}</small>}
                           </span>
                           <AppIcon name={rowOpen ? "action.collapse" : "action.expand"} />
                         </button>}
-                        <div className={countMode ? "count-article-control" : undefined}>
+                        <div className={countMode ? "count-article-control" : "adjustment-article-control"}>
                         <SearchSelect
-                          aria-label={countMode ? "Buscar artículo por nombre, SKU o código de barras" : undefined}
-                          resolveText={countMode ? value => findArticle(value)?.key : undefined}
+                          aria-label="Buscar artículo por nombre, SKU o código de barras"
+                          resolveText={value => findArticle(value)?.key}
                           wrapSelection={countMode}
                           value={r.article}
                           onChange={(e) =>
@@ -647,11 +651,11 @@ export default function InventoryAdjustment({
                           }
                         >
                           <option value="">
-                            {countMode ? "Nombre, SKU o código de barras" : "Seleccionar artículo"}
+                            Nombre, SKU o código de barras
                           </option>
                           {articles.map((a) => (
                             <option key={a.key} value={a.key}>
-                              {countMode && a.barcode && a.barcode !== a.sku ? `${a.label} · ${a.barcode}` : a.label}
+                              {a.barcode && a.barcode !== a.sku ? `${a.label} · ${a.barcode}` : a.label}
                             </option>
                           ))}
                         </SearchSelect>
@@ -662,6 +666,8 @@ export default function InventoryAdjustment({
                         )}
                         </div>
                       </>
+                    ) : !countMode && !rowOpen ? (
+                      <span>{key === "unit" ? unit : r[key]}</span>
                     ) : key === "unit" ? (
                       <SearchSelect
                         aria-label={countMode ? "Unidad de medida" : undefined}
@@ -708,7 +714,7 @@ export default function InventoryAdjustment({
                         step="any"
                         min="0"
                         aria-label={countMode ? "Cantidad" : undefined}
-                        inputMode={countMode ? "decimal" : undefined}
+                        inputMode={["weight", "quantity"].includes(key) ? "decimal" : undefined}
                         readOnly={outgoing && key === "weight"}
                         value={r[key] ?? ""}
                         onChange={(e) =>
@@ -730,17 +736,17 @@ export default function InventoryAdjustment({
                 <td className={countMode ? "count-remove" : undefined}>
                   <AppButton
                     type="button"
-                    className={countMode ? "secondary catalog-icon-button" : "danger"}
-                    iconKey={countMode ? "action.cancel" : undefined}
-                    aria-label={countMode ? `Quitar línea ${i + 1}` : undefined}
-                    title={countMode ? "Quitar línea" : undefined}
+                    className="secondary catalog-icon-button"
+                    iconKey={countMode ? "action.cancel" : "action.delete"}
+                    aria-label={`Quitar línea ${i + 1}`}
+                    title="Quitar línea"
                     disabled={state.busy}
                     onClick={() => {
                       changed();
                       setRows(rows.filter((_, j) => j !== i));
                     }}
                   >
-                    {countMode ? null : "Quitar"}
+
                   </AppButton>
                 </td>
               </tr>
@@ -753,18 +759,24 @@ export default function InventoryAdjustment({
   const reviewContent = (
     <>
       {review && (
-        <section className="inventory-review" ref={countMode ? reviewSection : undefined} tabIndex={countMode ? -1 : undefined}>
+        <section className="inventory-review" ref={reviewSection} tabIndex={-1}>
           <h3>Revisar documento · {review.line_count} líneas</h3>
           {countMode&&<p>{review.changed_count} artículos con diferencia · {review.unchanged_count} sin movimiento. Las filas sin diferencia se conservarán en la captura histórica y no generarán entradas ni salidas.</p>}
           <p>
-            {inventoryKinds[review.kind]} · {review.date} · {review.reason}
+            {inventoryKinds[review.kind]} · {adminDate(review.date)} · {review.reason}
           </p>
           <p>
             {review.quantity_totals
               ?.map((x: Row) => `${num(x.quantity)} ${x.unit}`)
               .join(" · ")}{" "}
           </p>
-          <div className="table-wrap">
+          {!countMode&&notes.trim()&&<small>{notes}</small>}
+          {!countMode&&<ul className="adjustment-review-lines">{(review.lines??[]).map((r:Row)=><li key={r.line_key}>
+            <strong>{[r.snapshot?.sku,r.snapshot?.name].filter(Boolean).join(" · ")}</strong>
+            <span>{num(r.quantity)} {r.snapshot?.input_unit}</span>
+            {r.notes&&<small>{r.notes}</small>}
+          </li>)}</ul>}
+          {countMode&&<div className="table-wrap">
             <ResponsiveTable>
               <thead>
                 <tr>
@@ -785,7 +797,7 @@ export default function InventoryAdjustment({
                 ))}
               </tbody>
             </ResponsiveTable>
-          </div>
+          </div>}
           {review.warnings.length > 0 && (
               <ul>
                 {review.warnings.map((s: string, i: number) => (
@@ -825,9 +837,9 @@ export default function InventoryAdjustment({
     </>
   );
   return (
-    <div className={countMode ? "overlay compact-form-overlay" : "overlay"}>
+    <div className="overlay compact-form-overlay">
       <section
-        className={countMode ? "modal inventory-adjustment compact-form-dialog inventory-count-dialog" : "modal inventory-adjustment"}
+        className={countMode ? "modal inventory-adjustment compact-form-dialog inventory-count-dialog" : "modal inventory-adjustment compact-form-dialog admin-scroll-dialog inventory-adjustment-dialog"}
         role="dialog"
         aria-modal="true"
         aria-label={countMode ? "Conteo de inventario" : "Ajuste de existencias"}
@@ -854,16 +866,26 @@ export default function InventoryAdjustment({
             <div className="compact-form-actions inventory-count-footer">{addLineButton}{cancel}{reviewButton}</div>
           </fieldset>
         </> : <>
-          <header className="catalog-head">
-            <h2>Ajuste de existencias</h2>
-            <AppButton className="secondary" disabled={state.busy} onClick={close}>Cerrar</AppButton>
+          <header className="compact-form-header">
+            <h2>Ajuste de existencias {review && <small>· En revisión</small>}</h2>
+            <AdminClose label="Cerrar ajuste de existencias" disabled={state.busy} onClose={close}/>
           </header>
-          <fieldset disabled={state.busy}>
-            {documentFields}
-            {alerts}
-            {!reversal && <>{pasteFields}{itemTable}<div className="inventory-add-line">{addLineButton}</div></>}
-            {reviewContent}
-            <div className="actions inventory-adjustment-footer">{!reversal&&addLineButton}{reviewButton}{confirmButton}{cancel}</div>
+          <fieldset className="compact-form" disabled={state.busy}>
+            <div className="compact-form-body" ref={body} data-admin-scroll>
+              {alerts}
+              {review ? reviewContent : <>
+                <FormSection initiallyOpen={!reason.trim() || !date} title="Datos del documento" icon="status.info">{documentFields}</FormSection>
+                {!reversal && <>
+                  {rows.length ? itemTable : <p className="muted">Agrega una línea o pega artículos desde Excel.</p>}
+                  <div className="inventory-add-line">{addLineButton}</div>
+                  <FormSection initiallyOpen={false} title="Pegar desde Excel" icon="action.upload">{pasteFields}</FormSection>
+                </>}
+              </>}
+            </div>
+            <div className="compact-form-actions inventory-adjustment-footer">
+              {review ? <><AppButton className="secondary" iconKey="action.back" onClick={()=>setReview(null)}>Volver a editar</AppButton>{confirmButton}</>
+                : <><small>{rows.length} líneas</small>{!reversal&&addLineButton}{reviewButton}</>}
+            </div>
           </fieldset>
         </>}
       </section>

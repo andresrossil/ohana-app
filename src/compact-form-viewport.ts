@@ -9,16 +9,17 @@ export function useCompactFormViewport(body: RefObject<HTMLDivElement | null>) {
       frame = requestAnimationFrame(() => {
         const field = document.activeElement;
         if (!(field instanceof HTMLElement) || !body.current?.contains(field)) return;
-        const dialog = body.current.closest(".compact-form-dialog");
+        const dialog = body.current.closest(".compact-form-dialog, .wtw-dialog");
         if (!dialog) return;
-        const bounds = dialog.getBoundingClientRect();
+        const scroll = body.current.matches("[data-admin-scroll], .wtw-body") ? body.current : dialog;
+        const bounds = scroll.getBoundingClientRect();
         const header = dialog.querySelector(".compact-form-header")?.getBoundingClientRect();
         const footer = dialog.querySelector(".compact-form-actions")?.getBoundingClientRect();
         const target = field.getBoundingClientRect();
         const top = Math.max(bounds.top, header?.bottom ?? bounds.top);
         const bottom = Math.min(bounds.bottom, footer?.top ?? bounds.bottom);
-        if (target.top < top) dialog.scrollBy({ top: target.top - top - 8 });
-        else if (target.bottom > bottom) dialog.scrollBy({ top: target.bottom - bottom + 8 });
+        if (target.top < top) scroll.scrollBy({ top: target.top - top - 8 });
+        else if (target.bottom > bottom) scroll.scrollBy({ top: target.bottom - bottom + 8 });
       });
     }
     viewport?.addEventListener("resize", keepFocusedFieldVisible);
@@ -30,5 +31,6 @@ export function useCompactFormViewport(body: RefObject<HTMLDivElement | null>) {
 }
 
 export function scrollCompactFormToStart(body: HTMLDivElement | null) {
-  body?.closest(".compact-form-dialog")?.scrollTo({ top: 0 });
+  const scroll = body?.matches("[data-admin-scroll], .wtw-body") ? body : body?.closest(".compact-form-dialog");
+  scroll?.scrollTo({ top: 0 });
 }

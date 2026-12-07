@@ -87,3 +87,47 @@
 }
 
 .shell .cost-summary-compact th button { padding: 3px; gap: 4px; font-size: inherit; white-space: normal; text-align: start; }
+
+.shell .formula-catalog .formula-gallery {max-width:100%;overflow-x:auto}
+.shell .formula-catalog-table :is(th,td) {overflow-wrap:break-word}
+.shell .formula-catalog .formula-filters {padding:3px 8px;gap:4px}
+.shell .formula-filters button {padding:4px 8px;min-height:38px}
+.shell .formula-catalog-table tr[data-prior-version] .formula-product {margin-inline-start:8px}
+.shell .formula-catalog-table .formula-version-toggle {font-size:.8rem;padding:2px 4px}
+.shell .formula-catalog-table .margin-badge {padding:0;border:0;background:transparent;font-variant-numeric:tabular-nums}
+.shell .formula-catalog-table .formula-state-label {white-space:nowrap}
+.shell .formula-compact-dialog.admin-scroll-dialog {overflow:hidden}
+.shell .formula-compact-dialog.admin-scroll-dialog .compact-form-body {overflow:auto}
+@media (min-width:761px) {
+  .shell .formula-catalog-table {min-width:740px}
+}
+@media (max-width:760px) {
+  .shell .formula-catalog-table > tbody > tr {grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--admin-border)}
+  .shell .formula-catalog-table :is(.formula-price-cell,.formula-cost-cell,.formula-margin-cell) {grid-column:auto;min-width:0;font-size:.84rem}
+  .shell .formula-catalog-table .formula-difference-cell {grid-column:1/-1;font-size:.8rem}
+  .shell .formula-catalog-table .formula-actions {min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+  .shell .formula-catalog-table .formula-actions > button {width:auto}
+  .shell .formula-catalog-table .formula-product-text {word-break:normal;overflow-wrap:break-word}
+  .shell .formula-compact-dialog .formula-edit-lines {min-width:0}
+  .shell .formula-compact-dialog .formula-edit-lines td {min-width:0!important}
+}
+.shell .formula-catalog-table .formula-state-mobile {display:none}
+@media(max-width:760px) {
+  .shell .formula-catalog-table .formula-state-mobile {display:inline}
+  .shell .formula-catalog-table .formula-state-control {display:none}
+}
+.shell .formula-catalog .toolbar {flex-direction:row;align-items:center;min-height:0}
+.shell .formula-intro .form-actions {display:flex;width:auto;gap:4px;margin:0}
+.shell .formula-intro .form-actions > button {width:auto;flex:none;padding:4px 8px;min-height:40px}
+.shell .formula-catalog-table .formula-version-toggle {background:transparent;color:var(--admin-primary);border:0;min-height:36px}
+@media (max-width:760px) {
+  .shell .formula-catalog-table .formula-price-cell {grid-area:3/1}
+  .shell .formula-catalog-table .formula-cost-cell {grid-area:3/2}
+  .shell .formula-catalog-table .formula-margin-cell {grid-area:3/3}
+  .shell .formula-catalog-table .formula-difference-cell {grid-row:4}
+  .shell .formula-catalog-table .mobile-cell-label {overflow-wrap:break-word}
+}
+@media (max-width:760px) {
+  .shell .formula-catalog-table .formula-actions > button {flex:0 1 auto}
+  .shell .formula-catalog-table .formula-actions > .catalog-icon-button {flex:0 0 40px;width:40px;padding-inline:4px}
+}

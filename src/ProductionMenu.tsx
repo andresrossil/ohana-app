@@ -13,12 +13,20 @@ export default function ProductionMenu({ children, document }: { children: React
         if (!panel) return;
         const anchor = event.currentTarget.getBoundingClientRect();
         const needed = 16 + 47 * panel.childElementCount;
-        const viewportHeight = window.visualViewport?.height || window.innerHeight;
-        panel.style.top = `${anchor.bottom + needed + 5 <= viewportHeight
-          ? anchor.bottom + 5
-          : Math.max(4, anchor.top - needed)}px`;
-        const menuWidth = Math.min(220, window.innerWidth - 16);
-        panel.style.right = `${Math.max(8, Math.min(window.innerWidth - menuWidth - 8, window.innerWidth - anchor.right))}px`;
+        const viewport = window.visualViewport;
+        const viewportTop = viewport?.offsetTop ?? 0;
+        const viewportLeft = viewport?.offsetLeft ?? 0;
+        const viewportHeight = viewport?.height ?? window.innerHeight;
+        const viewportWidth = viewport?.width ?? window.innerWidth;
+        const menuHeight = Math.min(needed, viewportHeight - 16);
+        const menuWidth = Math.min(220, viewportWidth - 16);
+        const top = anchor.bottom + menuHeight + 8 <= viewportTop + viewportHeight
+          ? anchor.bottom + 4 : anchor.top - menuHeight - 4;
+        panel.style.top = `${Math.max(viewportTop + 8, top)}px`;
+        panel.style.maxHeight = `${Math.max(0, viewportHeight - 16)}px`;
+        panel.style.width = `${Math.max(0, menuWidth)}px`;
+        const left = Math.max(viewportLeft + 8, Math.min(anchor.right - menuWidth, viewportLeft + viewportWidth - menuWidth - 8));
+        panel.style.left = `${left}px`;
       }}>
       <EllipsisVertical size={18} aria-hidden="true" />
     </button>
