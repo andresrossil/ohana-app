@@ -51,21 +51,24 @@ export function MarginProvider({
   );
 }
 export const useMarginRanges = () => useContext(Context);
-export function MarginBadge({ value }: { value: number | null }) {
+export function MarginBadge({ value, stacked = false }: { value: number | null; stacked?: boolean }) {
   const ranges = useContext(Context),
     r = marginRange(value, ranges);
   if (!r) return <span className="muted">Pendiente</span>;
+  const percentage = value!.toLocaleString("es-GT", { maximumFractionDigits: 2 }) + " %";
   return (
     <span
-      className="margin-badge"
+      className={stacked ? "margin-badge margin-badge-stacked" : "margin-badge"}
       style={{ color: r.color, borderColor: r.color }}
       title={r.label}
     >
       <AppIcon name={r.icon} />
-      <span>
-        {value!.toLocaleString("es-GT", { maximumFractionDigits: 2 })} % ·{" "}
-        {r.label}
-      </span>
+      {stacked ? (
+        <>
+          <span className="margin-badge-percentage">{percentage}</span>
+          <span className="margin-badge-description">{r.label}</span>
+        </>
+      ) : <span>{percentage} · {r.label}</span>}
     </span>
   );
 }

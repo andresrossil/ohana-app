@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.28
+
+- Alinea los indicadores de estado y margen de Fórmulas y organiza los importes en dos columnas en móvil.
+
 ## 0.2.27
 
 - Compacta Productos y muestra tarjetas en pantallas estrechas con filtros, detalles y acceso a variantes.

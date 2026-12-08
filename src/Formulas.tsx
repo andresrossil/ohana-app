@@ -1151,7 +1151,7 @@ export default function Formulas({
                         : adminMoney(margin, catalog.currency)}
                     </td>
                     <td className="formula-margin-cell" data-sort-value={marginPercent ?? ""}>
-                      <MarginBadge value={marginPercent} />
+                      <MarginBadge value={marginPercent} stacked />
                     </td>
                     <td className="actions formula-actions">
                       <AppButton
