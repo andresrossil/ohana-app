@@ -62,10 +62,10 @@
 .product-form-photo { min-width: 0; }
 .product-form-photo .compact-photo { grid-column: auto; }
 .compact-form .check-label > span > small { display: block; }
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   .shell .product-row-actions button[aria-expanded] { display: none; }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .shell .products-catalog { padding: 8px; }
   .products-toolbar { grid-template-columns: minmax(0, 1fr); }
   .products-toolbar h2 { grid-column: auto; }
@@ -89,5 +89,48 @@
   .product-mobile-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
   .product-mobile-identity small { margin: 0; font-size: 12px; }
   .shell .product-row-actions .catalog-icon-button { margin: 0; }
-  .shell .product-form-photo { grid-column: 1 / -1; }
+
+}
+
+.shell .products-heading {display:flex;flex-wrap:nowrap;gap:4px}
+.shell .products-title {display:flex;flex:1 1 auto;align-items:center;gap:5px;min-width:0}
+.shell .products-title h1 {display:flex;align-items:center;gap:4px;font-size:clamp(1rem,4.8vw,1.4rem);white-space:nowrap}
+.shell .products-title h1 .app-icon {flex:none}
+.shell .products-heading > button {flex:none;width:auto;min-height:40px;padding:4px 7px;font-size:.82rem}
+.shell .products-toolbar {grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:4px}
+.shell .products-toolbar button[data-filter-active=true] {border-color:var(--admin-primary)}
+.products-status {gap:4px;margin-bottom:4px}
+.shell .products-status button {min-height:38px;padding:3px 8px;font-size:.82rem}
+.products-filters:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:5px;margin-block:5px}
+.shell .products-filters .catalog-filters {margin:0}
+.shell .products-table :is(th,td),.product-identity-content > div:last-child {overflow-wrap:break-word}
+.shell .products-table .product-thumb {flex:0 0 42px}
+.shell .product-thumb .product-photo {width:42px;height:42px}
+@media(max-width:900px) {
+  .shell .products-table > tbody > tr {grid-template-columns:minmax(0,1fr) auto}
+  .shell .products-table > tbody > tr:has(button[popovertarget]) > .product-identity,
+  .shell .products-table > tbody > tr > .product-identity {padding-inline-end:0!important}
+  .shell .products-table > tbody > tr > .product-row-actions {
+    position:static;grid-area:2/2;width:auto!important;padding:0;
+  }
+  .shell .products-table > tbody > tr > .product-variants-action {grid-area:2/1;min-width:0}
+  .shell .products-table :is(.product-variants-action,.product-row-actions) button {
+    width:auto;min-height:40px;padding:3px 5px;font-size:.75rem;white-space:nowrap;
+  }
+  .shell .products-table .product-row-actions button {min-width:36px!important}
+  .shell .products-table .product-mobile-identity .catalog-badge {font-size:.7rem;white-space:nowrap}
+  .shell .products-table .product-identity-content strong {line-height:1.25;overflow-wrap:break-word;word-break:normal}
+}
+
+@media (max-width:760px) {
+  .shell .product-form-photo { grid-column:1/-1; }
+}
+@media (min-width:761px) and (max-width:900px) {
+  .shell .products-table,.shell .products-table tbody {display:grid;gap:6px}
+  .shell .products-table thead {display:none}
+  .shell .products-table tbody tr {display:grid;border:1px solid var(--admin-border);border-radius:8px}
+  .shell .products-table tbody tr td {display:block;min-width:0}
+  .shell .products-table tbody tr td.product-row-actions {display:flex}
+  .shell .products-table tbody tr[data-expanded=false] .mobile-extra {display:none}
+  .shell .products-table tr[data-expanded=true] .mobile-extra .mobile-cell-label {display:block;font-size:.75rem;color:var(--admin-muted)}
 }

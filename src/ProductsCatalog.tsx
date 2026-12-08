@@ -8,7 +8,7 @@ import ProductImage from "./ProductImage";
 import VariantManager from "./VariantManager";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import ProductCreateForm from "./ProductCreateForm";
-import ProductActions from "./ProductActions";
+import ProductionMenu from "./ProductionMenu";
 import type { ComponentProps, FormEvent } from "react";
 import { supabase as db } from "./client";
 import type { CatalogRow } from "./sheet-model";
@@ -51,6 +51,9 @@ export default function ProductsCatalog({
   const [edit, setEdit] = useState<CatalogRow | null | undefined>(),
     [query, setQuery] = useState(""),
     [origin, setOrigin] = useState(""),
+    [status, setStatus] = useState("all"),
+    [filtersOpen, setFiltersOpen] = useState(false),
+    [refreshing, setRefreshing] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const saving = useRef(false);
@@ -112,7 +115,7 @@ export default function ProductsCatalog({
           variantIndex.some(
             (v) => v.product_id === p.id && matchesCatalog(v, query),
           )) &&
-        originMatches(p.origin_id, origin),
+        originMatches(p.origin_id, origin) && (status === "all" || Boolean(p.active) === (status === "active")),
     ),
     sort.column,
     sort.direction,
@@ -190,15 +193,9 @@ export default function ProductsCatalog({
   return (
     <>
       <div className="products-home">
-      <section className="products-heading dashboard-welcome">
-        <div>
-          <span>Lo que creas</span>
-          <h1 className="module-title">
-            <AppIcon name="module.products" />
-            Productos
-          </h1>
-          <p>Tu catálogo de productos terminados.</p>
-        </div>
+      <header className="products-heading admin-module-heading" data-admin-sticky>
+        <div className="products-title"><h1><AppIcon name="module.products" /> Productos</h1>
+          <small aria-label={`${products.length} productos registrados`}>{products.length}</small></div>
         {canWrite && (
           <AppButton
             type="button" iconKey="action.add"
@@ -211,22 +208,40 @@ export default function ProductsCatalog({
             Nuevo
           </AppButton>
         )}
-      </section>
-      <section className="dashboard-surface products-catalog">
+        <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.refresh"
+          aria-label="Actualizar productos" title="Actualizar" disabled={busy||refreshing} onClick={async()=>{
+            setRefreshing(true);setError("");
+            try { await onSaved(); }
+            catch (error) { setError(error instanceof Error ? error.message : "No se pudo actualizar el listado."); }
+            finally { setRefreshing(false); }
+          }} />
+      </header>
+      {error&&edit===undefined&&<p className="error" role="alert">{error}</p>}
+      <section className="dashboard-surface products-catalog" aria-label="Listado de productos">
         <div className="products-toolbar">
-          <h2 className="dashboard-section-heading">
-            Tu catálogo <small>{products.length}</small>
-          </h2>
-          <SearchField
-            aria-label="Buscar productos"
-            placeholder="Nombre, SKU o código de barras…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <SearchField aria-label="Buscar productos" placeholder="Nombre, SKU o código" value={query}
+            onChange={event=>setQuery(event.target.value)} />
+          <AppButton type="button" className="secondary catalog-icon-button" iconKey="control.filter"
+            aria-label={origin ? "Filtros de productos activos" : "Filtros de productos"}
+            title="Filtros" aria-controls="products-filters" aria-expanded={filtersOpen}
+            data-filter-active={!!origin} onClick={()=>setFiltersOpen(value=>!value)} />
+        </div>
+        <div className="commercial-toggle products-status" role="group" aria-label="Estado del producto">
+          {[["all","Todos"],["active","Activos"],["inactive","Inactivos"]].map(([key,label])=>
+            <button key={key} type="button" className="secondary" aria-pressed={status===key} onClick={()=>setStatus(key)}>{label}</button>)}
+        </div>
+        <div id="products-filters" className="products-filters" hidden={!filtersOpen}>
           <CatalogFilters origin={origin} onOrigin={setOrigin} origins={origins} wrapSelection />
+          <label>Ordenar por<SearchSelect value={sort.column} onChange={event=>setSort({...sort,column:event.target.value})}>
+            {[["name","Producto"],["sku","SKU"],["origin","Origen"],["barcode","Código de barras"],["active","Estado"],["created_at","Fecha de creación"]]
+              .map(([key,label])=><option key={key} value={key}>{label}</option>)}
+          </SearchSelect></label>
+          <label>Dirección<SearchSelect value={sort.direction} onChange={event=>setSort({...sort,direction:event.target.value as "asc"|"desc"})}>
+            <option value="asc">Ascendente</option><option value="desc">Descendente</option>
+          </SearchSelect></label>
         </div>
         <div className="table-wrap">
-          <ResponsiveTable className="products-table" compactRowActions>
+          <ResponsiveTable className="products-table" mobileTable={false} mobileBreakpoint={900} mobileInitiallyExpanded={false} compactRowActions sortable={false}>
             <thead>
               <tr>
                 {sortHeader("name", "Producto")}
@@ -240,27 +255,22 @@ export default function ProductsCatalog({
               </tr>
             </thead>
             <tbody>
-              {filtered.map((p) => (
+              {filtered.map((p) => {
+                const originName = origins.find(o=>o.id===p.origin_id)?.name || "Pendiente";
+                return (
                 <tr key={p.id}>
-                  <td className="product-identity">
+                  <td className="product-identity" data-mobile-visible>
                     <div className="product-identity-content">
                       <div className="product-thumb"><ProductImage path={p.photo_path} name={p.name} /></div>
                       <div>
                         <strong className="admin-name">{p.name}</strong>
-                        <div className="product-mobile-identity"><small>{p.sku || "—"}</small> <CatalogBadge active={p.active} /></div>
+                        <div className="product-mobile-identity"><small>{p.sku || "—"}</small><CatalogBadge origin={originName}/><CatalogBadge active={p.active} /></div>
                       </div>
                     </div>
                     {p.notes && <small className="product-row-notes">{p.notes}</small>}
                   </td>
                   <td className="product-desktop-identity">{p.sku || "—"}</td>
-                  <td>
-                    <CatalogBadge
-                      origin={
-                        origins.find((o) => o.id === p.origin_id)?.name ||
-                        "Pendiente"
-                      }
-                    />
-                  </td>
+                  <td className="product-desktop-identity"><CatalogBadge origin={originName}/></td>
                   <td>{p.barcode || "—"}</td>
                   <td className="product-desktop-identity"><CatalogBadge active={p.active} /></td>
                   <td>
@@ -274,12 +284,15 @@ export default function ProductsCatalog({
                     </AppButton>
                   </td>
                   <td className="actions product-row-actions">
-                    {(canWrite || p.barcode) && <ProductActions name={p.name}
-                      onEdit={canWrite ? () => { setError(""); setEdit(p); } : undefined}
-                      onBarcode={p.barcode ? () => onBarcode(p) : undefined} />}
+                    {(canWrite || p.barcode) && <ProductionMenu document={p.name}>
+                      {canWrite && <AppButton type="button" className="secondary" iconKey="action.edit"
+                        onClick={()=>{setError("");setEdit(p);}}>Editar</AppButton>}
+                      {p.barcode && <AppButton type="button" className="secondary" iconKey="action.barcode"
+                        onClick={()=>onBarcode(p)}>Código de barras</AppButton>}
+                    </ProductionMenu>}
                   </td>
                 </tr>
-              ))}
+              );})}
             </tbody>
           </ResponsiveTable>
           {!filtered.length && (

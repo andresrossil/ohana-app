@@ -13,6 +13,7 @@ export default function CatalogFields({
   origins,
   compact = false,
   fieldMessage,
+  onSkuChange,
   requestCodes = async (requests) => {
     const { data, error } = await db.rpc("suggest_catalog_skus", {
       p_company: company,
@@ -27,6 +28,7 @@ export default function CatalogFields({
   item?: CatalogRow | null;
   origins: CatalogRow[];
   compact?: boolean;
+  onSkuChange?: () => void;
   fieldMessage?: (name: string) => ReactNode;
   requestCodes?: (
     requests: { key: string; prefix: string }[],
@@ -46,6 +48,7 @@ export default function CatalogFields({
   function changeSku(v: string) {
     skuRef.current = v;
     setSku(v);
+    onSkuChange?.();
     if (!customRef.current) setBarcode(linkedBarcode(v, "", false));
   }
   async function suggest(value = classification) {
@@ -91,7 +94,7 @@ export default function CatalogFields({
   const originField = (
       <label>
         Origen
-        <SearchSelect wrapSelection={compact} data-validation-field={compact ? "origin_id" : undefined} name="origin_id" defaultValue={item?.origin_id || ""}>
+        <SearchSelect wrapSelection={compact || kind === "material"} data-validation-field={compact ? "origin_id" : undefined} name="origin_id" defaultValue={item?.origin_id || ""}>
           <option value="">Pendiente de definir</option>
           {origins
             .filter((o) => o.active || o.id === item?.origin_id)
@@ -114,7 +117,7 @@ export default function CatalogFields({
           <SearchSelect
             name="classification"
             data-validation-field={compact ? "classification" : undefined}
-            wrapSelection={compact}
+            wrapSelection={compact || kind === "material"}
             value={classification}
             onChange={(e) => {
               suggestionVersion.current++;

@@ -1,0 +1,80 @@
+.shell .overlay > .material-master-dialog {
+  width:min(960px,100%);
+  max-width:100%;
+  padding:0;
+  overflow:hidden;
+}
+.shell .material-master-dialog .material-master-header {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:6px;
+  align-items:start;
+  padding:6px 9px;
+}
+.shell .material-master-header h2 {
+  font-size:1.08rem;
+  line-height:1.2;
+  overflow-wrap:break-word;
+}
+.shell .material-master-header small {display:block;margin-top:2px}
+.shell .material-master-header .catalog-icon-button {margin:0;justify-self:end}
+.shell .material-master-dialog .material-tab-list {
+  display:flex;
+  flex:0 0 auto;
+  flex-wrap:nowrap;
+  gap:4px;
+  overflow-x:auto;
+  margin:0;
+  padding:4px 7px;
+  border-block-end:1px solid var(--admin-border);
+}
+.shell .material-master-dialog .material-tab-list button {
+  flex:1 0 auto;
+  min-width:0;
+  min-height:36px;
+  width:auto;
+  padding:4px 6px;
+  font-size:.82rem;
+  white-space:nowrap;
+}
+.shell .material-master-dialog .material-tab-list button[aria-selected=true] {
+  background:var(--admin-primary);color:var(--admin-button-text);
+}
+.shell .material-master-dialog [data-admin-scroll] {padding:8px;min-width:0}
+.shell .material-master-dialog :is(.material-full-field,.catalog-fields) {grid-column:1/-1;width:100%;min-width:0}
+.shell .material-master-dialog fieldset {min-inline-size:0}
+.shell .material-master-dialog .catalog-fields {padding:5px 7px;margin:0}
+.shell .material-master-dialog .sku-field {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+.shell .material-master-dialog .sku-field :is(input,button) {min-width:0;width:auto}
+.shell .material-master-dialog .sku-field button {padding-inline:6px;white-space:nowrap;font-size:.8rem}
+.shell .material-master-dialog .compact-form-actions {
+  display:flex;flex-wrap:nowrap;justify-content:flex-end;margin:0;
+}
+.shell .material-master-dialog .compact-form-actions button {flex:0 0 auto;width:auto;min-width:0}
+@media(max-width:760px) {
+  .shell .material-master-dialog :is(.commercial-fields,.compact-form-grid,.catalog-fields) {
+    grid-template-columns:minmax(0,1fr);
+    gap:5px;
+  }
+  .shell .material-master-dialog .material-master-header .catalog-icon-button {min-width:40px;width:40px}
+  .shell .material-master-dialog .material-master-header h2 {
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;
+  }
+  .shell .material-master-dialog :is(input:not([type=checkbox]),textarea) {font-size:16px;min-height:36px}
+  .shell .material-master-dialog :is(.table-wrap,.sheet-scroll) {max-width:100%}
+}
+@media(max-height:500px) and (max-width:760px) {
+  .shell .material-master-dialog .material-master-header h2 {-webkit-line-clamp:2}
+  .shell .material-master-dialog .compact-form-actions {padding-block:2px}
+}
+.shell .overlay > .material-master-dialog > form.compact-form {
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  min-height:0;
+}
+.shell .overlay > .material-master-dialog [data-admin-scroll] {
+  flex:1 1 auto;
+  min-height:0;
+}
+.shell .material-master-dialog .compact-form-actions {align-self:stretch;width:100%;box-sizing:border-box}

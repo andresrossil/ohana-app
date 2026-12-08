@@ -309,20 +309,19 @@ export default function MaterialCreateForm({
   return (
     <div className="overlay compact-form-overlay">
       <section
-        className="modal material-create-modal compact-form-dialog"
+        className="modal material-create-modal compact-form-dialog material-master-dialog admin-scroll-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-material-title"
       >
-        <div className="compact-form-header">
+        <div className="compact-form-header material-master-header">
           <div>
-            <p className="eyebrow"><AppIcon name="module.materials" /> Materiales</p>
             <h2 id="new-material-title">Nuevo material</h2>
           </div>
           <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel"
             aria-label="Cerrar formulario" title="Cerrar formulario" disabled={state.busy} onClick={close} />
         </div>
-        <MaterialTabs value={materialTab} onChange={setMaterialTab}/>
+        <MaterialTabs value={materialTab} onChange={tab=>{setMaterialTab(tab);body.current?.scrollTo(0,0);}}/>
         <form className="compact-form" noValidate data-dirty-managed aria-busy={state.busy}
           onChange={(event) => {
             setDirty(true);
@@ -333,7 +332,7 @@ export default function MaterialCreateForm({
             });
           }}
           onSubmit={(event) => { event.preventDefault(); void save(event.currentTarget); }}>
-          <div ref={body} className="compact-form-body">
+          <div ref={body} className="compact-form-body" data-admin-scroll>
         {state.error && (
           <p className="error" role="alert">
             <AppIcon name="status.error" />
@@ -343,7 +342,7 @@ export default function MaterialCreateForm({
         {state.notice && <p role="status">{state.notice}</p>}
           <div role="tabpanel" aria-label="General" data-material-tab="General" hidden={materialTab!=="General"}>
           <fieldset className="compact-form-grid" disabled={disabled}>
-            <label>
+            <label className="form-wide">
               Nombre del material *
               <AutoTextarea
                 name="name"
@@ -355,6 +354,10 @@ export default function MaterialCreateForm({
             </label>
             {textField(1, "Otro nombre")}
           </fieldset>
+            <fieldset className="compact-form-grid" disabled={disabled}>
+              <legend>Identificación y organización</legend>
+              <CatalogFields company={company} kind="material" compact origins={catalog.catalog_origins || []} onSkuChange={()=>setDirty(true)} />
+            </fieldset>
           </div>
           <div role="tabpanel" aria-label="Otros" data-material-tab="Otros" hidden={materialTab!=="Otros"}><fieldset className="compact-form-grid" disabled={disabled}>
             <MaterialPhoto compact onChange={() => setDirty(true)} />
@@ -363,15 +366,6 @@ export default function MaterialCreateForm({
               <textarea name="notes" rows={2} maxLength={5000} />
             </label>
           </fieldset>
-          </div>
-          <div role="tabpanel" aria-label="Identificación" data-material-tab="General" hidden={materialTab!=="General"}>
-            <fieldset className="compact-form-grid" disabled={disabled}>
-            <CatalogFields
-              company={company}
-              kind="material" compact
-              origins={catalog.catalog_origins || []}
-            />
-            </fieldset>
           </div>
           <div role="tabpanel" aria-label="Compras" data-material-tab="Compras" hidden={materialTab!=="Compras"}>
           <fieldset className="compact-form-grid" disabled={disabled}>
@@ -525,7 +519,7 @@ export default function MaterialCreateForm({
           <div className="compact-form-actions">
             <AppButton type="button" className="secondary" iconKey="action.cancel" disabled={state.busy} onClick={close}>Cancelar</AppButton>
             <AppButton type="submit" iconKey="action.save" disabled={disabled || !state.canWrite}>
-              {state.busy ? "Guardando…" : "Guardar material"}
+              {state.busy ? "Guardando…" : "Guardar"}
             </AppButton>
           </div>
         </form>

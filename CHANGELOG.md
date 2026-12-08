@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.27
+
+- Compacta Productos y muestra tarjetas en pantallas estrechas con filtros, detalles y acceso a variantes.
+- Ajusta los formularios de Materiales con pestañas en una fila, cuerpo desplazable y acciones fijas.
+
 ## 0.2.26
 
 - Compacta el ajuste de inventario y separa la captura de la revisión previa.

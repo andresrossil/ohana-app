@@ -1,3 +1,4 @@
+import { useCompactFormViewport } from "./compact-form-viewport";
 import MaterialTabs, { type MaterialTab } from "./MaterialTabs";
 import "./supply-planning.css";
 import Dashboard from "./Dashboard";
@@ -149,6 +150,8 @@ function App() {
     protection.clear();
     setPendingNavigation(null);
   }, [company, session?.user.id]);
+  const materialEditBody = useRef<HTMLDivElement>(null);
+  useCompactFormViewport(materialEditBody);
   const authIdentity = useRef<string | null>(null);
   const contextVersion = useRef(0);
   const activeCompany = companies.find((c) => c.id === company);
@@ -559,6 +562,7 @@ function App() {
       {title}
       <SearchSelect
         name={key}
+        wrapSelection={tab === "raw_materials"}
         required={required}
         defaultValue={edit?.[key] || ""}
         disabled={disabled}
@@ -805,7 +809,7 @@ function App() {
           }}
         />
         <main className={["dashboard", "materials", "products"].includes(section) ? "dashboard-main" : undefined}>
-          {section!=="customers"&&section!=="suppliers"&&section!=="inventory"&&section!=="purchases"&&section!=="materials"&&section!=="formulas"&&<header className={["sales","order-preparation","settlements"].includes(section)?"commercial-route":undefined}>
+          {section!=="customers"&&section!=="suppliers"&&section!=="inventory"&&section!=="purchases"&&section!=="materials"&&section!=="products"&&section!=="formulas"&&<header className={["sales","order-preparation","settlements"].includes(section)?"commercial-route":undefined}>
             <span>OHANA / {sectionTitle.toUpperCase()}</span>
             <span className="badge" hidden={accessLabel==="Acceso de edición"}>
               {accessLabel}
@@ -1551,26 +1555,26 @@ function App() {
             onDirty={setSheetDirty}
           />
         )}
-        {tab==="raw_materials"&&edit?.id&&<div className="overlay commercial-overlay">
-          <section role="dialog" aria-modal="true" aria-label="Ficha del material" className="modal commercial-dialog"
+        {tab==="raw_materials"&&edit?.id&&<div className="overlay compact-form-overlay">
+          <section role="dialog" aria-modal="true" aria-label="Ficha del material" className="modal commercial-dialog compact-form-dialog material-master-dialog admin-scroll-dialog"
             data-navigation-dirty={materialDirty||sheetDirty}>
-            <header className="commercial-header"><div><h2>{edit.name}</h2>{edit.sku&&<small>{edit.sku}</small>}</div>
-              <AppButton className="secondary" aria-label="Cerrar" iconKey="action.cancel" disabled={busy} onClick={closeMaterial}>×</AppButton>
+            <header className="commercial-header compact-form-header material-master-header"><div><h2 title={edit.name}>{edit.name}</h2>{edit.sku&&<small>{edit.sku}</small>}</div>
+              <AppButton type="button" className="secondary catalog-icon-button" aria-label="Cerrar" iconKey="action.cancel" disabled={busy} onClick={closeMaterial}/>
             </header>
-            <MaterialTabs value={materialTab} onChange={setMaterialTab}/>
-            <div className="commercial-body">
+            <MaterialTabs value={materialTab} onChange={tab=>{setMaterialTab(tab);materialEditBody.current?.scrollTo(0,0);}}/>
+            <div className="commercial-body" ref={materialEditBody} data-admin-scroll>
               {error&&<p className="error" role="alert">{error}</p>}
               <form id="material-master" data-dirty-managed onChange={()=>setMaterialDirty(true)} onSubmit={save} noValidate>
                 <div role="tabpanel" aria-label="General" data-material-tab="General" hidden={materialTab!=="General"} className="commercial-fields">
-                  {input("name","Nombre","text",true)}
-                  <CatalogFields key={edit.id} company={company} kind="material" item={edit} origins={data.catalog_origins}/>
+                  <div className="material-full-field">{input("name","Nombre","text",true)}</div>
+                  <CatalogFields key={edit.id} company={company} kind="material" item={edit} origins={data.catalog_origins} onSkuChange={()=>setMaterialDirty(true)}/>
                   {select("unit_id","Unidad base",data.units,true)}
                   <label>Estado<SearchSelect name="active" defaultValue={String(edit.active)}><option value="true">Activo</option><option value="false">Archivado</option></SearchSelect></label>
                 </div>
                 <div role="tabpanel" aria-label="Inventario" data-material-tab="Inventario" hidden={materialTab!=="Inventario"} className="commercial-fields">
                   <p className="form-wide">Unidad de inventario · {data.units.find(unit=>unit.id===edit.unit_id)?.symbol||"—"}</p>
-                  <label>Inventario mínimo<input name="minimum_stock" type="number" min="0" max="999999999999999" step="any" defaultValue={edit.minimum_stock??""}/></label>
-                  <label>Inventario máximo<input name="maximum_stock" type="number" min="0" max="999999999999999" step="any" defaultValue={edit.maximum_stock??""}/></label>
+                  <label>Inventario mínimo<input name="minimum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" defaultValue={edit.minimum_stock??""}/></label>
+                  <label>Inventario máximo<input name="maximum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" defaultValue={edit.maximum_stock??""}/></label>
                 </div>
                 <div role="tabpanel" aria-label="Otros" data-material-tab="Otros" hidden={materialTab!=="Otros"} className="commercial-fields">
                   <MaterialPhoto path={edit.photo_path} name={edit.name} onChange={()=>setMaterialDirty(true)}/>
@@ -1582,8 +1586,8 @@ function App() {
                   canWrite={canWrite} catalog={data} onSaved={load} onDirty={setSheetDirty}/>
               </div>
             </div>
-            <footer className="commercial-footer"><AppButton className="secondary" disabled={busy} onClick={closeMaterial}>Cancelar</AppButton>
-              <AppButton type="submit" form="material-master" disabled={busy||!canWrite||!materialDirty}>Guardar material</AppButton>
+            <footer className="commercial-footer compact-form-actions"><AppButton type="button" className="secondary" disabled={busy} onClick={closeMaterial}>Cancelar</AppButton>
+              <AppButton type="submit" form="material-master" disabled={busy||!canWrite||!materialDirty}>Guardar</AppButton>
             </footer>
           </section>
         </div>}
@@ -1852,6 +1856,7 @@ import "./app-chrome.css";
 import "./materials-catalog.css";
 
 import "./compact-form.css";
+import "./material-master.css";
 import "./products-catalog.css";
 
 import "./admin-compact.css";

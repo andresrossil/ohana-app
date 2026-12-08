@@ -68,13 +68,14 @@ export default forwardRef<
     showAllMobileFields?: boolean;
     compactRowActions?: boolean;
     mobileTable?: boolean;
+    mobileBreakpoint?: number;
     mobileInitiallyExpanded?: boolean;
     sortable?: boolean;
     stickyColumns?: boolean;
     onSortRows?: (indexes: number[]) => void;
   }
 >(function ResponsiveTable(
-  { children, className, onInvalidCapture, onSortRows, showAllMobileFields, compactRowActions, mobileTable, mobileInitiallyExpanded = DISCLOSURE_INITIALLY_OPEN, sortable = true, stickyColumns = true, ...props },
+  { children, className, onInvalidCapture, onSortRows, showAllMobileFields, compactRowActions, mobileTable, mobileBreakpoint = 760, mobileInitiallyExpanded = DISCLOSURE_INITIALLY_OPEN, sortable = true, stickyColumns = true, ...props },
   ref,
 ) {
   const inReport = useContext(DashboardTableContext);
@@ -87,15 +88,15 @@ export default forwardRef<
     direction: "asc" | "desc";
     values: Record<string, string>;
   } | null>(null);
-  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  const [mobile, setMobile] = useState(() => window.matchMedia(`(max-width: ${mobileBreakpoint}px)`).matches);
   const [descriptionSort, setDescriptionSort] = useState<typeof sort>(null);
   useEffect(() => {
-    const viewport = window.matchMedia("(max-width: 760px)");
+    const viewport = window.matchMedia(`(max-width: ${mobileBreakpoint}px)`);
     const update = () => setMobile(viewport.matches);
     viewport.addEventListener("change", update);
     update();
     return () => viewport.removeEventListener("change", update);
-  }, []);
+  }, [mobileBreakpoint]);
   const head = parts.find((n) => n.type === "thead"),
     headerRows = head ? elements(head.props.children) : [],
     headers = headerRows.length
