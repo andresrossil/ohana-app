@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.30
+
+- Compacta las pestañas, el buscador, los filtros y las tarjetas móviles de Ventas y pedidos.
+
 ## 0.2.29
 
 - Compacta Ventas y pedidos, fija el encabezado y los filtros rápidos e incorpora búsqueda por cliente y documento.

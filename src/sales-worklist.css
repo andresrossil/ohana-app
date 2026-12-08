@@ -73,15 +73,14 @@
   z-index: 8;
   background: var(--admin-surface);
   border-bottom: 1px solid var(--admin-border);
-  padding: 4px 6px;
+  padding: 2px 6px 4px;
 }
 .shell .sales-worklist-header,
 .shell .sales-worklist-tabs,
-.shell .sales-worklist-search,
 .shell .sales-row-buttons {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 .shell .sales-worklist-header h1 {
@@ -102,25 +101,61 @@
   overflow-wrap: normal;
   word-break: normal;
 }
-.shell .sales-worklist-header > button { white-space: nowrap; }
-.shell .sales-worklist :is(.sales-worklist-header, .sales-worklist-search, .sales-row-menu) .catalog-icon-button { width: 40px; padding: 0; }
-.shell .sales-worklist-tabs { overflow-x: auto; }
-.shell .sales-worklist-tabs > button { flex: 1 0 auto; min-height: 36px; }
+.shell .sales-worklist .sales-worklist-header > button { min-height: 38px; white-space: nowrap; }
+.shell .sales-worklist :is(.sales-worklist-header, .sales-row-menu) .catalog-icon-button { width: 40px; padding: 0; }
+.shell .sales-worklist .sales-worklist-tabs { gap: 4px; }
+.shell .sales-worklist .sales-worklist-tabs > button {
+  flex: 1 0 auto;
+  min-height: 34px;
+  padding: 3px 5px;
+  white-space: nowrap;
+}
 .shell .sales-worklist-tabs > button[aria-pressed="true"] {
   color: var(--admin-button-text);
   background: var(--admin-primary);
   border-color: var(--admin-primary);
 }
-.shell .sales-worklist-search { padding: 6px; }
-.shell .sales-worklist-search input {
-  flex: 1;
+.shell .sales-worklist .sales-worklist-search {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  padding: 6px;
+}
+.shell .sales-worklist .sales-worklist-search > input[type="search"] {
+  flex: 1 1 0;
   min-width: 0;
-  height: 40px;
+  min-height: 44px;
+  width: 0;
+  height: 44px;
   margin: 0;
 }
+.shell .sales-worklist .sales-worklist-search > button {
+  display: inline-flex;
+  width: 44px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  margin: 0;
+}
+.shell .sales-worklist :is(.sales-worklist-search, .sales-worklist-header) button[aria-label] > span:empty { display: none; }
 .sales-worklist-filters { border-bottom: 1px solid var(--admin-border); }
-.sales-worklist-filters summary { cursor: pointer; padding: 8px 12px; overflow-wrap: anywhere; }
-.sales-worklist-filters summary small { margin-inline-start: 8px; color: var(--admin-muted); }
+.shell .sales-worklist-filters > summary {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 8px;
+  cursor: pointer;
+  list-style: none;
+  font-size: .875rem;
+}
+.sales-worklist-filters > summary::-webkit-details-marker { display: none; }
+.sales-worklist-filters > summary > small { color: var(--admin-muted); overflow-wrap: break-word; }
+.sales-worklist-filters[open] .sales-filters-chevron { rotate: 180deg; }
 .shell .sales-worklist .worklist-filters { padding: 8px 12px; gap: 8px; }
 .shell .sales-worklist .worklist-filters :is(input, button) { min-height: 40px; }
 .shell .sales-worklist-table :is(td, th) { padding: 5px; overflow-wrap: break-word; }
@@ -169,6 +204,10 @@
 .sales-status:is([data-status="delivered"], [data-status="settled"]) { --sale-status-bg: #dcfce7; --sale-status-fg: #166534; }
 .sales-status[data-status="cancelled"] { --sale-status-bg: #fee2e2; --sale-status-fg: #991b1b; }
 
+@media (max-width: 480px) {
+  .sales-new-order-suffix { display: none; }
+}
+
 @media (max-width: 900px) {
   .shell .sales-worklist .table-wrap { padding: 5px; overflow: visible; }
   .shell .sales-worklist-table { display: block; min-width: 0; }
@@ -179,8 +218,8 @@
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     align-items: start;
-    gap: 4px 6px;
-    padding: 8px;
+    gap: 4px 8px;
+    padding: 10px;
     margin: 0;
     border: 1px solid var(--admin-border);
     border-radius: 8px;
@@ -214,24 +253,47 @@
   .shell .sales-worklist-table td.sales-row-client { grid-row: 1; font-size: 1rem; line-height: 1.2; }
   .shell .sales-worklist-table td.sales-row-number { grid-row: 2; }
   .shell .sales-worklist-table td.sales-row-status {
-    grid-area: 3 / 1 / 4 / -1;
+    grid-area: 3 / 1 / 4 / 5;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 3px 6px;
     font-size: .8125rem;
   }
-  .shell .sales-worklist-table td.sales-row-date { grid-area: 4 / 1 / 5 / -1; }
+  .shell .sales-worklist-table td.sales-row-date { grid-area: 3 / 5 / 4 / -1; justify-self: end; text-align: right; }
   .shell .sales-worklist-table :is(.sales-row-number, .sales-row-date) { font-size: .8rem; color: var(--admin-muted); }
-  .shell .sales-worklist-table td:is(.sales-row-total, .sales-row-paid, .sales-row-balance) { grid-row: 5; }
-  .shell .sales-worklist-table tr[data-draft] .sales-row-total { grid-column: 1 / -1; }
+  .shell .sales-worklist-table td:is(.sales-row-total, .sales-row-paid, .sales-row-balance) { grid-row: 4; }
+  .shell .sales-worklist-table tr[data-draft] :is(.sales-row-client, .sales-row-number) {
+    grid-column: 1 / 4;
+    margin-inline-end: 0;
+  }
+  .shell .sales-worklist-table tr[data-draft] .sales-row-total {
+    grid-area: 1 / 4 / 3 / -1;
+    margin-inline-end: 40px;
+    font-size: .9375rem;
+  }
+  .shell .sales-worklist-table tr[data-draft] .sales-row-status { grid-column: 1 / 4; }
+  .shell .sales-worklist-table tr[data-draft] .sales-row-date { grid-column: 4 / -1; }
   .shell .sales-worklist-table tr[data-draft] :is(.sales-row-paid, .sales-row-balance) { display: none !important; }
-  .shell .sales-worklist-table td:is(.sales-row-delivery, .sales-row-method) { grid-column: span 3; grid-row: 6; }
-  .shell .sales-worklist-table td.sales-row-action { grid-column: 1 / -1; grid-row: 7; justify-self: stretch; }
+  .shell .sales-worklist-table td:is(.sales-row-delivery, .sales-row-method) { grid-column: span 3; grid-row: 5; }
+  .shell .sales-worklist-table td.sales-row-action { grid-column: 1 / -1; grid-row: 6; justify-self: stretch; }
   .shell .sales-worklist-table .mobile-cell-label { display: block; margin: 0; font-size: .72rem; color: var(--admin-muted); }
   .shell .sales-worklist-table :is(.sales-row-select, .sales-row-client, .sales-row-number, .sales-row-date, .sales-row-status, .sales-row-action, .sales-row-menu) .mobile-cell-label { display: none; }
-  .shell .sales-row-buttons > button:first-child { flex: 1 0 auto; }
-  .shell .sales-row-buttons > button:nth-child(2) { flex: 2 0 auto; }
+  .shell .sales-worklist .sales-row-buttons { align-items: stretch; }
+  .shell .sales-worklist .sales-row-buttons > button:first-child { flex: 1 1 34%; }
+  .shell .sales-worklist .sales-row-buttons > button:nth-child(2) { flex: 2 1 54%; }
+  .shell .sales-row-buttons > button > span:not(.app-icon) { overflow-wrap: normal; }
+  .shell .sales-worklist .table-mobile-sort {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 6px;
+    padding: 4px 6px;
+  }
+
+}
+@media (max-width: 360px) {
+  .shell .sales-row-buttons > button > .app-icon { display: none; }
 }
 .preparation-print-selection { padding: 8px 12px; }
 .preparation-print-selection summary { cursor: pointer; }

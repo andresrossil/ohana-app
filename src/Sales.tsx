@@ -2,6 +2,7 @@ import { adminDate, adminMoney as money } from "./admin-presentation";
 import { OrderShortageMetrics } from "./OrderShortageMetrics";
 import "./order-shortages.css";
 import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import ProductionMenu from "./ProductionMenu";
 import { roundMoney } from "./sale-form-model";
 import { AppButton, AppIcon } from "./AppIcon";
@@ -117,26 +118,35 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
     setLabelDate("");
   }
 
+  const dateSummary = applied.from === beginning
+    ? `Hasta ${adminDate(applied.to)}`
+    : applied.from === applied.to
+      ? adminDate(applied.to)
+      : `${adminDate(applied.from)} – ${adminDate(applied.to)}`;
+  const activeStatus = ["", "draft", "invoices", "closed"].includes(applied.status)
+    ? ""
+    : applied.status === "to_prepare" ? "Por preparar"
+    : applied.status === "to_pay" ? "Por cobrar"
+    : statusLabels[applied.status];
   const filterSummary = [
-    applied.from === beginning ? "Desde el inicio" : adminDate(applied.from),
-    adminDate(applied.to),
-    customers.find(client => client.id === applied.customer)?.name || "Todos los clientes",
-    statusLabels[applied.status] || "Todos los estados",
-  ].join(" · ");
+    dateSummary,
+    customers.find(client => client.id === applied.customer)?.name,
+    activeStatus,
+  ].filter(Boolean).join(" · ");
 
   return <div className="sales-worklist">
     <div className="sales-worklist-sticky">
       <section className="sales-worklist-header">
         <h1>Ventas y pedidos</h1>
-        {state.canWrite && <AppButton onClick={() => setEditor(null)}>Nuevo pedido</AppButton>}
+        {state.canWrite && <AppButton iconKey="action.add" aria-label="Nuevo pedido" onClick={() => setEditor(null)}>Nuevo<span className="sales-new-order-suffix"> pedido</span></AppButton>}
         <AppButton className="secondary catalog-icon-button" iconKey="action.print" aria-label="Imprimir etiquetas del día"
           title="Imprimir etiquetas del día" onClick={() => setLabelDate(salesTodayRange().from)} />
       </section>
       <div className="sales-worklist-tabs" role="group" aria-label="Tipo de documento">
         {[["","Todos"],["draft","Pedidos"],["invoices","Facturas"],["closed","Cancelados"]].map(([status,label])=>
-          <AppButton key={label} className="secondary" aria-pressed={applied.status===status} disabled={state.busy} onClick={()=>{
+          <button type="button" key={label} className="secondary" aria-pressed={applied.status===status} disabled={state.busy} onClick={()=>{
             const next={...filters,status};setFilters(next);void state.run(()=>load(next,0));
-          }}>{label}</AppButton>)}
+          }}>{label}</button>)}
       </div>
     </div>
     {labelDate && <div className="overlay"><section className="modal operations-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-label-title"
@@ -169,7 +179,12 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
           }} />}
       </form>
       <details className="sales-worklist-filters">
-        <summary><strong>Filtros</strong><small>{filterSummary}</small></summary>
+        <summary>
+          <AppIcon name="control.filter" />
+          <strong>Filtros</strong>
+          <small>{filterSummary}</small>
+          <ChevronDown className="sales-filters-chevron" size={16} aria-hidden="true" />
+        </summary>
       <form className="settings-grid worklist-filters" onSubmit={(event) => {
         event.preventDefault();
         void state.run(() => load(filters, 0));
