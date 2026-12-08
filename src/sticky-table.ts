@@ -16,6 +16,7 @@ export function useStickyTable(ref: RefObject<HTMLTableElement | null>, enabled:
     const tabs = table.closest(".ohana-home")?.querySelector(".dashboard-tabs");
     const heading = scope?.querySelector(":scope > [data-admin-sticky], :scope > header");
     const filters = table.closest(".materials-catalog")?.querySelector(".materials-search-tools");
+    const salesControls = table.closest(".sales-worklist")?.querySelector(".sales-worklist-sticky");
     const ancestors: HTMLElement[] = [];
     for (let node = table.parentElement; node && node !== document.body; node = node.parentElement) {
       ancestors.push(node);
@@ -30,7 +31,7 @@ export function useStickyTable(ref: RefObject<HTMLTableElement | null>, enabled:
       if (!table || !head || !table.getClientRects().length) return;
       const rootTop = scrollRoot ? scrollRoot.getBoundingClientRect().top + scrollRoot.clientTop : 0;
       let limit = Math.max(rootTop, topBar?.getBoundingClientRect().bottom ?? 0);
-      for (const item of [heading, tabs, title, filters]) {
+      for (const item of [heading, tabs, title, filters, salesControls]) {
         if (!item) continue;
         const style = getComputedStyle(item);
         const bounds = item.getBoundingClientRect();
@@ -71,7 +72,7 @@ export function useStickyTable(ref: RefObject<HTMLTableElement | null>, enabled:
     }
 
     const sizes = new ResizeObserver(measure);
-    for (const node of [table, head, topBar, title, filters, heading, tabs, ...ancestors]) {
+    for (const node of [table, head, topBar, title, filters, heading, tabs, salesControls, ...ancestors]) {
       if (node) sizes.observe(node);
     }
     window.addEventListener("resize", measure);

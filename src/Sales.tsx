@@ -4,7 +4,7 @@ import "./order-shortages.css";
 import { useEffect, useState } from "react";
 import ProductionMenu from "./ProductionMenu";
 import { roundMoney } from "./sale-form-model";
-import { AppButton } from "./AppIcon";
+import { AppButton, AppIcon } from "./AppIcon";
 import { confirmAction } from "./ConfirmDialog";
 import { salesTodayRange, salesWorklist } from "./commerce";
 import { keyedRequest, useOperation, type Row } from "./operations";
@@ -28,10 +28,16 @@ const orderDate = new Intl.DateTimeFormat("es-GT", {
   timeZone: "America/Guatemala", timeStyle: "short",
 });
 
+function searchKey(value: unknown) {
+  return String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es").replace(/#/g, "");
+}
+
 export default function Sales({ company, currency = "GTQ", initialFilter = "", initialOrder, canCreateCustomer = false }: { company: string; currency?: string; initialFilter?: string; initialOrder?: string; canCreateCustomer?: boolean }) {
   const state = useOperation(company, "sales");
   const [filters, setFilters] = useState(() => ({ ...(initialFilter ? { ...salesTodayRange(), from: "0001-01-01" } : salesTodayRange()), customer: "", status: initialFilter }));
   const [applied, setApplied] = useState(filters);
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [customers, setCustomers] = useState<Row[]>([]);
   const [orders, setOrders] = useState<Row[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -44,15 +50,28 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
   const [batchPayments,setBatchPayments]=useState(false);
   const [managedOrder, setManagedOrder] = useState<string | null>(null);
 
-  async function load(next = applied, nextPage = page) {
-    const result = await salesWorklist(company, "invoice_headers", { ...next, offset: nextPage * pageSize });
+  async function load(next = applied, nextPage = page, query = appliedSearch) {
+    const key = searchKey(query).trim();
+    const start = nextPage * pageSize;
+    let result = await salesWorklist(company, "invoice_headers", { ...next, offset: key ? 0 : start });
+    if (key) {
+      const matches: Row[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        matches.push(...result.orders.filter((order: Row) =>
+          [order.customer_snapshot?.name, order.number, order.invoice_number].some(value => searchKey(value).includes(key))));
+        if (!result.has_more || matches.length > start + pageSize) break;
+        result = await salesWorklist(company, "invoice_headers", { ...next, offset: offset + pageSize });
+      }
+      result = { orders: matches.slice(start, start + pageSize), has_more: matches.length > start + pageSize };
+    }
     if (nextPage > 0 && result.orders.length === 0) {
-      await load(next, nextPage - 1);
+      await load(next, nextPage - 1, query);
       return;
     }
     setOrders(result.orders);
     setHasMore(result.has_more);
     setApplied(next);
+    setAppliedSearch(query);
     setPage(nextPage);
   }
 
@@ -106,16 +125,20 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
   ].join(" · ");
 
   return <div className="sales-worklist">
-    <section className="sales-worklist-header">
-      <div className="sales-worklist-title"><h1>Ventas y pedidos</h1>
-        <AppButton className="secondary catalog-icon-button" iconKey="action.refresh" aria-label="Actualizar" title="Actualizar"
-          disabled={state.busy} onClick={() => state.run(reload)} />
-      </div>
-      <div className="actions">
+    <div className="sales-worklist-sticky">
+      <section className="sales-worklist-header">
+        <h1>Ventas y pedidos</h1>
         {state.canWrite && <AppButton onClick={() => setEditor(null)}>Nuevo pedido</AppButton>}
-        <AppButton className="secondary" iconKey="action.print" onClick={() => setLabelDate(salesTodayRange().from)}>Imprimir etiquetas del día</AppButton>
+        <AppButton className="secondary catalog-icon-button" iconKey="action.print" aria-label="Imprimir etiquetas del día"
+          title="Imprimir etiquetas del día" onClick={() => setLabelDate(salesTodayRange().from)} />
+      </section>
+      <div className="sales-worklist-tabs" role="group" aria-label="Tipo de documento">
+        {[["","Todos"],["draft","Pedidos"],["invoices","Facturas"],["closed","Cancelados"]].map(([status,label])=>
+          <AppButton key={label} className="secondary" aria-pressed={applied.status===status} disabled={state.busy} onClick={()=>{
+            const next={...filters,status};setFilters(next);void state.run(()=>load(next,0));
+          }}>{label}</AppButton>)}
       </div>
-    </section>
+    </div>
     {labelDate && <div className="overlay"><section className="modal operations-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-label-title"
       onKeyDown={(event) => { if (event.key === "Escape") setLabelDate(""); }}>
       <h2 id="bulk-label-title">Imprimir etiquetas del día</h2>
@@ -130,12 +153,21 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
     </section></div>}
     {state.error && !cancelOrder && <p className="error" role="alert" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{state.error}</p>}
     <section className="catalog sales-worklist-list">
-      <div className="actions" aria-label="Tipo de documento">
-        {[["","Todos"],["draft","Pedidos"],["invoices","Facturas"],["closed","Cancelados"]].map(([status,label])=>
-          <AppButton key={label} className="secondary" aria-pressed={applied.status===status} disabled={state.busy} onClick={()=>{
-            const next={...filters,status};setFilters(next);void state.run(()=>load(next,0));
-          }}>{label}</AppButton>)}
-      </div>
+      <form role="search" className="sales-worklist-search" onSubmit={event => {
+        event.preventDefault();
+        void state.run(() => load(applied, 0, search.trim()));
+      }}>
+        <input type="search" aria-label="Buscar por cliente, pedido o factura" placeholder="Cliente, pedido o factura"
+          value={search} onChange={event => setSearch(event.target.value)} />
+        <AppButton type="submit" className="secondary catalog-icon-button" iconKey="action.search" disabled={state.busy} aria-label="Buscar" title="Buscar" />
+        <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.refresh" aria-label="Actualizar"
+          title="Actualizar" disabled={state.busy} onClick={() => state.run(reload)} />
+        {appliedSearch && <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" disabled={state.busy}
+          aria-label="Limpiar búsqueda" title="Limpiar búsqueda" onClick={() => {
+            setSearch("");
+            void state.run(() => load(applied, 0, ""));
+          }} />}
+      </form>
       <details className="sales-worklist-filters">
         <summary><strong>Filtros</strong><small>{filterSummary}</small></summary>
       <form className="settings-grid worklist-filters" onSubmit={(event) => {
@@ -170,8 +202,8 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
         <AppButton className="secondary" onClick={()=>setSelectedPayments({})}>Limpiar selección</AppButton>
       </div>}
       <div className="table-wrap" aria-busy={state.busy}>
-        <ResponsiveTable className="sales-worklist-table" showAllMobileFields compactRowActions>
-          <thead><tr><th>Seleccionar</th><th>Cliente</th><th>Pedido</th><th>Fecha</th><th>Total</th><th>Pagado</th><th>Pendiente</th><th>Entrega</th><th>Forma de pago</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <ResponsiveTable className="sales-worklist-table" mobileTable={false} mobileBreakpoint={900} showAllMobileFields compactRowActions>
+          <thead><tr><th aria-label="Seleccionar"></th><th>Cliente</th><th>Documento</th><th>Fecha</th><th>Total</th><th>Pagado</th><th>Pendiente</th><th>Entrega</th><th>Forma de pago</th><th>Estado</th><th>Acciones</th><th aria-label="Más acciones"></th></tr></thead>
           <tbody>{orders.map((order) => {
             const draft = order.fulfillment_stage === "draft";
             const closed = ["cancelled", "expired"].includes(order.status);
@@ -216,8 +248,8 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
             }
             else if (pay) primary = { label: "Registrar pago", run: manage };
             const document = "#" + (order.invoice_number || order.number);
-            return <tr key={order.id}>
-              <td data-sort-value={selectedPayments[order.id]?1:0}>{pay&&<input type="checkbox"
+            return <tr key={order.id} data-draft={draft || undefined} data-selectable={pay || undefined}>
+              <td className="sales-row-select" data-sort-value={selectedPayments[order.id]?1:0}>{pay&&<input type="checkbox"
                 aria-label={`Seleccionar factura ${document} para cobro`} checked={!!selectedPayments[order.id]}
                 disabled={!selectedPayments[order.id]&&Object.keys(selectedPayments).length>=50}
                 onChange={event=>{const checked=event.target.checked;setSelectedPayments(previous=>{
@@ -231,25 +263,25 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
               <td className="sales-row-balance" data-sort-value={balance ?? ""}><strong className={balance == null ? "sales-amount-na" : balance > 0 ? "sales-amount-due" : "sales-amount-ok"}>{balance == null ? "—" : money(balance, order.currency)}</strong></td>
               <td className="sales-row-delivery">{order.courier_name || (order.delivery === "delivery" ? "Domicilio" : "Retiro")}</td>
               <td className="sales-row-method">{paymentMethods.find(method => method.value === order.payment)?.label || "—"}</td>
-              <td className="sales-row-status"><strong>{draft?"Pedido":"Factura"}</strong><span className="sales-status" data-status={order.display_status}>{closed?(statusLabels[order.display_status] ?? order.display_status):draft?"Por confirmar":order.status==="dispatched"?"Preparada":"Por preparar"}</span>
+              <td className="sales-row-status"><strong>{draft?"Pedido":"Factura"}</strong><span className="sales-status" data-status={order.display_status}><AppIcon name={closed ? "status.archived" : draft ? "status.warning" : "status.active"} />{closed?(statusLabels[order.display_status] ?? order.display_status):draft?"Por confirmar":order.status==="dispatched"?"Preparada":"Por preparar"}</span>
                 {balance!=null&&<small>{balance===0?"Pagada":paid&&paid>0?"Pago parcial":"Pago pendiente"}</small>}
                 {order.settlement_state&&<small>{order.settlement_state==="settled"?"Ruta liquidada":order.settlement_state==="draft"?"Ruta en borrador":"Ruta por liquidar"}</small>}</td>
               <td className="sales-row-action"><div className="sales-row-buttons">
                 <AppButton className="secondary" onClick={() => view()}>{draft?"Ver pedido":"Ver factura"}</AppButton>
                 {primary && <AppButton disabled={state.busy} onClick={primary.run}>{primary.label}</AppButton>}
-                <ProductionMenu document={document}>
-                  {editable && <AppButton className="secondary" onClick={() => setEditor(order)}>{draft?"Editar pedido":"Editar factura"}</AppButton>}
+              </div></td>
+              <td className="sales-row-menu"><ProductionMenu document={document}>
+                  {editable && <AppButton className="secondary" iconKey="action.edit" onClick={() => setEditor(order)}>{draft?"Editar pedido":"Editar factura"}</AppButton>}
                   <AppButton className="secondary" iconKey="action.print" onClick={() => printOrder(order.id, "invoice")}>{draft?"Compartir pedido":"Imprimir factura"}</AppButton>
                   <AppButton className="secondary" iconKey="action.print" onClick={() => printOrder(order.id, "label")}>Imprimir etiqueta</AppButton>
-                  {pay && primary?.label !== "Registrar pago" && <AppButton className="secondary" onClick={manage}>Registrar pago</AppButton>}
-                  {!draft && <AppButton className="secondary" onClick={manage}>Consultar pagos</AppButton>}
-                  {active && <AppButton className="danger" onClick={() => setCancelOrder(order)}>Cancelar pedido</AppButton>}
-                </ProductionMenu>
-              </div></td>
+                  {pay && primary?.label !== "Registrar pago" && <AppButton className="secondary" iconKey="action.confirm" onClick={manage}>Registrar pago</AppButton>}
+                  {!draft && <AppButton className="secondary" iconKey="action.confirm" onClick={manage}>Consultar pagos</AppButton>}
+                  {active && <AppButton className="danger" iconKey="action.cancel" onClick={() => setCancelOrder(order)}>Cancelar pedido</AppButton>}
+              </ProductionMenu></td>
             </tr>;
           })}</tbody>
         </ResponsiveTable>
-        {!orders.length && <p className="empty">{state.busy ? "Consultando facturas…" : "No hay facturas para los filtros seleccionados."}</p>}
+        {!orders.length && <p className="empty">{state.busy ? "Consultando facturas…" : "No hay pedidos ni facturas para los filtros seleccionados."}</p>}
       </div>
       {(page > 0 || hasMore) && <div className="toolbar">
         <AppButton className="secondary" disabled={state.busy || page === 0} onClick={() => state.run(() => load(applied, page - 1))}>Anterior</AppButton>

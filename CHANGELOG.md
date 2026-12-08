@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.29
+
+- Compacta Ventas y pedidos, fija el encabezado y los filtros rápidos e incorpora búsqueda por cliente y documento.
+
 ## 0.2.28
 
 - Alinea los indicadores de estado y margen de Fórmulas y organiza los importes en dos columnas en móvil.
