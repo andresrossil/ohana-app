@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 
-export function useCompactFormViewport(body: RefObject<HTMLDivElement | null>) {
+export function useCompactFormViewport(body: RefObject<HTMLDivElement | null>, dialogSelector = ".compact-form-dialog, .wtw-dialog") {
   useEffect(() => {
     const viewport = window.visualViewport;
     let frame = 0;
@@ -9,7 +9,7 @@ export function useCompactFormViewport(body: RefObject<HTMLDivElement | null>) {
       frame = requestAnimationFrame(() => {
         const field = document.activeElement;
         if (!(field instanceof HTMLElement) || !body.current?.contains(field)) return;
-        const dialog = body.current.closest(".compact-form-dialog, .wtw-dialog");
+        const dialog = body.current.closest(dialogSelector);
         if (!dialog) return;
         const scroll = body.current.matches("[data-admin-scroll], .wtw-body") ? body.current : dialog;
         const bounds = scroll.getBoundingClientRect();
@@ -27,7 +27,7 @@ export function useCompactFormViewport(body: RefObject<HTMLDivElement | null>) {
       cancelAnimationFrame(frame);
       viewport?.removeEventListener("resize", keepFocusedFieldVisible);
     };
-  }, [body]);
+  }, [body, dialogSelector]);
 }
 
 export function scrollCompactFormToStart(body: HTMLDivElement | null) {

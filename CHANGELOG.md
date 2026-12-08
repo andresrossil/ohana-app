@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.31
+
+- Compacta la ventana de pedidos, las líneas de productos y el pie fijo de captura.
+
 ## 0.2.30
 
 - Compacta las pestañas, el buscador, los filtros y las tarjetas móviles de Ventas y pedidos.
