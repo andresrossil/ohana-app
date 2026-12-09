@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.37
+
+- Evita que se recorte la acción Nueva lista en el encabezado móvil.
+
 ## 0.2.36
 
 - Compacta el encabezado, las tarjetas, los detalles y las acciones de Listas de precios.

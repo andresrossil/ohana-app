@@ -67,3 +67,10 @@
 
 .shell .price-lists .admin-module-heading .actions > .catalog-icon-button { width: 36px; min-width: 36px !important; padding: 0; }
 .shell .price-lists .admin-module-heading .actions > button > span { white-space: nowrap; overflow-wrap: normal; }
+.shell .price-lists .admin-module-heading .actions > button { flex: 0 0 auto; width: auto; }
+.shell .price-lists .admin-module-heading .actions > .catalog-icon-button { flex-basis: 36px; width: 36px; }
+.shell .price-lists .supply-price-mobile .commercial-card {
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-surface);
+}
