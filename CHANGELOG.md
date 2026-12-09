@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.33
+
+- Compacta la recepción de compras y unifica la confirmación con una advertencia de fondos y capitalización sin perder la captura.
+
 ## 0.2.32
 
 - Agrega la proyección comercial mensual al Dashboard, con pedidos pendientes, variaciones y acceso a los documentos del mes.

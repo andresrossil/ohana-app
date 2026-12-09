@@ -1,7 +1,10 @@
 import { AdminFilters } from "./AdminLayout";
 import { adminDate, adminMoney as money } from "./admin-presentation";
+import { useCompactFormViewport } from "./compact-form-viewport";
+import { receiptFundWarning } from "./purchase-receipt-preview";
 import { fundAmountTone } from "./purchase-fund-model";
 import "./purchase-capture.css";
+import "./purchase-receipt-dialog.css";
 import PurchaseAmounts from "./PurchaseAmounts";
 import PurchaseCapturedLines from "./PurchaseCapturedLines";
 import { purchaseLineTotal, purchasePricePolicy, savedPurchasePricePolicy } from "./purchase-line-model";
@@ -10,7 +13,7 @@ import PurchaseSupplierPicker from "./PurchaseSupplierPicker";
 import "./commercial-compact.css";
 import "./sales-worklist.css";
 import "./supply-planning.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AppButton } from "./AppIcon";
 import { request } from "./commerce";
 import { keyedRequest, operation, today, useOperation, type Row } from "./operations";
@@ -40,6 +43,22 @@ export function PurchaseFundImpact({ rows, estimated = false }: { rows: Row[]; e
   </ResponsiveTable>;
 }
 
+function ReceiptFundCards({ rows }: { rows: Row[] }) {
+  return <div className="purchase-fund-cards">{rows.map(row => <article key={row.id}>
+    <h4>{row.fund_name}</h4>
+    <dl>
+      {([
+        ["balance", "Saldo actual"], ["amount", "Importe de compra"],
+        ["projected", "Saldo proyectado"], ["deficit", "Faltante"],
+      ] as const).map(([field, label]) => <div key={field}>
+        <dt>{label}</dt><dd data-fund-tone={field === "deficit" ? fundAmountTone(-Number(row[field]))
+          : field === "amount" ? "neutral" : fundAmountTone(Number(row[field]))}>{money(row[field], row.currency)}</dd>
+      </div>)}
+    </dl>
+  </article>)}</div>;
+}
+const receiptDeficit = (rows: Row[]) => rows.reduce((total, row) => total + Math.round(Number(row.deficit) * 100), 0) / 100;
+
 export default function PurchaseFunds({ company, currency, catalog, onChanged, canManage, create, onClose, catalogVersion, initialId,onInitialOpen, historical = [], onViewHistorical }: {
   historical?: Row[]; onViewHistorical?: (row: Row) => void;
   company: string; currency: string; catalog: Row; canManage: boolean; create?: boolean; catalogVersion?: number;
@@ -63,7 +82,24 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
   const [reason, setReason] = useState("");
   const [capitalizing, setCapitalizing] = useState(false);
   const [capital, setCapital] = useState<Record<string,string>>({});
+  const formId = useId();
+  const warningTitleId = useId();
   const lock = useRef(false);
+  const receiptBody = useRef<HTMLDivElement>(null);
+  const warningDialog = useRef<HTMLDialogElement>(null);
+  const receiveButton = useRef<HTMLButtonElement>(null);
+  useCompactFormViewport(receiptBody, ".purchase-receipt-dialog");
+
+  const warningOpen = warning !== null;
+  useEffect(() => {
+    if (!warningOpen) return;
+    const dialog = warningDialog.current;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      requestAnimationFrame(() => receiveButton.current?.focus({ preventScroll: true }));
+    };
+  }, [warningOpen]);
   const [original, setOriginal] = useState("");
   const [activeLine, setActiveLine] = useState<number | null>(null);
   const [extraSuppliers, setExtraSuppliers] = useState<Row[]>([]);
@@ -138,6 +174,19 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     await Promise.all([load(), onChanged()]);
     close();
   };
+  async function confirmReceipt(approved?: Row) {
+    if (!draft || !editable || !state.canWrite) return;
+    const form = document.getElementById(formId) as HTMLFormElement | null;
+    if (!form?.reportValidity()) return;
+    if (!approved) {
+      const fresh = await readPurchase(company, "preview", draft);
+      setProjection(fresh);
+      const nextWarning = receiptFundWarning(fresh, canManage);
+      if (nextWarning) { setWarning(nextWarning); return; }
+    }
+    const documentToReceive = selected && !dirty ? selected : await save();
+    await receive(documentToReceive, approved);
+  }
   const [expensesOpen,setExpensesOpen] = useState(false);
   const addExpense = () => {
     setExpensesOpen(true);
@@ -194,12 +243,18 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
       {!visible.length && <p className="empty">{state.busy ? "Consultando compras." : "No hay compras para estos filtros."}</p>}
     </section>}
     {state.error && !draft && <p className="error" role="alert">{state.error}</p>}
-    {draft && <div className="overlay commercial-overlay"><section className="modal commercial-dialog purchase-capture" data-navigation-dirty={dirty} role="dialog" aria-modal="true" aria-label="Compra de proveedor">
-      <header className="commercial-header"><h2>{selected ? `Compra #${selected.purchase_number} · ${labels[selected.state]}` : "Nueva compra"}{selected?.supplier_name && <small>{selected.supplier_name}</small>}</h2>
-        <AppButton className="secondary catalog-icon-button" aria-label="Cerrar" disabled={state.busy} onClick={() => void discard()}>×</AppButton></header>
-      <div className="commercial-body">
+    {draft && <div className="overlay commercial-overlay"><section className="modal commercial-dialog purchase-capture purchase-receipt-dialog" data-navigation-dirty={dirty} role="dialog" aria-modal="true" aria-label="Compra de proveedor">
+      <header className="commercial-header">
+        <div className="purchase-receipt-heading"><h2>{selected ? `Compra #${selected.purchase_number}` : "Nueva compra"}</h2>
+          <span data-purchase-status={selected?.state ?? "draft"}>{labels[selected?.state ?? "draft"]}</span></div>
+        <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" aria-label="Cerrar" disabled={state.busy} onClick={() => void discard()} />
+      </header>
+      <div className="commercial-body" data-admin-scroll ref={receiptBody}>
         {state.error && <p className="error" role="alert">{state.error}</p>}
-        <form id="purchase-fund-document" data-dirty-managed onSubmit={event => { event.preventDefault(); action(async () => { await save(); }); }}>
+        <form id={formId} className="purchase-receipt-form" data-dirty-managed onSubmit={event => { event.preventDefault(); action(async () => { await save(); }); }}>
+          <section className="purchase-receipt-general" aria-label="Datos generales">
+          <h3>Datos generales</h3>
+          {draft.supplier && <small>Proveedor: {suppliers.find(row => row.id === draft.supplier)?.name ?? selected?.supplier_name ?? "—"}</small>}
           <fieldset className="commercial-fields" disabled={state.busy || !editable || !state.canWrite}>
             <label>Fecha<input type="date" required value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} /></label>
           </fieldset>
@@ -213,6 +268,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
             <label>Observaciones<textarea value={draft.notes} onChange={event => setDraft({ ...draft, notes: event.target.value })} /></label>
           </fieldset>
           </details>
+          </section>
           {duplicate && <p role="status">Ya existe una compra de este proveedor con la misma referencia.</p>}
           <section aria-label="Materiales">
             <h3>Materiales</h3>
@@ -267,7 +323,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
               </div>;
             })}
           </section>
-          <PurchaseCapturedLines editable={editable && state.canWrite && !state.busy} lines={draft.lines.flatMap((item: Row, index: number) =>
+          <PurchaseCapturedLines receipt editable={editable && state.canWrite && !state.busy} lines={draft.lines.flatMap((item: Row, index: number) =>
             item.material ? [{ key: index, material: catalog.materials.find((row: Row) => row.id === item.material)?.name ?? "Material inactivo",
               supplier: suppliers.find(row => row.id === draft.supplier)?.name ?? "", quantity: item.quantity, price: item.unit_price, unit: catalog.units.find((row: Row)=>row.id===item.unit)?.symbol, currency: draft.currency,
               total: purchaseLineTotal(item.quantity, item.unit_price, item.discount) }] : [])}
@@ -303,49 +359,14 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
             disabled={state.busy || draft.expenses.length>=100} onClick={addExpense}>Agregar gasto</AppButton>}
           </div>
 
-          {editable && projection && <><h3>Afectación de fondos</h3><PurchaseFundImpact rows={projection.funds.filter((row: Row) => Number(row.amount) !== 0)} />
-            {projection.issues.map((issue: Row,index:number) => <p key={index}>{[issue.sku,issue.name,issue.type,issue.reason].filter(Boolean).join(" · ")}</p>)}</>}
+          {editable && projection && <details className="commercial-details purchase-receipt-impact" open>
+            <summary>Afectación de fondos
+              {receiptDeficit(projection.funds) > 0 && <span data-fund-tone="negative">Faltante total {money(receiptDeficit(projection.funds), currency)}</span>}
+            </summary>
+            <ReceiptFundCards rows={projection.funds.filter((row: Row) => Number(row.amount) !== 0)} />
+            {projection.issues.map((issue: Row,index:number) => <p key={index}>{[issue.sku,issue.name,issue.type,issue.reason].filter(Boolean).join(" · ")}</p>)}
+          </details>}
         </form>
-        {warning && <section role="alert">
-          <h3>{warning.status === "invalid" ? "Clasificación o fondos pendientes" : "Fondos insuficientes"}</h3>
-          {warning.status==="insufficient" && <p>La recepción de esta compra generará saldos negativos en uno o varios fondos. Revisa los importes antes de continuar.</p>}
-          <PurchaseFundImpact rows={warning.projection.funds} />
-          {warning.projection.issues.map((issue:Row,index:number) => <div key={index}>
-            <p>{[issue.sku,issue.name,issue.type,issue.reason].filter(Boolean).join(" · ")}</p>
-            {canManage && issue.material && <label>Corregir clasificación<SearchSelect value="" disabled={state.busy} onChange={event=>{
-              const type=event.target.value;
-              if(type)action(async()=>{
-                await changePurchase(company,"configure",{material:issue.material,type});
-                await load();setWarning(null);
-              });
-            }}><option value="">Seleccionar un tipo con fondo activo</option>
-              {types.filter(type=>funds.some(fund=>fund.id===type.purchase_fund_id&&fund.active)).map(type=>
-                <option key={type.id} value={type.id}>{type.name}</option>)}
-            </SearchSelect></label>}
-          </div>)}
-          <p>Total de la recepción {money(warning.projection.total,warning.projection.currency)} · Faltante {money(warning.projection.funds.reduce((sum:number,row:Row)=>sum+Number(row.deficit),0),currency)}</p>
-          <div className="actions">
-            <AppButton className="secondary" disabled={state.busy} onClick={() => {setWarning(null);setCapitalizing(false);}}>Cancelar</AppButton>
-            {warning.can_approve && <AppButton className="secondary" disabled={state.busy} onClick={() => {setCapital({});setCapitalizing(true);}}>Capitalizar fondos</AppButton>}
-            {warning.can_approve && <AppButton disabled={state.busy} onClick={() => action(() => receive(selected!,warning.deficits))}>Confirmar recepción con saldo negativo</AppButton>}
-          </div>
-          {capitalizing && <form className="commercial-fields" onSubmit={event=>{
-            event.preventDefault();
-            const details = Object.fromEntries(new FormData(event.currentTarget));
-            action(async()=>{
-              await keyedRequest(company,"capitalize_funds",{...details,lines:warning.projection.funds.filter((row:Row)=>Number(capital[row.id])>0)
-                .map((row:Row)=>({fund_key:row.fund_key,currency:row.currency,amount:capital[row.id]}))});
-              const fresh = await readPurchase(company,"preview",draft);
-              setProjection(fresh);setWarning(null);setCapitalizing(false);
-            });
-          }}>
-            <label>Fecha<input name="date" type="date" required defaultValue={today()} /></label>
-            <label>Concepto<input name="description" required defaultValue={`Capital para compra #${selected?.purchase_number}`} /></label>
-            {warning.projection.funds.filter((row:Row)=>Number(row.deficit)>0).map((row:Row)=><label key={row.id}>{row.fund_name}
-              <input type="number" min="0" step=".01" value={capital[row.id]??""} onChange={event=>setCapital({...capital,[row.id]:event.target.value})} /></label>)}
-            <AppButton disabled={state.busy||!Object.values(capital).some(value=>Number(value)>0)}>Confirmar capitalización</AppButton>
-          </form>}
-        </section>}
         {selected?.state !== "cancelled" && selected && state.canWrite && <details className="commercial-details">
           <summary>Anulación</summary>
           <label>Motivo de anulación<input value={reason} maxLength={500} onChange={event => setReason(event.target.value)} /></label>
@@ -360,14 +381,63 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
       <footer className="commercial-footer">
         <strong className="purchase-capture-tally">{draft.lines.filter((item: Row) => item.material).length} líneas · {money(purchaseTotal(draft), draft.currency)}</strong>
         {editable && state.canWrite && <>
-          <AppButton type="submit" form="purchase-fund-document" className="secondary" disabled={state.busy}>Guardar</AppButton>
-          <AppButton type="button" disabled={state.busy || !!warning} onClick={() => {
-            if (!(document.getElementById("purchase-fund-document") as HTMLFormElement)?.reportValidity()) return;
-            action(async () => { const saved= await save();await receive(saved); });
-          }}>Confirmar recepción</AppButton>
+          <AppButton type="submit" form={formId} className="secondary" disabled={state.busy}>Guardar</AppButton>
+          <button ref={receiveButton} type="button" disabled={state.busy || warningOpen}
+            onClick={() => action(() => confirmReceipt())}>Confirmar recepción</button>
         </>}
       </footer>
     </section></div>}
+    {draft && warning && <dialog ref={warningDialog} className="purchase-receipt-warning" aria-labelledby={warningTitleId}
+      onCancel={event => { event.preventDefault(); if (!state.busy) { setWarning(null); setCapitalizing(false); } }}>
+      <h2 id={warningTitleId}>{capitalizing ? "Capitalizar fondos" : warning.status === "invalid" ? "Clasificación o fondos pendientes" : "Fondos insuficientes"}</h2>
+      {state.error && <p role="alert" className="error">{state.error}</p>}
+      {warning.status === "insufficient" && !capitalizing && <p>La recepción dejará en negativo los fondos indicados.</p>}
+      {!capitalizing && <>
+        <ReceiptFundCards rows={warning.projection.funds.filter((row: Row) => Number(row.amount) !== 0 || Number(row.deficit) > 0)} />
+          {warning.projection.issues.map((issue:Row,index:number) => <div key={index}>
+            <p>{[issue.sku,issue.name,issue.type,issue.reason].filter(Boolean).join(" · ")}</p>
+            {canManage && issue.material && <label>Corregir clasificación<SearchSelect value="" disabled={state.busy} onChange={event=>{
+              const type=event.target.value;
+              if(type)action(async()=>{
+                await changePurchase(company,"configure",{material:issue.material,type});
+                await load();setWarning(null);
+              });
+            }}><option value="">Seleccionar un tipo con fondo activo</option>
+              {types.filter(type=>funds.some(fund=>fund.id===type.purchase_fund_id&&fund.active)).map(type=>
+                <option key={type.id} value={type.id}>{type.name}</option>)}
+            </SearchSelect></label>}
+          </div>)}
+        {receiptDeficit(warning.projection.funds) > 0 && <p data-fund-tone="negative"><strong>Faltante total {money(receiptDeficit(warning.projection.funds), currency)}</strong></p>}
+      </>}
+          {capitalizing ? <form className="commercial-fields" onSubmit={event=>{
+            event.preventDefault();
+            const details = Object.fromEntries(new FormData(event.currentTarget));
+            action(async()=>{
+              await keyedRequest(company,"capitalize_funds",{...details,lines:warning.projection.funds.filter((row:Row)=>Number(capital[row.id])>0)
+                .map((row:Row)=>({fund_key:row.fund_key,currency:row.currency,amount:capital[row.id]}))});
+              setWarning(null);setCapitalizing(false);
+              setProjection(await readPurchase(company,"preview",draft));
+            });
+          }}>
+            <label>Fecha<input name="date" type="date" required defaultValue={today()} /></label>
+            <label>Concepto<input name="description" required defaultValue={selected ? `Capital para compra #${selected.purchase_number}` : "Capital para nueva compra"} /></label>
+            {warning.projection.funds.filter((row:Row)=>Number(row.deficit)>0).map((row:Row)=><label key={row.id}>{row.fund_name}
+              <input type="number" min="0" step=".01" value={capital[row.id]??""} onChange={event=>setCapital({...capital,[row.id]:event.target.value})} /></label>)}
+            <div className="purchase-warning-actions">
+              <AppButton type="button" className="secondary" disabled={state.busy} onClick={() => setCapitalizing(false)}>Volver</AppButton>
+              <AppButton type="submit" disabled={state.busy||!Object.values(capital).some(value=>Number(value)>0)}>Confirmar capitalización</AppButton>
+            </div>
+          </form> : <div className="purchase-warning-actions">
+            <AppButton type="button" className="secondary" disabled={state.busy} onClick={() => setWarning(null)}>Cancelar</AppButton>
+            {warning.can_approve && <AppButton type="button" className="secondary" disabled={state.busy} onClick={() => {
+              setCapital(Object.fromEntries(warning.projection.funds.filter((row: Row) => Number(row.deficit) > 0)
+                .map((row: Row) => [row.id, String(row.deficit)])));
+              setCapitalizing(true);
+            }}>Capitalizar fondos</AppButton>}
+            {warning.can_approve && <AppButton type="button" disabled={state.busy} onClick={() => action(() => confirmReceipt(warning.deficits))}>Confirmar con saldo negativo</AppButton>}
+          </div>}
+
+    </dialog>}
   </>;
 }
 
