@@ -2,12 +2,12 @@
 create function access_private.material_minimum_plan(c uuid,min_batches integer,max_batches integer) returns jsonb
 language sql stable set search_path='' as $$
  with current_formulas as (
-  select f.*,count(*) over(partition by f.product_id) product_count
+  select f.*,p.name product_name,count(*) over(partition by f.product_id) product_count
   from public.formulas f
   join public.products p on p.company_id=f.company_id and p.id=f.product_id and p.active
   where f.company_id=c and f.state='current'
  ), source_lines as (
-  select f.id formula_id,f.product_id,p.name product_name,f.name formula_name,f.product_count,f.estimated_units,
+  select f.id formula_id,f.product_id,f.product_name,f.name formula_name,f.product_count,f.estimated_units,
    i.material_id,i.quantity,i.quantity_basis,i.unit_id,i.density_g_ml density,
    u.dimension source_dimension,bu.dimension target_dimension,
    u.base_factor source_factor,bu.base_factor target_factor
