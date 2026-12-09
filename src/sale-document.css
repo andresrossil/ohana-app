@@ -18,7 +18,8 @@ body { margin: 0; }
 .document-card { border: 1px solid var(--line); border-radius: 12px; padding: 2.5mm 3mm; overflow-wrap: anywhere; background: var(--paper); }
 .document-card h2 { font-size: 12pt; display: flex; align-items: center; gap: 8px; margin: 0 0 2mm; }
 .document-card p { margin: 0; line-height: 1.45; white-space: pre-line; }
-.document-card .document-delivery-instructions, .document-card .document-delivery-schedule { margin-top: 1mm; color: #66564c; }
+.document-card .document-delivery-instructions, .document-card .document-delivery-schedule { display: flex; align-items: flex-start; gap: 6px; margin-top: 1mm; color: #66564c; }
+.document-card .document-delivery-instructions svg, .document-card .document-delivery-schedule svg { flex: 0 0 14px; width: 14px; height: 14px; margin-top: 2px; }
 .document-card svg { width: 16px; height: 16px; vertical-align: text-bottom; color: #886951; }
 .document table { font-size: 0.92em; width: 100%; table-layout: fixed; border: 1px solid var(--line); border-spacing: 0; border-radius: 10px; color: #30231b; background: var(--paper); }
 .document th, .document td { padding: 2.6mm 2mm; text-align: right; overflow-wrap: anywhere; vertical-align: top; }
@@ -43,6 +44,13 @@ body { margin: 0; }
 .document-discount { background: var(--sand); border-radius: 9px; font-weight: 700; }
 .document-totals .document-total { margin-top: 2mm; border-radius: 9px; background: #75514a; color: white; padding: 3mm; font-size: 14pt; font-weight: 700; }
 .document-note { margin: 3mm 0 0; font-style: italic; text-align: center; break-inside: avoid; }
+.document-contact-footer { margin-top: 3mm; padding-top: 2mm; border-top: 1px solid var(--line); color: #735047; }
+.document-contact-list { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1.5mm 2mm; text-align: center; font-size: 8.5pt; line-height: 1.35; }
+.document-contact-item { display: inline-flex; align-items: center; gap: 1.2mm; min-width: 0; max-width: 100%; overflow-wrap: anywhere; break-inside: avoid; }
+.document-contact-item > svg { flex: 0 0 12px; width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.7; fill: none; }
+.document-contact-item > svg .contact-icon-fill { fill: currentColor; stroke: none; }
+.document-contact-item > svg .contact-icon-dot { fill: currentColor; stroke: none; }
+.document-contact-separator { margin-right: .7mm; color: #9b897b; }
 .document.shipping-label { --label-width: 85mm; width: min(100%, var(--label-width)); padding: 3mm 5mm; font-size: 9pt; color: #000; background: #fff; }
 .shipping-label-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 4mm; margin-bottom: 1mm; }
 .shipping-label .document-brand img { max-height: 15mm; max-width: 83.333%; transform: scale(1.2); transform-origin: left center; filter: grayscale(1); }
@@ -64,14 +72,22 @@ body { margin: 0; }
 .shipping-label-amount dd { margin-top: .5mm; font-size: 12pt; font-weight: 700; }
 .label-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media screen and (max-width: 560px) {
-  .document { padding: 14px; font-size: 9pt; }
-  .document-heading { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .document { padding: 12px; font-size: 9pt; }
+  .document-heading { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; margin-bottom: 2mm; }
   .document-title { grid-column: 1 / -1; grid-row: 2; justify-content: start; }
-  .document-brand img { max-width: min(100%, 202.5px); }
+  .document-brand img { max-width: min(100%, 180px); max-height: 20mm; transform: translateX(1mm); }
+  .document-title { justify-content: center; gap: 5px; }
+  .document-state { padding: 3px 8px; }
   .document h1 { font-size: 13pt; }
-  .document-pair { gap: 10px; }
+  .document-pair { gap: 8px; margin-bottom: 3mm; }
+  .document-card { padding: 2mm; }
+  .document-card h2 { gap: 5px; font-size: 10pt; }
+  .document-closing { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 8px; }
+  .document-closing .document-card h2 { white-space: nowrap; }
+  .document-totals div { gap: 5px; padding: 1mm 1.5mm; }
   .document th, .document td { padding: 6px 3px; }
   .document-totals .document-total { font-size: 10pt; }
+  .document-contact-list { font-size: 8pt; gap: 1mm 1.5mm; }
 }
 @page { margin: 10mm; }
 @media print {

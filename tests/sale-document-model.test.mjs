@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { saleDocumentProductName, visibleSaleDocumentLines } from "../src/sale-document-model.ts";
+import {
+  saleDocumentContacts,
+  saleDocumentDeliveryInstructions,
+  saleDocumentProductName,
+  saleDocumentSchedule,
+  visibleSaleDocumentLines,
+} from "../src/sale-document-model.ts";
 
 test("customer order lines show only the commercial product name and refresh pending master names", () => {
   assert.equal(saleDocumentProductName({ description: "JABÓN TALLOW · 75 g" }), "JABÓN TALLOW");
@@ -25,4 +31,38 @@ test("preparation-only generated gifts stay outside the customer order document"
     { id: "prep-gift", description: "Regalo", price_reference: { preparation_gift: true } },
   ]);
   assert.deepEqual(rows.map(({ line }) => line.id), ["sale"]);
+});
+
+test("pending documents use the current schedule for the selected destination", () => {
+  assert.equal(saleDocumentSchedule({
+    order: { status: "pending", fulfillment_stage: "draft" },
+    delivery: { current_delivery_schedule: "11 am - 3 pm", tariff_snapshot: { delivery_schedule: "Horario viejo" } },
+  }), "11 am - 3 pm");
+});
+
+test("confirmed invoices keep their saved delivery schedule and instructions", () => {
+  const invoice = {
+    order: {
+      status: "pending",
+      fulfillment_stage: "invoiced",
+      customer_snapshot: { _commercial_delivery_instructions: "Llamar antes de llegar." },
+    },
+    delivery: { tariff_snapshot: { delivery_schedule: "Lunes a viernes, 9:00 a 17:00" } },
+    commercial_info: { delivery_instructions: "Dato vigente posterior" },
+  };
+  assert.equal(saleDocumentSchedule(invoice), "Lunes a viernes, 9:00 a 17:00");
+  assert.equal(saleDocumentDeliveryInstructions(invoice), "Llamar antes de llegar.");
+});
+
+test("contact values stay as entered and blank platforms do not create entries", () => {
+  assert.deepEqual(saleDocumentContacts({
+    whatsapp: "+502 5999-5825",
+    social: { instagram: "@ohana.guate", facebook: "", tiktok: "@ohana.guate", website: "www.ohana.gt" },
+  }), [
+    { platform: "whatsapp", value: "+502 5999-5825" },
+    { platform: "instagram", value: "@ohana.guate" },
+    { platform: "tiktok", value: "@ohana.guate" },
+    { platform: "website", value: "www.ohana.gt" },
+  ]);
+  assert.deepEqual(saleDocumentContacts({ whatsapp: " ", social: {} }), []);
 });

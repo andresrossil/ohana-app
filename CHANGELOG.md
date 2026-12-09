@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.2.44
+
+- Actualiza los datos descriptivos y de entrega de pedidos pendientes al generar o confirmar el documento, conservando la información histórica de las facturas.
+- Añade horario por destino, indicaciones habituales y los datos de contacto de la empresa al pedido o factura compartidos.
+- Permite guardar redes sociales como texto libre y compacta los campos y el documento comercial en móvil.
+
 ## 0.2.43
 
 - Separa el importe total y el menú de acciones en el encabezado de las tarjetas móviles de Ventas y pedidos.

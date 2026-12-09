@@ -138,6 +138,32 @@
 .shell form .social-entry label {
   margin: 0;
 }
+.shell form .social-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.shell form .social-grid .social-entry {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.shell form .social-grid .social-entry > label:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shell form .social-grid .social-entry .check-label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shell form .social-grid .social-entry .check-label input {
+  flex: 0 0 auto;
+}
 .shell form .settings-block > .social-entry {
   grid-column: auto;
   grid-template-columns: minmax(0, 1fr);

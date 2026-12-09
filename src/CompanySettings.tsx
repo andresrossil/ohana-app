@@ -7,11 +7,11 @@ import { supabase as db } from "./client";
 import type { CatalogRow } from "./sheet-model";
 import CompanyLogo, { defaultTheme } from "./CompanyBrand";
 const networks = [
-  ["instagram", "Instagram"],
-  ["facebook", "Facebook"],
-  ["tiktok", "TikTok"],
-  ["whatsapp", "WhatsApp Business"],
-  ["website", "Página web"],
+  ["instagram", "Instagram", "@ohana.guate o enlace del perfil"],
+  ["facebook", "Facebook", "Ohana Guatemala o enlace del perfil"],
+  ["tiktok", "TikTok", "@ohana.guate o enlace del perfil"],
+  ["whatsapp", "WhatsApp Business", "+502 5999-5825 o enlace de contacto"],
+  ["website", "Página web", "www.ohana.gt o enlace del sitio"],
 ];
 const palettes = {
   Ohana: defaultTheme,
@@ -173,18 +173,6 @@ function CompanyProfile({
         throw Error("Los lotes para calcular el máximo deben ser iguales o mayores que los del mínimo.");
       if (!appearance && !details.country)
         throw Error("Selecciona el país de la empresa.");
-      for (const link of Object.values(details.social || {}) as any[]) {
-        if (link.url) {
-          const u = new URL(link.url);
-          if (
-            !["https:", "http:"].includes(u.protocol) ||
-            u.username ||
-            u.password ||
-            !u.hostname.includes(".")
-          )
-            throw Error("Revisa los enlaces de redes sociales y página web.");
-        }
-      }
       async function uploadLogo(imageFile: File, prefix = "") {
         if (
           !["image/png", "image/jpeg", "image/webp"].includes(imageFile.type) ||
@@ -497,44 +485,46 @@ function CompanyProfile({
             </section>
             <section className="settings-block">
               <h3>Redes sociales y presencia digital</h3>
-              {networks.map(([key, label]) => (
-                <div className="social-entry" key={key}>
-                  <label>
-                    {label}
-                    <input
-                      type="url"
-                      placeholder="https://…"
-                      maxLength={2048}
-                      value={details.social?.[key]?.url || ""}
-                      onChange={(e) =>
-                        update("social", {
-                          ...details.social,
-                          [key]: {
-                            ...details.social?.[key],
-                            url: e.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="check-label">
-                    <input
-                      type="checkbox"
-                      checked={!!details.social?.[key]?.visible}
-                      onChange={(e) =>
-                        update("social", {
-                          ...details.social,
-                          [key]: {
-                            ...details.social?.[key],
-                            visible: e.target.checked,
-                          },
-                        })
-                      }
-                    />
-                    Mostrar en tienda pública
-                  </label>
-                </div>
-              ))}
+              <div className="social-grid">
+                {networks.map(([key, label, placeholder]) => (
+                  <div className="social-entry" key={key}>
+                    <label>
+                      {label}
+                      <input
+                        type="text"
+                        placeholder={placeholder}
+                        maxLength={2048}
+                        value={details.social?.[key]?.url || ""}
+                        onChange={(e) =>
+                          update("social", {
+                            ...details.social,
+                            [key]: {
+                              ...details.social?.[key],
+                              url: e.target.value,
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="check-label">
+                      <input
+                        type="checkbox"
+                        checked={!!details.social?.[key]?.visible}
+                        onChange={(e) =>
+                          update("social", {
+                            ...details.social,
+                            [key]: {
+                              ...details.social?.[key],
+                              visible: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      Mostrar en tienda pública
+                    </label>
+                  </div>
+                ))}
+              </div>
               <p className="muted">
                 La tienda utilizará únicamente enlaces válidos, no vacíos y
                 activados cuando esté disponible.
