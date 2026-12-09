@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.43
+
+- Separa el importe total y el menú de acciones en el encabezado de las tarjetas móviles de Ventas y pedidos.
+
 ## 0.2.42
 
 - Presenta los faltantes en tarjetas móviles y agrega el cálculo informativo de lotes completos por variante.
