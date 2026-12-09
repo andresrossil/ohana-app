@@ -1,0 +1,18 @@
+name: Create v0.2.38 purchase window backup tag
+on:
+  push:
+    branches:
+      - ops/tag-backup-v0.2.38-purchases
+permissions:
+  contents: write
+jobs:
+  tag-backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create immutable backup tag
+        run: |
+          git tag backup-v0.2.38-purchase-window 3504237a5d9c08d4b2ae889fe40a2dce0cb869f8
+          git push origin refs/tags/backup-v0.2.38-purchase-window
