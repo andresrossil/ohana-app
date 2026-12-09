@@ -265,6 +265,10 @@
     grid-template-columns: minmax(0, 1fr) !important;
     gap: 8px;
   }
+  .shell .company-settings .social-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px;
+  }
   .shell :is(.form-actions, .actions, .catalog-entry-actions, .import-actions) {
     display: flex;
     flex-wrap: wrap;

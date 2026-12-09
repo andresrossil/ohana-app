@@ -233,10 +233,19 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
             const manage = () => setManagedOrder(order.id);
             const view = (finishOnly = false) => setViewOrder({ id: order.id, finishOnly });
             const confirmDraft = () => state.run(async () => {
+                const current = await salesWorklist(company, "detail", { order: order.id });
+                if (current.master_data_warning) {
+                  await confirmAction(`${current.master_data_warning} El pedido no se confirmó. Ábrelo para elegir una dirección vigente y vuelve a intentarlo.`, {
+                    title: "Revisa la dirección del pedido",
+                    confirmText: "Entendido",
+                    cancelText: null,
+                  });
+                  return;
+                }
                 if (!await confirmAction("¿El cliente confirmó el pedido? Se comprobarán las existencias y, si alcanzan, se reservarán las unidades del pedido.",
                   { title: "Convertir en factura", confirmText: "Convertir en factura" })) return;
                 try {
-                  await keyedRequest(company, "sales_fulfillment", { order: order.id, expected_stage: "draft", expected_revision: order.revision }, "confirm_customer");
+                  await keyedRequest(company, "sales_fulfillment", { order: order.id, expected_stage: "draft", expected_revision: current.order.revision }, "confirm_customer");
                 } catch (error) {
                   const {message,details}=error as {message?:string;details?:string};
                   const stockWarning="El pedido sigue en borrador. Revisa estas existencias:";
