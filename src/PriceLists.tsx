@@ -1,3 +1,5 @@
+import ProductionMenu from "./ProductionMenu";
+import "./price-list-layout.css";
 import { AdminHeading } from "./AdminLayout";
 import { compactMoney as money } from "./commercial-compact";
 import { marginRange } from "./margins";
@@ -286,7 +288,7 @@ export default function PriceLists({
         "¿Eliminar el precio de " +
           r.variant.name +
           " de esta lista al guardar los cambios? Si tiene historial, deberás desactivarlo.",
-        { title: "Eliminar precio" },
+        { title: "Eliminar precio", confirmText: "Eliminar", danger: true },
       )
     )
       edit(r, { delete: true });
@@ -438,8 +440,36 @@ export default function PriceLists({
     }
   });
   const measureMoney=(value:number)=>unitPriceFormat.format(value).replace(/^GTQ\s*/,"Q");
+  const modifiedCount = Object.keys(changes).length;
+  const deletePriceButton = (row: Row, value: Row) => <AppButton type="button"
+    className={`secondary catalog-icon-button${value.delete ? "" : " price-delete-icon"}`}
+    iconKey={value.delete ? "action.back" : "action.delete"}
+    aria-label={value.delete ? "Conservar precio" : "Eliminar precio"}
+    title={value.delete ? "Conservar precio" : "Eliminar precio"}
+    disabled={state.busy || !list?.active} onClick={() => deleteEntry(row)} />;
+  const renderPriceDetails = ({v,estimate,price,measure,unitPrice,costPerMeasure,margin}: (typeof gridRows)[number]) => {
+    const items = [
+      ["Costo de fabricación", estimate.manufacturingCost == null ? null : money(estimate.manufacturingCost,data.currency)],
+      ["Gastos adicionales", estimate.expenses == null ? null : money(estimate.expenses,data.currency)],
+      ["Costo total", money(estimate.cost,data.currency)],
+      ["Diferencia entre precio y costo", money(margin,data.currency)],
+      ["Margen", price!=null&&price>0&&margin!=null ? <MarginBadge value={margin/price*100}/> : "Pendiente"],
+      ["Recargo sobre costo", margin!=null&&estimate.cost>0 ? (margin/estimate.cost*100).toFixed(2)+" %" : null],
+      ["Peso promedio", estimate.midpoint != null ? Number(estimate.midpoint).toLocaleString("es-GT",{maximumFractionDigits:2})+" g" : null],
+      ["Rango de peso", v?.weight_min != null && v?.weight_max != null ? weightRangeLabel(v) : null],
+      ["Costo por unidad de medida", measure ? costPerMeasure==null?"Pendiente":`${measureMoney(costPerMeasure)} / ${measure.unit}` : null],
+      ["Precio de venta por unidad de medida", measure ? unitPrice==null?"Pendiente":`${measureMoney(unitPrice)} / ${measure.unit}` : null],
+    ] as const;
+    return <>
+      <dl className="price-detail-values">{items.filter(([,value])=>value!=null).map(([label,value])=>
+        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {(estimate.reason || estimate.source) && <small>{estimate.reason || estimate.source}</small>}
+      {measure?.estimated && <small>Importes por unidad de medida según peso promedio del rango.</small>}
+    </>;
+  };
   return (
     <section className="catalog additional-cost-settings price-lists">
+      <div className="price-list-toolbar">
       <AdminHeading title="Listas de precios">
         <div className="actions">
           <AppButton
@@ -452,7 +482,7 @@ export default function PriceLists({
           <AppButton
             iconKey="action.refresh"
             aria-label="Actualizar" title="Actualizar"
-            className="secondary"
+            className="secondary catalog-icon-button"
             disabled={state.busy}
             onClick={async () => {
               if (await discard()) state.run(load);
@@ -460,8 +490,56 @@ export default function PriceLists({
           >
             ×
           </AppButton>
+          {list && !draft && <ProductionMenu document="la lista de precios">
+            <AppButton className="secondary" iconKey="action.delete" disabled={state.busy || list.is_base}
+              onClick={deleteList}>Eliminar lista</AppButton>
+          </ProductionMenu>}
         </div>
       </AdminHeading>
+      {!draft && <>
+          <div className="price-list-picker">
+            <label>
+              Lista de precios
+              <SearchSelect
+                value={selected}
+                disabled={state.busy}
+                onChange={(e) => select(e.target.value)}
+              >
+                <option value="">Seleccionar lista</option>
+                {data.lists.map((l: Row) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                    {l.is_base ? " · Base" : ""}
+                    {!l.active ? " · Inactiva" : ""}
+                  </option>
+                ))}
+              </SearchSelect>
+            </label>
+            {list && (
+                  <AppButton
+                    className="secondary catalog-icon-button"
+                    disabled={state.busy}
+                    iconKey="action.edit"
+                    aria-label="Editar lista" title="Editar lista"
+                    onClick={() => editList(list)}
+                  >
+                    ×
+                  </AppButton>
+            )}
+          </div>
+          <div className="price-list-search">
+            <SearchField
+              aria-label="Buscar precio"
+              placeholder="Producto, SKU o variante…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <div className="commercial-toggle supply-filters" role="group" aria-label="Filtros de precios">
+            {[["all","Todos"],["unpriced","Sin precio"],["uncosted","Sin costo"],["low","Margen bajo"],["inactive","Inactivos"]].map(([key,label])=><button type="button" key={key} className="secondary" aria-pressed={quickFilter===key} onClick={()=>setQuickFilter(key)}>{label}</button>)}
+          </div>
+      </>}
+      </div>
       {state.error && (
         <p role="alert" className="error">
           <AppIcon name="status.error" />
@@ -527,60 +605,6 @@ export default function PriceLists({
         </form>
       ) : (
         <>
-          <div className="price-list-picker">
-            <label>
-              Lista de precios
-              <SearchSelect
-                value={selected}
-                disabled={state.busy}
-                onChange={(e) => select(e.target.value)}
-              >
-                <option value="">Seleccionar lista</option>
-                {data.lists.map((l: Row) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                    {l.is_base ? " · Base" : ""}
-                    {!l.active ? " · Inactiva" : ""}
-                  </option>
-                ))}
-              </SearchSelect>
-            </label>
-            <div className="form-actions">
-              {list && (
-                <>
-                  <AppButton
-                    className="secondary"
-                    iconKey="action.edit"
-                    aria-label="Editar lista" title="Editar lista"
-                    onClick={() => editList(list)}
-                  >
-                    ×
-                  </AppButton>
-                  <details className="admin-options"><summary aria-label="Acciones de lista" title="Acciones de lista">⋮</summary><div className="admin-options-menu">
-                  <AppButton
-                    className="secondary"
-                    iconKey="action.delete"
-                    disabled={state.busy || list.is_base}
-                    onClick={deleteList}
-                  >
-                    Eliminar lista
-                  </AppButton>
-                  </div></details>
-                </>
-              )}
-            </div>
-          </div>
-          <div className="form-actions">
-            <SearchField
-              aria-label="Buscar precio"
-              placeholder="Producto, SKU, variante, peso o atributos…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          <div className="commercial-toggle supply-filters" role="group" aria-label="Filtros de precios">
-            {[["all","Todos"],["unpriced","Sin precio"],["uncosted","Sin costo"],["low","Margen bajo"],["inactive","Inactivos"]].map(([key,label])=><button type="button" key={key} className="secondary" aria-pressed={quickFilter===key} onClick={()=>setQuickFilter(key)}>{label}</button>)}
-          </div>
           <div className="table-wrap supply-price-desktop">
             <ResponsiveTable
               onSortRows={(indexes) =>
@@ -659,25 +683,6 @@ export default function PriceLists({
                         {estimate.cost == null
                           ? "Pendiente"
                           : money(estimate.cost, data.currency)}
-                        {estimate.manufacturingCost != null && (
-                          <small>
-                            Fabricación:{" "}
-                            {money(estimate.manufacturingCost, data.currency)} ·{" "}
-                            {money(estimate.costPerGram, data.currency)} / g ·
-                            peso promedio{" "}
-                            {Number(estimate.midpoint).toLocaleString("es-GT", {
-                              maximumFractionDigits: 2,
-                            })}{" "}
-                            g
-                          </small>
-                        )}
-                        {estimate.expenses != null && (
-                          <small>
-                            Gastos por unidad:{" "}
-                            {money(estimate.expenses, data.currency)}
-                          </small>
-                        )}
-                        <small>{estimate.reason || estimate.source}</small>
                       </td>
                       <td
                         data-mobile-visible
@@ -767,19 +772,11 @@ export default function PriceLists({
                             Crear variante
                           </AppButton>
                         )}
-                        {v && (value!.id || changes[v.id]) && (
-                          <AppButton
-                            type="button"
-                            className="secondary"
-                            iconKey={
-                              value!.delete ? "action.back" : "action.delete"
-                            }
-                            disabled={state.busy || !list?.active}
-                            onClick={() => deleteEntry(r)}
-                          >
-                            {value!.delete ? "Conservar" : "Eliminar"}
-                          </AppButton>
-                        )}
+                        {v && (value!.id || changes[v.id]) && deletePriceButton(r, value!)}
+                        {v && <details className="commercial-details price-card-details">
+                          <summary>Detalles del precio</summary>
+                          {renderPriceDetails({r,v,value,estimate,price,measure,unitPrice,costPerMeasure,margin})}
+                        </details>}
                       </td>
                     </tr>
                   );
@@ -792,46 +789,43 @@ export default function PriceLists({
               </tbody>
             </ResponsiveTable>
           </div>
-          <div className="supply-price-mobile">{gridRows.map(({r,v,value,estimate,price,measure,unitPrice,costPerMeasure,margin})=><article className="commercial-card" key={v?.id||r.product.id}>
-            <strong>{r.product.name}</strong><small>{[v?.sku||r.product.sku,v&&variantLabel(v)].filter(Boolean).join(" · ")}</small>
-            <div className="supply-price-metrics"><label>Precio {v?<MoneyInput compact currency={data.currency} aria-label={"Precio de "+v.name}
-              min="0" value={value!.price} placeholder="Pendiente" disabled={state.busy||!list?.active||value!.delete}
-              onPaste={e=>paste(e,r)} onChange={e=>edit(r,{price:e.target.value,active:!value!.id||value!.active})}/>:"—"}</label>
-              <label>Costo <strong>{money(estimate.cost,data.currency)}</strong></label>
-              <label>Margen <MarginBadge value={price!=null&&price>0&&margin!=null?margin/price*100:null}/></label></div>
-
-            <details className="commercial-details"><summary>Detalles del precio</summary>
-            <small>Diferencia {money(margin,data.currency)}{measure&&<> · Costo {costPerMeasure==null?"—":measureMoney(costPerMeasure)} / {measure.unit} · Venta {unitPrice==null?"—":measureMoney(unitPrice)} / {measure.unit}</>}</small>
-              <p>{[v&&weightRangeLabel(v),estimate.reason||estimate.source].filter(Boolean).join(" · ")}</p>
-              {estimate.manufacturingCost!=null&&<small>Fabricación {money(estimate.manufacturingCost,data.currency)} · Peso promedio {estimate.midpoint} g</small>}
-              {estimate.expenses!=null&&<small>Gastos adicionales {money(estimate.expenses,data.currency)}</small>}
-              {margin!=null&&estimate.cost>0&&<small>Recargo sobre costo {(margin/estimate.cost*100).toFixed(2)} %</small>}
-              {v?<label>Estado <select value={value!.active?"active":"inactive"} disabled={state.busy||!list?.active||value!.delete||(!value!.id&&value!.price==="")} onChange={e=>edit(r,{active:e.target.value==="active"})}><option value="active">Activo</option><option value="inactive">{!value!.id&&value!.price===""?"Pendiente":"Inactivo"}</option></select></label>:
-                r.product.active&&<AppButton className="secondary" onClick={()=>setVariantProduct(r.product)}>Crear variante</AppButton>}
-              {v&&(value!.id||changes[v.id])&&<AppButton className="secondary" disabled={state.busy||!list?.active} onClick={()=>deleteEntry(r)}>{value!.delete?"Conservar precio":"Eliminar precio"}</AppButton>}
-            </details>
-          </article>)}{!gridRows.length&&<p>No hay productos para estos filtros.</p>}</div>
-          <div className="supply-footer" hidden={!Object.keys(changes).length}>
-            <AppButton
-              iconKey="action.save"
-              disabled={
-                state.busy || !list?.active || !Object.keys(changes).length
-              }
-              onClick={saveGrid}
-            >
-              Guardar cambios
-            </AppButton>
-            {Object.keys(changes).length > 0 && (
-              <AppButton
-                className="secondary"
-                iconKey="action.cancel"
-                disabled={state.busy}
-                onClick={discard}
-              >
-                Descartar cambios
-              </AppButton>
-            )}
-          </div>
+          <div className="supply-price-mobile">{gridRows.map(row => {
+            const {r,v,value,estimate,price,margin}=row;
+            return <article className="commercial-card" key={v?.id||r.product.id}>
+              <header className="price-card-heading">
+                <strong>{r.product.name}</strong>
+                <small>{[v?.sku || r.product.sku, v?.commercial_code].filter(Boolean).filter((code,index,all)=>all.indexOf(code)===index).join(" · ")}</small>
+                {v && <small>{[v.name, v.weight_min != null && v.weight_max != null ? weightRangeLabel(v) : "",
+                  ...Object.entries(v.attributes || {}).map(([key,value])=>`${key}: ${value}`)].filter(Boolean).join(" · ")}</small>}
+              </header>
+              <div className="supply-price-metrics">
+                <label>Precio {v ? <MoneyInput compact currency={data.currency} aria-label={"Precio de "+v.name}
+                  min="0" value={value!.price} placeholder="Pendiente" disabled={state.busy||!list?.active||value!.delete}
+                  onPaste={e=>paste(e,r)} onChange={e=>edit(r,{price:e.target.value,active:!value!.id||value!.active})}/> : <strong>—</strong>}</label>
+                <div>Costo <strong>{money(estimate.cost,data.currency)}</strong></div>
+                <div>Margen <MarginBadge stacked value={price!=null&&price>0&&margin!=null?margin/price*100:null}/></div>
+              </div>
+              <details className="commercial-details price-card-details"><summary>Detalles del precio</summary>
+                {renderPriceDetails(row)}
+                <div className="price-card-actions">
+                  {v ? <label>Estado <SearchSelect aria-label={"Estado del precio de " + v.name} value={value!.active?"active":"inactive"}
+                    disabled={state.busy||!list?.active||value!.delete||(!value!.id&&value!.price==="")} onChange={e=>edit(r,{active:e.target.value==="active"})}>
+                    {!value!.id&&value!.price==="" ? <option value="inactive">Pendiente</option> : <>
+                      <option value="active">Activo</option><option value="inactive">Inactivo</option>
+                    </>}
+                  </SearchSelect></label> : r.product.active && <AppButton className="secondary" onClick={()=>setVariantProduct(r.product)}>Crear variante</AppButton>}
+                  {v && (value!.id||changes[v.id]) && deletePriceButton(r, value!)}
+                </div>
+              </details>
+            </article>;
+          })}{!gridRows.length&&<p>No hay productos para estos filtros.</p>}</div>
+          {modifiedCount > 0 && <div className="supply-footer price-list-savebar">
+            <small>{modifiedCount} {modifiedCount === 1 ? "registro modificado" : "registros modificados"}</small>
+            <div>
+              <AppButton className="secondary" iconKey="action.cancel" disabled={state.busy} onClick={discard}>Descartar</AppButton>
+              <AppButton iconKey="action.save" disabled={state.busy || !list?.active} onClick={saveGrid}>Guardar</AppButton>
+            </div>
+          </div>}
         </>
       )}
       {variantProduct && (

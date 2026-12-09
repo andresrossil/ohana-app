@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.36
+
+- Compacta el encabezado, las tarjetas, los detalles y las acciones de Listas de precios.
+
 ## 0.2.35
 
 - Permite cambiar el nombre de un fondo y compacta sus acciones individuales.
