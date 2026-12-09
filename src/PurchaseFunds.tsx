@@ -254,10 +254,12 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
         <form id={formId} className="purchase-receipt-form" data-dirty-managed onSubmit={event => { event.preventDefault(); action(async () => { await save(); }); }}>
           <section className="purchase-receipt-general" aria-label="Datos generales">
           <h3>Datos generales</h3>
-          {draft.supplier && <small>Proveedor: {suppliers.find(row => row.id === draft.supplier)?.name ?? selected?.supplier_name ?? "—"}</small>}
-          <fieldset className="commercial-fields" disabled={state.busy || !editable || !state.canWrite}>
-            <label>Fecha<input type="date" required value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} /></label>
-          </fieldset>
+          <div className="purchase-receipt-general-row">
+            <small>Proveedor: {suppliers.find(row => row.id === draft.supplier)?.name ?? selected?.supplier_name ?? "Sin proveedor"}</small>
+            <fieldset className="commercial-fields" disabled={state.busy || !editable || !state.canWrite}>
+              <label>Fecha<input type="date" required value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} /></label>
+            </fieldset>
+          </div>
           <details className="commercial-details" onInvalid={event => { event.currentTarget.open = true; }}><summary>Referencia, moneda y observaciones</summary>
           <fieldset className="commercial-fields" disabled={state.busy || !editable || !state.canWrite}>
             <label>Referencia del proveedor<input value={draft.reference} maxLength={250} onChange={event => setDraft({ ...draft, reference: event.target.value })} /></label>
@@ -271,7 +273,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
           </section>
           {duplicate && <p role="status">Ya existe una compra de este proveedor con la misma referencia.</p>}
           <section aria-label="Materiales">
-            <h3>Materiales</h3>
+            <h3>Materiales <span className="purchase-material-count">{draft.lines.filter((item: Row) => item.material).length}</span></h3>
             {draft.lines.map((item: Row, index: number) => {
               const material = catalog.materials.find((candidate: Row) => candidate.id === item.material);
               const base = catalog.units.find((candidate: Row) => candidate.id === material?.unit_id);
@@ -344,7 +346,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
             onToggle={event=>setExpensesOpen(event.currentTarget.open)} onInvalid={()=>setExpensesOpen(true)}>
             <summary>Gastos adicionales{draft.expenses.length ? ` · ${draft.expenses.length}` : ""}</summary>
           <fieldset disabled={state.busy || !editable || !state.canWrite}>
-            {draft.expenses.map((item: Row,index: number) => <div className="commercial-fields" key={index}>
+            {draft.expenses.map((item: Row,index: number) => <div className="commercial-fields purchase-expense-row" key={index}>
               <label>Concepto<input required value={item.concept} maxLength={200} onChange={event => editItem("expenses",index,{concept:event.target.value})} /></label>
               <label>Importe<input required type="number" min=".01" step=".01" value={item.amount} onChange={event => editItem("expenses",index,{amount:event.target.value})} /></label>
               <label>Fondo<SearchSelect value={item.fund} onChange={event => editItem("expenses",index,{fund:event.target.value})}>
@@ -354,12 +356,12 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
               <label className="check-label"><input type="checkbox" checked={item.acquisition} onChange={event => editItem("expenses",index,{acquisition:event.target.checked})} /> Incorporar al costo de adquisición</label>
               {editable && <AppButton type="button" className="secondary" iconKey="action.delete" onClick={() => setDraft({ ...draft, expenses:draft.expenses.filter((_:Row,i:number)=>i!==index) })}>Quitar gasto</AppButton>}
             </div>)}
+            {editable && state.canWrite && <AppButton type="button" className="secondary purchase-expense-add" iconKey="action.add"
+              disabled={state.busy || draft.expenses.length>=100} onClick={addExpense}>Agregar gasto</AppButton>}
           </fieldset></details>
-          {editable && state.canWrite && <AppButton type="button" className="secondary" iconKey="action.add"
-            disabled={state.busy || draft.expenses.length>=100} onClick={addExpense}>Agregar gasto</AppButton>}
           </div>
 
-          {editable && projection && <details className="commercial-details purchase-receipt-impact" open>
+          {editable && projection && <details className="commercial-details purchase-receipt-impact">
             <summary>Afectación de fondos
               {receiptDeficit(projection.funds) > 0 && <span data-fund-tone="negative">Faltante total {money(receiptDeficit(projection.funds), currency)}</span>}
             </summary>
@@ -379,11 +381,11 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
         </details>}
       </div>
       <footer className="commercial-footer">
-        <strong className="purchase-capture-tally">{draft.lines.filter((item: Row) => item.material).length} líneas · {money(purchaseTotal(draft), draft.currency)}</strong>
+        <strong className="purchase-capture-tally"><span>{draft.lines.filter((item: Row) => item.material).length} líneas</span><span>Total {money(purchaseTotal(draft), draft.currency)}</span></strong>
         {editable && state.canWrite && <>
-          <AppButton type="submit" form={formId} className="secondary" disabled={state.busy}>Guardar</AppButton>
+          <AppButton type="submit" form={formId} className="secondary purchase-receipt-save" disabled={state.busy}>Guardar</AppButton>
           <button ref={receiveButton} type="button" disabled={state.busy || warningOpen}
-            onClick={() => action(() => confirmReceipt())}>Confirmar recepción</button>
+            className="purchase-receipt-confirm" onClick={() => action(() => confirmReceipt())}>Confirmar recepción</button>
         </>}
       </footer>
     </section></div>}

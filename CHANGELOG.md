@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.39
+
+- Compacta la ventana de compras, sus materiales, gastos, afectación de fondos y pie fijo.
+
 ## 0.2.38
 
 - Compacta el encabezado de Listas de precios y agrupa los detalles con guías punteadas.
