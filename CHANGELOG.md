@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.41
+
+- Actualiza los datos descriptivos de pedidos pendientes desde los maestros y los conserva como instantánea al confirmar o cancelar.
+- Compacta el pedido compartido, oculta variantes internas, muestra importes según descuentos y envío, y ajusta las tarjetas de Ventas.
+
 ## 0.2.40
 
 - Compacta Compra sugerida, distingue el estimado base del importe configurado y añade edición y mensajes de propuesta por proveedor.

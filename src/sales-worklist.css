@@ -243,7 +243,7 @@
     margin: 0;
     accent-color: var(--admin-primary);
   }
-  .shell .sales-worklist-table td.sales-row-menu { right: 5px; }
+  .shell .sales-worklist-table td.sales-row-menu { right: 5px; z-index: 2; }
   .shell .sales-worklist-table td.sales-row-client,
   .shell .sales-worklist-table td.sales-row-number {
     grid-column: 1 / -1;
@@ -269,8 +269,17 @@
   }
   .shell .sales-worklist-table tr[data-draft] .sales-row-total {
     grid-area: 1 / 4 / 3 / -1;
-    margin-inline-end: 40px;
+    min-width: 0;
+    margin-inline-end: 0;
+    padding-inline-end: 42px;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
     font-size: .9375rem;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
   .shell .sales-worklist-table tr[data-draft] .sales-row-status { grid-column: 1 / 4; }
   .shell .sales-worklist-table tr[data-draft] .sales-row-date { grid-column: 4 / -1; }

@@ -3,7 +3,7 @@ import { adminDate, adminMoney as money } from "./admin-presentation";
 import { OrderShortageMetrics } from "./OrderShortageMetrics";
 import "./order-shortages.css";
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Share2 } from "lucide-react";
 import ProductionMenu from "./ProductionMenu";
 import { roundMoney } from "./sale-form-model";
 import { AppButton, AppIcon } from "./AppIcon";
@@ -288,7 +288,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
               </div></td>
               <td className="sales-row-menu"><ProductionMenu document={document}>
                   {editable && <AppButton className="secondary" iconKey="action.edit" onClick={() => setEditor(order)}>{draft?"Editar pedido":"Editar factura"}</AppButton>}
-                  <AppButton className="secondary" iconKey="action.print" onClick={() => printOrder(order.id, "invoice")}>{draft?"Compartir pedido":"Imprimir factura"}</AppButton>
+                  <AppButton className="secondary" iconKey={draft ? undefined : "action.print"} onClick={() => printOrder(order.id, "invoice")}>{draft?<><Share2 size={16} aria-hidden="true"/>Compartir pedido</>:"Imprimir factura"}</AppButton>
                   <AppButton className="secondary" iconKey="action.print" onClick={() => printOrder(order.id, "label")}>Imprimir etiqueta</AppButton>
                   {pay && primary?.label !== "Registrar pago" && <AppButton className="secondary" iconKey="action.confirm" onClick={manage}>Registrar pago</AppButton>}
                   {!draft && <AppButton className="secondary" iconKey="action.confirm" onClick={manage}>Consultar pagos</AppButton>}

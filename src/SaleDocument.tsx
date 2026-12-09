@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Clock3, CreditCard, Download, MapPin, Phone, Printer, Truck, UserRound } from "lucide-react";
+import { CreditCard, Download, MapPin, Phone, Printer, Truck, UserRound } from "lucide-react";
 import { supabase } from "./client";
-import { deliveryTariff, deliveryZoneLabel } from "./delivery-address";
+import { deliveryZoneLabel } from "./delivery-address";
 import { salesWorklist } from "./commerce";
-import { courierRead } from "./delivery-model";
-import { money, type Row } from "./operations";
+import { adminMoney as money } from "./admin-presentation";
+import type { Row } from "./operations";
 import { paymentMethods } from "./payment-methods";
 import { roundMoney, saleDiscountAmount, saleLineTotals } from "./sale-form-model";
+import { saleDocumentProductName, visibleSaleDocumentLines } from "./sale-document-model";
 import styles from "./sale-document.css?inline";
 
 const documentDate = new Intl.DateTimeFormat("es-GT", {
@@ -21,11 +22,11 @@ const grams = new Intl.NumberFormat("es-GT", { maximumFractionDigits: 8 });
 const productOrder = new Intl.Collator("es-GT", { sensitivity: "base", numeric: true });
 
 export function saleDocumentLine(line: Row) {
-  const [product, ...size] = String(line.description ?? "").split(" · ");
+  const [, ...size] = String(line.description ?? "").split(" · ");
   const range = line.weight_min != null && line.weight_max != null
     ? `${grams.format(Number(line.weight_min))}–${grams.format(Number(line.weight_max))} g`
     : "";
-  return { product, size: [size.join(" · "), range].filter(Boolean).join(" · ") || "—" };
+  return { product: saleDocumentProductName(line), size: [size.join(" · "), range].filter(Boolean).join(" · ") || "—" };
 }
 
 function ShippingLabelContent({ data, logo }: { data: Row; logo: React.ReactNode }) {
@@ -51,29 +52,6 @@ function ShippingLabelContent({ data, logo }: { data: Row; logo: React.ReactNode
             <div className="shipping-label-amount"><dt>Monto a cobrar</dt><dd>{amountToCollect}</dd></div>
           </dl>
   </>;
-}
-
-async function invoiceCustomer(order: Row, delivery?: Row) {
-  if (!order.customer_id) return null;
-  const { data: customer, error } = await supabase.from("business_partners")
-    .select("name,phone,address")
-    .eq("company_id", order.company_id)
-    .eq("id", order.customer_id)
-    .maybeSingle();
-  if (error || !customer) throw new Error("Ficha del cliente no disponible");
-
-  let address = null;
-  if (delivery?.address_id && delivery.kind !== "pickup") {
-    const result = await supabase.from("partner_addresses")
-      .select("address,zone,department")
-      .eq("company_id", order.company_id)
-      .eq("partner_id", order.customer_id)
-      .eq("id", delivery.address_id)
-      .maybeSingle();
-    if (result.error) throw result.error;
-    address = result.data;
-  }
-  return { customer, address };
 }
 
 async function withCurrentLabelPhones(orders: Row[]) {
@@ -103,32 +81,21 @@ async function withCurrentLabelPhones(orders: Row[]) {
   }));
 }
 
-async function saleDocumentDetails(data: Row, format: "invoice" | "label") {
-  const delivery = data.delivery;
-  let current: Awaited<ReturnType<typeof invoiceCustomer>> = null;
-  let customerWarning = "";
-  if (format === "invoice") {
-    try {
-      current = await invoiceCustomer(data.order, delivery);
-      if (current && delivery?.address_id && delivery.kind !== "pickup" && !current.address) {
-        customerWarning = "La dirección vinculada ya no está en la ficha. Se muestra la dirección guardada en el pedido.";
-      }
-    } catch {
-      customerWarning = "No se pudo actualizar la ficha del cliente. Se muestran los datos guardados en el pedido.";
-    }
+async function saleDocumentDetails(data: Row, format: "invoice" | "label"): Promise<{
+  data: Row;
+  format: "invoice" | "label";
+  schedule: string;
+  customerWarning: string;
+}> {
+  const refreshed = data;
+  const frozenAddress = refreshed.order.customer_snapshot?._delivery_address_snapshot;
+  let delivery = refreshed.delivery ?? {};
+  const schedule = delivery?.tariff_snapshot?.delivery_schedule?.trim() || "";
+  const customerWarning = refreshed.master_data_warning || "";
+  if (frozenAddress && !delivery.current_address_instructions) {
+    delivery = { ...delivery, current_address_instructions: frozenAddress.instructions || "" };
   }
-  let schedule = delivery?.tariff_snapshot?.delivery_schedule?.trim() || "";
-  if (format === "invoice" && delivery?.kind === "courier" && !schedule && data.order.company_id) {
-    try {
-      const options = await courierRead(data.order.company_id, "options");
-      const courier = options.couriers?.find((item: Row) => item.id === delivery.courier_id);
-      const destination = delivery.destination || (courier?.mode === "zone" ? delivery.zone : delivery.department);
-      schedule = deliveryTariff({ ...delivery, destination }, options)?.delivery_schedule?.trim() || "";
-    } catch {
-      // The document can still be printed if the current timetable is unavailable.
-    }
-  }
-  return { data, format, schedule, current, customerWarning };
+  return { data: { ...refreshed, delivery }, format, schedule, customerWarning };
 }
 
 export function openInvoiceSelection(company: string, orderIds: string[]) {
@@ -216,23 +183,22 @@ function InvoiceBatch({ invoices, onPrint }: {
   </div>;
 }
 
-function SaleDocument({ data, format, onPrint, schedule, current, customerWarning, onReady }: {
+function SaleDocument({ data, format, onPrint, schedule, customerWarning, onReady }: {
   data: Row;
   schedule: string;
   format: "invoice" | "label";
   onPrint?: () => void;
   onReady?: () => void;
-  current: Awaited<ReturnType<typeof invoiceCustomer>>;
   customerWarning: string;
 }) {
-  const { order, document_brand: brand } = data;
+  const { order } = data;
+  const brand = data.document_brand ?? order.customer_snapshot?._document_brand;
   const delivery = data.delivery ?? {};
-  const customer = current?.customer ?? order.customer_snapshot ?? {};
-  const lines: Row[] = (data.lines ?? []).filter((line: Row) => !line.price_reference?.preparation_gift);
-  const documentLines = lines
-    .map((line) => ({ line, product: saleDocumentLine(line).product }))
+  const customer = order.customer_snapshot ?? {};
+  const documentLines = visibleSaleDocumentLines(data.lines ?? [])
     .sort((a, b) => productOrder.compare(a.product, b.product) ||
       Number(a.line.unit_price) - Number(b.line.unit_price));
+  const lines: Row[] = documentLines.map(({ line }) => line);
   const [logo, setLogo] = useState("");
   const [loadingLogo, setLoadingLogo] = useState(!!brand?.logo_path);
   const article = useRef<HTMLElement>(null);
@@ -259,7 +225,7 @@ function SaleDocument({ data, format, onPrint, schedule, current, customerWarnin
   const discount = saleDiscountAmount({ ...order, lines });
   const deliveryKind = delivery.kind ?? (order.delivery === "pickup" ? "pickup" : "own");
   const deliveryLabel = deliveryKind === "courier" ? "Mensajería" : deliveryKind === "own" ? "Entrega propia" : "Recoger pedido";
-  const destination = current?.address ?? delivery;
+  const destination = delivery;
   const address = [destination.address || customer.address, deliveryZoneLabel(destination.zone), destination.department]
     .filter(Boolean).join(" · ");
   const isLabel = format === "label";
@@ -325,7 +291,10 @@ function SaleDocument({ data, format, onPrint, schedule, current, customerWarnin
         </> : <>
         <header className="document-heading">
           <div className="document-brand">{documentLogo}</div>
-          <div className="document-title"><h1>{isDraft ? "Pedido" : "Factura"}</h1>{isDraft&&<span className="document-state">Por confirmar</span>}</div>
+          <div className="document-title"><h1>{isDraft ? "Pedido" : "Factura"}</h1>
+            {isDraft && !closed && <span className="document-state">Pendiente de confirmación</span>}
+            {closed && <span className="document-state">{order.status === "cancelled" ? "Cancelado" : "Vencido"}</span>}
+          </div>
           <div className="document-number"><strong>No. {(order.invoice_number || String(order.number).padStart(6, "0"))}</strong><br />Fecha: {documentDate.format(new Date(order.created_at))}</div>
         </header>
 
@@ -339,12 +308,13 @@ function SaleDocument({ data, format, onPrint, schedule, current, customerWarnin
             <h2><Truck aria-hidden="true" /> Entrega</h2>
             <p>{[deliveryLabel, delivery.courier_snapshot?.name].filter(Boolean).join(" · ")}</p>
             {deliveryKind !== "pickup" && address && <p><MapPin aria-hidden="true" /> {address}</p>}
-            {deliveryKind === "courier" && <p><Clock3 aria-hidden="true" /> <strong>Horario de entrega</strong> · {schedule || "Por coordinar"}</p>}
+            {delivery.current_address_instructions && <p className="document-delivery-instructions">{delivery.current_address_instructions}</p>}
+            {schedule && <p className="document-delivery-schedule"><strong>Horario de entrega</strong> · {schedule}</p>}
           </section>
         </div>
 
-        <table aria-label="Productos del pedido">
-          <thead><tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Desc.</th><th>Importe</th></tr></thead>
+        <table aria-label="Productos del pedido" className={discount > 0 ? "has-discounts" : undefined}>
+          <thead><tr><th>Producto</th><th>Cant.</th><th>Precio</th>{discount > 0 && <th>Desc.</th>}<th>Importe</th></tr></thead>
           <tbody>
             {documentLines.map(({ line, product }) => {
               const amounts = saleLineTotals(line);
@@ -352,7 +322,7 @@ function SaleDocument({ data, format, onPrint, schedule, current, customerWarnin
                 <td>{product}{line.is_gift && <small>Regalo</small>}</td>
                 <td>{line.quantity}</td>
                 <td>{money(line.unit_price, currency)}</td>
-                <td>{amounts.discount > 0 ? money(amounts.discount, currency) : "—"}</td>
+                {discount > 0 && <td>{amounts.discount > 0 ? money(amounts.discount, currency) : "—"}</td>}
                 <td>{money(amounts.gross, currency)}</td>
               </tr>;
             })}
@@ -365,15 +335,15 @@ function SaleDocument({ data, format, onPrint, schedule, current, customerWarnin
             <p>{paymentMethods.find((method) => method.value === order.payment)?.label ?? "—"}</p>
           </section>
           <dl className="document-totals">
-            <div><dt>Subtotal sin descuentos</dt><dd>{money(subtotal, currency)}</dd></div>
-            <div className="document-discount"><dt>Descuento total</dt><dd>{discount > 0 ? "− " : ""}{money(discount, currency)}</dd></div>
-            <div><dt>Envío</dt><dd>{money(order.shipping, currency)}</dd></div>
+            <div><dt>Subtotal</dt><dd>{money(subtotal, currency)}</dd></div>
+            {discount > 0 && <div className="document-discount"><dt>Descuento total</dt><dd>− {money(discount, currency)}</dd></div>}
+            {Number(order.shipping) > 0 && <div><dt>Envío</dt><dd>{money(order.shipping, currency)}</dd></div>}
             <div className="document-total"><dt>{closed ? "Total del documento" : "Total a pagar"}</dt><dd>{money(order.total, currency)}</dd></div>
           </dl>
         </div>
         {closed ? (
           <p className="document-note">{order.status === "cancelled" ? "Pedido cancelado." : "Pedido vencido."}</p>
-        ) : isDraft && <p className="document-note">Este documento es un resumen de pedido pendiente de confirmación.</p>}
+        ) : isDraft && <p className="document-note">Este documento es un resumen de pedido pendiente de confirmación. Gracias por elegir OHANA.</p>}
         </>}
       </article>
     </>
