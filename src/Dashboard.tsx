@@ -16,6 +16,7 @@ import { IconDetails, SearchField } from "./PoolControls";
 import { settlementNumber } from "./courier-account";
 import { lotCode } from "./BatchTrace";
 import { curingCount, summarizeCuringProducts, useCuringProduction } from "./CuringProduction";
+import { uniqueShortageVariants } from "./order-shortage-model";
 import "./dashboard.css";
 
 type Quantity = number | string;
@@ -90,13 +91,27 @@ export default function Dashboard({ company, currency, companyName, corporationN
   const showShortages=!!onOpenShortageOrder;
   const [failed, setFailed] = useState(false);
   const [skus, setSkus] = useState<Record<string, string>>({});
-  const [tab,setTab]=useState<Tab>("Resumen");
-  const [opens, setOpens] = useState<Partial<Record<Panel, boolean>>>({});
+  const shortageReturnKey=`ohana:dashboard-shortage-return:${company}`;
+  let shortageReturnOnLoad:{tab?:string;scrollTop?:number}|null=null;
+  try{shortageReturnOnLoad=JSON.parse(sessionStorage.getItem(shortageReturnKey)||"null");}catch{/* Optional return state. */}
+  const [tab,setTab]=useState<Tab>(()=>{
+    return shortageReturnOnLoad?.tab==="Inventario"?"Inventario":"Resumen";
+  });
+  const [opens, setOpens] = useState<Partial<Record<Panel, boolean>>>(()=>shortageReturnOnLoad?.tab==="Inventario"?{shortages:true}:{});
   const [stockQuery, setStockQuery] = useState("");
   const [materialQuery, setMaterialQuery] = useState("");
   const [curingQuery, setCuringQuery] = useState("");
   const [lotGroupOpens, setLotGroupOpens] = useState<Record<string, boolean>>({});
   const { batches, inProgress, error: curingError, date } = useCuringProduction(onProduction ? company : null);
+  useEffect(()=>{
+    const saved=shortageReturnOnLoad;
+    if(!saved)return;
+    sessionStorage.removeItem(shortageReturnKey);
+    const first=requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(saved?.scrollTop!=null&&document.scrollingElement)document.scrollingElement.scrollTop=saved.scrollTop;
+    }));
+    return()=>cancelAnimationFrame(first);
+  },[company]);
   useEffect(() => {
     let active = true;
     let latest = 0;
@@ -109,7 +124,7 @@ export default function Dashboard({ company, currency, companyName, corporationN
       if (active && sequence === latest) {
         setFailed(Boolean(error));
         setData(error ? undefined : data);
-        setShortages(report?.error?undefined:report?.data);
+        setShortages(report?.error?undefined:uniqueShortageVariants(report?.data??[]));
         setShortagesFailed(!!report?.error);
       }
     }
@@ -158,6 +173,10 @@ export default function Dashboard({ company, currency, companyName, corporationN
   const percent = (value: number | null) => value === null ? "Sin base comparativa"
     : value.toLocaleString("es-GT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " %";
   const toggle = (id: Panel) => setOpens(current => ({ ...current, [id]: !current[id] }));
+  const openShortageOrder=(id:string)=>{
+    try{sessionStorage.setItem(shortageReturnKey,JSON.stringify({tab:"Inventario",scrollTop:document.scrollingElement?.scrollTop??window.scrollY}));}catch{/* Optional return state. */}
+    onOpenShortageOrder?.(id);
+  };
   const selectTab=(next:Tab)=>{
     if(next===tab)return;
     setTab(next);
@@ -273,7 +292,7 @@ export default function Dashboard({ company, currency, companyName, corporationN
     {onOpenShortageOrder&&<DashboardPanel id="shortages" title="Faltantes por pedidos pendientes" icon="status.error" count={shortages?.length}
       subtitle={shortages?.length?shortageTotals(shortages)+" faltantes":undefined}
       open={!!opens.shortages} toggle={()=>toggle("shortages")}>
-      <PendingOrderShortages embedded rows={shortages} failed={shortagesFailed} stock={data?.available_products} onOpen={onOpenShortageOrder}/>
+      <PendingOrderShortages embedded rows={shortages} failed={shortagesFailed} stock={data?.available_products} companyId={company} onOpen={openShortageOrder}/>
     </DashboardPanel>}
     {data?.available_products && <DashboardPanel id="stock" title="Productos disponibles" subtitle="Inventario y curación/secado"
       icon="module.products" count={data.available_products.length} open={!!opens.stock} toggle={() => toggle("stock")}>

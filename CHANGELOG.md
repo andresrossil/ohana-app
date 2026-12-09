@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.42
+
+- Presenta los faltantes en tarjetas móviles y agrega el cálculo informativo de lotes completos por variante.
+- Corrige la expansión independiente de pedidos, protege los totales frente a filas duplicadas y conserva el contexto al abrir un pedido.
+
 ## 0.2.41
 
 - Actualiza los datos descriptivos de pedidos pendientes desde los maestros y los conserva como instantánea al confirmar o cancelar.
