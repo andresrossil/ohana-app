@@ -58,3 +58,31 @@
 .purchase-price-overlay { z-index: 130; }
 .purchase-plan-list > .purchase-plan-summary { padding-inline: 12px; }
 .purchase-plan-list > :is(.actions,.commercial-details) { margin-inline: 12px; }
+@media(max-width:800px) {
+  .supply-planning {padding:6px 4px;}
+  .supply-suggestion-head {gap:5px;}
+  .supply-suggestion-head .supply-select {gap:6px;}
+  .supply-stat-grid {gap:4px;}
+  .supply-stat-grid small {font-size:.68rem;line-height:1.15;}
+  .supply-stat-grid strong {font-size:.75rem;}
+  .supply-guide-row {font-size:.76rem;}
+  .supply-commercial-summary .supply-guide-row {align-items:flex-start;}
+  .supply-commercial-summary .supply-guide-row>strong {max-width:64%;white-space:normal;overflow-wrap:normal;}
+  .supply-footer {margin-inline:-4px;padding:7px 4px calc(7px + env(safe-area-inset-bottom));}
+  .supply-footer-summary {flex:1 1 100%;}
+  .supply-footer button {flex:1 1 auto;}
+  .purchase-selection-bar {margin-inline:-4px;padding:7px 5px calc(7px + env(safe-area-inset-bottom));}
+  .purchase-selection-bar>div {flex:1 1 100%;}
+  .purchase-selection-bar button {flex:1 1 100%;}
+  .supply-edit-backdrop {place-items:end center;padding:0;inset:var(--chrome-height,0px) 0 0;}
+  .supply-edit-dialog {width:100%;max-height:calc(100dvh - var(--chrome-height,0px));border-radius:12px 12px 0 0;}
+  .supply-edit-body {padding:8px 10px;}
+}
+@media(max-width:360px) {
+  .supply-stat-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+  .supply-stat-grid strong {font-size:.7rem;}
+  .supply-guide-row {font-size:.72rem;}
+  .supply-proposal-line .supply-line-amount {min-width:68px;font-size:.82rem;}
+  .supply-group>header button {padding-inline:5px;font-size:.75rem;}
+  .supply-edit-body .purchase-amounts,.supply-edit-grid,.supply-presentation-form>div {grid-template-columns:1fr 1fr;}
+}

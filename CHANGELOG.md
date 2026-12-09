@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.40
+
+- Compacta Compra sugerida, distingue el estimado base del importe configurado y añade edición y mensajes de propuesta por proveedor.
+
 ## 0.2.39
 
 - Compacta la ventana de compras, sus materiales, gastos, afectación de fondos y pie fijo.

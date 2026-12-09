@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { supplyTarget, comparableDifference, offerValue } from "../src/supply-planning.ts";
+import { supplyTarget, comparableDifference, offerValue, estimatedPurchaseAmount, summarizeCurrencyAmounts, supplierQuoteMessage } from "../src/supply-planning.ts";
 
 test("suggestion uses the minimum as threshold, preserves zero and caps negative results",()=>{
   for(const [available,min,max,target,suggested] of [
@@ -20,4 +20,29 @@ test("supplier comparisons use comparable currency and valid prices",()=>{
   assert.equal(comparableDifference(2.10,0,"GTQ","GTQ"),null);
   assert.equal(offerValue(0),true);
   for(const missing of [null,"",Infinity,-1])assert.equal(offerValue(missing),false);
+});
+
+test("suggested purchase estimate uses the comparable base-unit price and leaves missing prices pending",()=>{
+  assert.equal(estimatedPurchaseAmount(30,0.4),12);
+  assert.equal(estimatedPurchaseAmount(0,0.4),0);
+  assert.equal(estimatedPurchaseAmount(30,null),null);
+  assert.equal(estimatedPurchaseAmount(-1,0.4),null);
+});
+
+test("currency summaries keep currencies separate and count unpriced materials",()=>{
+  assert.deepEqual(summarizeCurrencyAmounts([
+    {currency:"GTQ",amount:48},{currency:"GTQ",amount:null},{currency:"USD",amount:10},
+  ]),[
+    {currency:"GTQ",total:48,priced:1,pending:1},{currency:"USD",total:10,priced:1,pending:0},
+  ]);
+});
+
+test("supplier quote messages include presentation quantities but never internal amounts",()=>{
+  const message=supplierQuoteMessage([
+    {name:"Aceite de jojoba",packageCount:1,packageQuantity:120,packageUnit:"ml",totalQuantity:120,totalUnit:"ml"},
+  ]);
+  assert.match(message,/1 presentación de 120 ml/);
+  assert.match(message,/120 ml en total/);
+  assert.match(message,/confirmar disponibilidad y precios actualizados/);
+  assert.doesNotMatch(message,/Q48|USD|subtotal|presupuesto|existencia/i);
 });

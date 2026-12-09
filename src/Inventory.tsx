@@ -104,8 +104,8 @@ export default function Inventory({
         <div className="purchase-heading">
         <h1>Compras</h1>
         <div className="actions">
-          {canManage && state.canWrite && <AppButton className="secondary" iconKey="module.settings"
-            onClick={() => setFundAssignment(true)}>Configurar fondos</AppButton>}
+          {canManage && state.canWrite && <AppButton className="icon-only secondary" iconKey="module.settings"
+            aria-label="Configurar fondos" title="Configurar fondos" onClick={() => setFundAssignment(true)} />}
           <AppButton className="secondary" iconKey="action.refresh" aria-label="Actualizar" title="Actualizar"
             disabled={state.busy} onClick={refresh}/>
         </div>
