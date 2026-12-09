@@ -242,7 +242,6 @@
     margin: 0;
     accent-color: var(--admin-primary);
   }
-  .shell .sales-worklist-table td.sales-row-menu { right: 5px; z-index: 2; }
   .shell .sales-worklist-table td.sales-row-menu {
     position: static;
     grid-column: 3;
