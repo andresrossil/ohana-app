@@ -168,7 +168,7 @@ function CompanyProfile({
       const maximumBatches = Number(details.inventory_maximum_batches ?? 6);
       if (!appearance && (!Number.isSafeInteger(minimumBatches) || minimumBatches < 1 || minimumBatches > 999999999 ||
           !Number.isSafeInteger(maximumBatches) || maximumBatches < 1 || maximumBatches > 999999999))
-        throw Error("Los lotes para mínimo y máximo deben ser números enteros mayores que cero.");
+        throw Error("Los lotes para mínimo y máximo deben ser enteros entre 1 y 999,999,999.");
       if (!appearance && maximumBatches < minimumBatches)
         throw Error("Los lotes para calcular el máximo deben ser iguales o mayores que los del mínimo.");
       if (!appearance && !details.country)
