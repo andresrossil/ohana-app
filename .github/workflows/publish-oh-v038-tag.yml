@@ -1,0 +1,17 @@
+name: Publish OHANA v0.2.38 tag
+on:
+  push:
+    branches: [release-tags/v0.2.38]
+    paths: [.github/workflows/publish-oh-v038-tag.yml]
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - run: |
+          git tag v0.2.38 3504237a5d9c08d4b2ae889fe40a2dce0cb869f8
+          git push origin refs/tags/v0.2.38
