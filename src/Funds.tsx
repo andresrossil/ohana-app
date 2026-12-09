@@ -1,3 +1,7 @@
+import { ChevronRight } from "lucide-react";
+import { fundAmountTone } from "./purchase-fund-model";
+import "./commercial-compact.css";
+import "./fund-name-editor.css";
 import { adminDate } from "./admin-presentation";
 import { configurePurchaseFunds, type PurchaseFund } from "./PurchaseFundAssignment";
 import { compactMoney as displayMoney } from "./commercial-compact";
@@ -20,6 +24,7 @@ const labels: Record<string, string> = {
 const historyFundName = (name: string) => /^servitoallas?$/i.test(name.trim()) ? "Maquinaria" : name;
 const pageSize = 50;
 const fundId = (fund: Row) => fund.currency + "/" + fund.fund_key;
+const balanceClass = (value: number) => "fund-amount-" + (value === 0 ? "zero" : fundAmountTone(value));
 const initialFilters = { from: "", to: "", fund: "", kind: "", origin: "", user: "", document: "" };
 const capitalOrigins: Record<string,string> = {owners:"Aportación de propietarios",
   reinvested:"Reinversión de utilidades previamente retiradas",opening:"Ajuste de saldo inicial",other:"Otros ingresos"};
@@ -50,6 +55,15 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
   const [managingFunds, setManagingFunds] = useState(false);
   const [purchaseFunds, setPurchaseFunds] = useState<PurchaseFund[]>([]);
   const [newFund, setNewFund] = useState("");
+  const [editingFund, setEditingFund] = useState<Row | null>(null);
+  const [fundName, setFundName] = useState("");
+  const renameTrigger = useRef<HTMLButtonElement | null>(null);
+  const nextFundName = fundName.trim();
+  const renameDirty = !!editingFund && nextFundName !== editingFund.fund_name.trim();
+  const duplicateFundName = !!editingFund && !!nextFundName && balances.some(fund =>
+    fundId(fund) !== fundId(editingFund) && fund.fund_name.trim().toLocaleLowerCase("es") === nextFundName.toLocaleLowerCase("es"));
+  const displayedFundName = (movement: Row) =>
+    balances.find(fund => fundId(fund) === fundId(movement))?.fund_name ?? historyFundName(movement.fund_name);
   const [detail, setDetail] = useState<Row | null>(null);
   const origin = balances.find((fund) => fundId(fund) === entry.origin);
   const currencies = [...new Set(balances.map((fund) => fund.currency))];
@@ -189,6 +203,35 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
     });
   }
 
+  function finishRename() {
+    setEditingFund(null);
+    requestAnimationFrame(() => renameTrigger.current?.focus({ preventScroll: true }));
+  }
+  async function closeRename() {
+    if (busy || (renameDirty && !await confirmAction("¿Cerrar la edición del fondo sin guardar?"))) return;
+    setError("");
+    finishRename();
+  }
+  function renameFund(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingFund || !renameDirty || !nextFundName || duplicateFundName) return;
+    void run(async () => {
+      const target = fundId(editingFund);
+      operationStarted();
+      let saved = false;
+      try {
+        await configurePurchaseFunds(company, { fund_key: editingFund.fund_key, currency: editingFund.currency, rename_fund: nextFundName });
+        saved = true;
+      } finally {
+        operationFinished(saved);
+      }
+      setBalances(current => current.map(fund => fundId(fund) === target ? { ...fund, fund_name: nextFundName } : fund));
+      finishRename();
+      setNotice("Nombre del fondo actualizado.");
+      if (managingFunds) await loadPurchaseFunds();
+      await load();
+    });
+  }
   const closeEntry=()=>{setEntry(initialEntry());setMode("");};
   const fundAction=(kind:"expense"|"transfer",fund?:Row)=>{
     setEntry({...initialEntry(),origin:fund?fundId(fund):""});setMode(kind);
@@ -201,7 +244,8 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
     <section className="supply-heading funds-compact-heading">
       <h1><AppIcon name="module.funds" /> Fondos</h1>
       <AppButton className="secondary" iconKey="action.refresh" aria-label="Actualizar" disabled={busy} onClick={()=>run(()=>load())}>×</AppButton>
-      <div className="form-wide funds-totals">{currencies.map(currency=><strong key={currency}>{displayMoney(balances.filter(fund=>fund.currency===currency).reduce((sum,fund)=>sum+Number(fund.balance),0),currency)}{currencies.length>1?" · "+currency:""}</strong>)}</div>
+      <div className="form-wide funds-totals">{capitalTotals.map(({currency,previous}) =>
+        <strong key={currency} className={balanceClass(previous)}>{displayMoney(previous / 100,currency)}{currencies.length>1?" · "+currency:""}</strong>)}</div>
       <details className="admin-options">
         <summary aria-label="Opciones de fondos" title="Opciones de fondos">⋮</summary>
         <div className="admin-options-menu" onClick={event=>{
@@ -231,7 +275,7 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
         <AppButton className="secondary" iconKey="control.sort" disabled={busy || !balances.some((a) => balances.some((b) => a !== b && a.currency === b.currency)) || !!mode} onClick={() => fundAction("transfer")}>Transferir fondos</AppButton>
       </div>
     </section>
-    {error && <p className="error" role="alert">{error}</p>}
+    {error && !editingFund && <p className="error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {managingFunds && <section className="catalog funds-administration">
       <div className="catalog-head"><h2>Administrar fondos</h2></div>
@@ -339,16 +383,47 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
       </footer>
     </section></div>}
     {!showHistory && <section className="catalog funds-report funds-balance-summary">
-      <div className="fund-compact-list">{balances.map(fund=><details key={fundId(fund)}>
-        <summary><span><strong>{fund.fund_name}</strong><strong className={Number(fund.balance)>0?"fund-amount-positive":Number(fund.balance)<0?"fund-amount-negative":"fund-amount-zero"}>{displayMoney(fund.balance,fund.currency)}</strong></span></summary>
-        <div className="actions">
-          <AppButton className="secondary" disabled={busy||!!mode} onClick={()=>fundAction("expense",fund)}>Registrar salida</AppButton>
-          <AppButton className="secondary" disabled={busy||!!mode||!balances.some(b=>b.currency===fund.currency&&fundId(b)!==fundId(fund))} onClick={()=>fundAction("transfer",fund)}>Transferir</AppButton>
-          <AppButton className="secondary" disabled={busy||!!mode} onClick={()=>fundHistory(fund)}>Historial</AppButton>
-        </div>
-      </details>)}</div>
+      <div className="fund-compact-list">{balances.map(fund=><div className="fund-list-item" key={fundId(fund)}>
+        <details>
+          <summary><ChevronRight size={16} aria-hidden="true"/><strong>{fund.fund_name}</strong>
+            <strong className={balanceClass(Number(fund.balance))}>{displayMoney(fund.balance,fund.currency)}</strong></summary>
+          <div className="fund-row-actions">
+            <AppButton className="secondary" iconKey="action.download" disabled={busy||!!mode} onClick={()=>fundAction("expense",fund)}>Salida</AppButton>
+            <AppButton className="secondary" iconKey="control.sort" disabled={busy||!!mode||!balances.some(b=>b.currency===fund.currency&&fundId(b)!==fundId(fund))} onClick={()=>fundAction("transfer",fund)}>Transferir</AppButton>
+            <AppButton className="secondary" iconKey="action.history" disabled={busy||!!mode} onClick={()=>fundHistory(fund)}>Historial</AppButton>
+          </div>
+        </details>
+        <AppButton type="button" className="secondary catalog-icon-button fund-rename-button" iconKey="action.edit"
+          aria-label={`Editar fondo ${fund.fund_name}`} disabled={busy || !!mode} onClick={event => {
+            renameTrigger.current = event.currentTarget;
+            setError("");
+            setNotice("");
+            setFundName(fund.fund_name);
+            setEditingFund(fund);
+          }}/>
+      </div>)}</div>
       {!balances.length && <p className="muted">Aún no hay fondos con movimientos.</p>}
     </section>}
+    {editingFund && <div className="overlay commercial-overlay"><section className="modal commercial-dialog fund-name-dialog"
+      role="dialog" aria-modal="true" aria-label="Editar fondo" data-navigation-dirty={renameDirty}
+      onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); void closeRename(); } }}>
+      <header className="commercial-header"><h2>Editar fondo</h2>
+        <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" aria-label="Cerrar"
+          disabled={busy} onClick={() => void closeRename()}/></header>
+      <div className="commercial-body">
+        <form id="fund-name-form" data-dirty-managed onSubmit={renameFund}>
+          <label>Nombre del fondo<input required maxLength={100} autoFocus value={fundName} disabled={busy}
+            aria-invalid={duplicateFundName || undefined} onChange={event => {setFundName(event.target.value);setError("");}}/></label>
+          {duplicateFundName && <p className="error" role="alert">Ya existe un fondo con ese nombre.</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+          <p>Saldo actual <strong className={balanceClass(Number(editingFund.balance))}>{displayMoney(editingFund.balance,editingFund.currency)}</strong></p>
+        </form>
+      </div>
+      <footer className="commercial-footer">
+        <AppButton type="button" className="secondary" disabled={busy} onClick={() => void closeRename()}>Cancelar</AppButton>
+        <AppButton type="submit" form="fund-name-form" iconKey="action.save" disabled={busy || !renameDirty || !nextFundName || duplicateFundName}>Guardar</AppButton>
+      </footer>
+    </section></div>}
     {showHistory && <section className="catalog funds-report">
       <div className="catalog-head"><h2>Historial de movimientos</h2></div>
       <form className="form-grid" data-dirty-managed onSubmit={(e) => { e.preventDefault(); void run(() => load(filters, 0, true)); }}>
@@ -376,7 +451,7 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
           <td data-sort-value={row.occurred_on}>{adminDate(row.occurred_on)}</td><td>{movementKind(row)}</td>
           <td>{row.document_number != null ? "#" + row.document_number : row.reference || "—"}</td>
           <td>{row.customer_name || "—"}</td><td>{row.product_name || "—"}</td>
-          <td>{historyFundName(row.fund_name)}</td><td>{row.description}</td>
+          <td>{displayedFundName(row)}</td><td>{row.description}</td>
           <td data-mobile-visible className={Number(row.amount)>0 ? "fund-amount-positive" : Number(row.amount)<0 ? "fund-amount-negative" : undefined}>{row.kind === "pending" ? "Pendiente" : movementAmount(row)}</td>
           <td><AppButton className="secondary" onClick={() => setDetail(row)}>Ver detalle</AppButton></td>
         </tr>)}</tbody>
@@ -388,7 +463,7 @@ export default function Funds({ company,onPurchase }: { company: string; onPurch
       </div>}
     </section>}
     {detail && <div className="modal-backdrop"><section className="modal funds-report" role="dialog" aria-modal="true" aria-label="Detalle del movimiento">
-      <h2>{movementKind(detail)} · {historyFundName(detail.fund_name)}</h2>
+      <h2>{movementKind(detail)} · {displayedFundName(detail)}</h2>
       <p>{detail.description} · {adminDate(detail.occurred_on)}</p>
       {detail.kind !== "pending" && <p className={detail.kind === "capitalization" ? "fund-amount-positive" : undefined}>{movementAmount(detail)}</p>}
       {detail.kind === "capitalization" && detail.detail?.capital_origin && <p>{capitalOrigins[detail.detail.capital_origin]}</p>}

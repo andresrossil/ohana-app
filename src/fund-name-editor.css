@@ -1,0 +1,44 @@
+.fund-list-item { position: relative; }
+.fund-list-item > details > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin-inline-end: 43px;
+  list-style: none;
+}
+.fund-list-item > details > summary::-webkit-details-marker { display: none; }
+.fund-list-item > details[open] > summary > svg { rotate: 90deg; }
+.fund-list-item > details > summary > strong:first-of-type { overflow-wrap: anywhere; }
+.fund-list-item > details > summary > strong:last-of-type { white-space: nowrap; text-align: end; font-variant-numeric: tabular-nums; }
+.shell .fund-list-item > .fund-rename-button {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 6px;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.shell .fund-row-actions {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 5px;
+  margin-block: 5px 1px;
+}
+.shell .fund-row-actions > button {
+  justify-content: center;
+  min-height: 40px;
+  padding: 3px 4px;
+  gap: 4px;
+  font-size: .78rem;
+}
+.shell .fund-row-actions > button > span { white-space: nowrap; }
+.shell .fund-row-actions svg { width: 14px; height: 14px; flex: none; }
+.shell .overlay.commercial-overlay > .fund-name-dialog { width: min(430px, 100%); }
+.shell .fund-name-dialog > .commercial-header,
+.shell .fund-name-dialog > .commercial-footer { flex: none; }
+.shell .fund-name-dialog > .commercial-body { flex: 1 1 auto; }
+.shell .fund-name-dialog #fund-name-form { display: block; }
+.shell .fund-name-dialog .commercial-header button { width: 36px; min-height: 36px; padding: 0; }
+.fund-name-dialog .commercial-body p { margin-block: 8px 0; }

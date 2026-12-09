@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.35
+
+- Permite cambiar el nombre de un fondo y compacta sus acciones individuales.
+
 ## 0.2.34
 
 - Alinea los iconos de edición y eliminación en las tarjetas de materiales de la recepción móvil.
