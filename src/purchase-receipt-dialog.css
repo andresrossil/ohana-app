@@ -107,7 +107,19 @@
   }
   .shell .purchase-receipt-materials tbody > tr > td:nth-child(4) { grid-area: 2 / 2; }
   .shell .purchase-receipt-materials tbody > tr > td:nth-child(5) { grid-area: 2 / 3; }
-  .shell .purchase-receipt-materials tbody > tr > td:nth-child(6) { position: absolute; inset: 5px 5px auto auto; }
+  .shell .purchase-receipt-materials tbody > tr > td.actions:nth-child(6) {
+    position: absolute;
+    inset: 5px 5px auto auto;
+    display: flex;
+    flex-flow: row nowrap;
+    gap: 4px;
+    width: max-content !important;
+  }
+  .shell .purchase-receipt-materials tbody > tr > td.actions:nth-child(6) > button.catalog-icon-button {
+    flex: 0 0 36px;
+    width: 36px;
+    min-width: 36px !important;
+  }
   .shell .purchase-receipt-materials tbody > tr > td:first-child > .mobile-cell-label,
   .shell .purchase-receipt-materials tbody > tr > td:nth-child(6) > button[aria-expanded] { display: none; }
 }

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.34
+
+- Alinea los iconos de edición y eliminación en las tarjetas de materiales de la recepción móvil.
+
 ## 0.2.33
 
 - Compacta la recepción de compras y unifica la confirmación con una advertencia de fondos y capitalización sin perder la captura.
