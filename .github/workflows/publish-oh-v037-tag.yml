@@ -1,0 +1,20 @@
+name: Publish OHANA v0.2.37 tag
+on:
+  push:
+    branches: [release-tags/v0.2.37]
+    paths: [.github/workflows/publish-oh-v037-tag.yml]
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Create immutable release tag
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a v0.2.37 -m 'OHANA v0.2.37' 3bfa0fbffbbb6981f3f18afed255136d47c55af8
+          git push origin refs/tags/v0.2.37
