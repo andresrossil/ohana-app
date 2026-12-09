@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import ProductionMenu from "./ProductionMenu";
 import "./price-list-layout.css";
 import { AdminHeading } from "./AdminLayout";
@@ -448,21 +449,35 @@ export default function PriceLists({
     title={value.delete ? "Conservar precio" : "Eliminar precio"}
     disabled={state.busy || !list?.active} onClick={() => deleteEntry(row)} />;
   const renderPriceDetails = ({v,estimate,price,measure,unitPrice,costPerMeasure,margin}: (typeof gridRows)[number]) => {
-    const items = [
-      ["Costo de fabricación", estimate.manufacturingCost == null ? null : money(estimate.manufacturingCost,data.currency)],
-      ["Gastos adicionales", estimate.expenses == null ? null : money(estimate.expenses,data.currency)],
-      ["Costo total", money(estimate.cost,data.currency)],
-      ["Diferencia entre precio y costo", money(margin,data.currency)],
-      ["Margen", price!=null&&price>0&&margin!=null ? <MarginBadge value={margin/price*100}/> : "Pendiente"],
-      ["Recargo sobre costo", margin!=null&&estimate.cost>0 ? (margin/estimate.cost*100).toFixed(2)+" %" : null],
-      ["Peso promedio", estimate.midpoint != null ? Number(estimate.midpoint).toLocaleString("es-GT",{maximumFractionDigits:2})+" g" : null],
-      ["Rango de peso", v?.weight_min != null && v?.weight_max != null ? weightRangeLabel(v) : null],
-      ["Costo por unidad de medida", measure ? costPerMeasure==null?"Pendiente":`${measureMoney(costPerMeasure)} / ${measure.unit}` : null],
-      ["Precio de venta por unidad de medida", measure ? unitPrice==null?"Pendiente":`${measureMoney(unitPrice)} / ${measure.unit}` : null],
+    const groups = [
+      { title: "Costos", items: [
+        ["Fabricación", estimate.manufacturingCost == null ? null : money(estimate.manufacturingCost,data.currency)],
+        ["Gastos adicionales", estimate.expenses == null ? null : money(estimate.expenses,data.currency)],
+        ["Costo total", money(estimate.cost,data.currency)],
+      ] },
+      { title: "Rentabilidad", items: [
+        ["Diferencia precio/costo", money(margin,data.currency)],
+        ["Margen", price!=null&&price>0&&margin!=null ? <MarginBadge value={margin/price*100}/> : "Pendiente"],
+        ["Recargo sobre costo", margin!=null&&estimate.cost>0 ? (margin/estimate.cost*100).toFixed(2)+" %" : null],
+      ] },
+      { title: "Características y valores unitarios", items: [
+        ["Peso promedio", estimate.midpoint != null ? Number(estimate.midpoint).toLocaleString("es-GT",{maximumFractionDigits:4})+" g" : null],
+        ["Rango de peso", v?.weight_min != null && v?.weight_max != null ? weightRangeLabel(v).replace(/ g/g, "\u00a0g") : null],
+        [`Costo / ${measure?.unit ?? ""}`, measure ? costPerMeasure==null?"Pendiente":measureMoney(costPerMeasure) : null],
+        [`Venta / ${measure?.unit ?? ""}`, measure ? unitPrice==null?"Pendiente":measureMoney(unitPrice) : null],
+      ] },
     ] as const;
     return <>
-      <dl className="price-detail-values">{items.filter(([,value])=>value!=null).map(([label,value])=>
-        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <div className="price-detail-groups">{groups.map(({ title,items }) => {
+        const applicable = items.filter(([,value])=>value!=null);
+        if (!applicable.length) return null;
+        return <dl aria-label={title} className="price-detail-values" key={title}>
+          {applicable.map(([label,value])=>
+            <div key={label} className={label==="Costo total" ? "price-detail-total" : undefined}>
+              <dt>{label}</dt><dd>{value}</dd>
+            </div>)}
+        </dl>;
+      })}</div>
       {(estimate.reason || estimate.source) && <small>{estimate.reason || estimate.source}</small>}
       {measure?.estimated && <small>Importes por unidad de medida según peso promedio del rango.</small>}
     </>;
@@ -474,10 +489,11 @@ export default function PriceLists({
         <div className="actions">
           <AppButton
             iconKey="action.add"
+            aria-label="Nueva lista"
             disabled={state.busy}
             onClick={() => editList()}
           >
-            Nueva lista
+            Nueva
           </AppButton>
           <AppButton
             iconKey="action.refresh"
@@ -498,9 +514,9 @@ export default function PriceLists({
       </AdminHeading>
       {!draft && <>
           <div className="price-list-picker">
-            <label>
-              Lista de precios
+            <div className="price-list-selector">
               <SearchSelect
+                aria-label="Lista de precios"
                 value={selected}
                 disabled={state.busy}
                 onChange={(e) => select(e.target.value)}
@@ -514,7 +530,8 @@ export default function PriceLists({
                   </option>
                 ))}
               </SearchSelect>
-            </label>
+              <ChevronDown size={16} aria-hidden="true" />
+            </div>
             {list && (
                   <AppButton
                     className="secondary catalog-icon-button"
@@ -799,11 +816,11 @@ export default function PriceLists({
                   ...Object.entries(v.attributes || {}).map(([key,value])=>`${key}: ${value}`)].filter(Boolean).join(" · ")}</small>}
               </header>
               <div className="supply-price-metrics">
-                <label>Precio {v ? <MoneyInput compact currency={data.currency} aria-label={"Precio de "+v.name}
+                <label>Precio <span className="price-metric-value">{v ? <MoneyInput compact currency={data.currency} aria-label={"Precio de "+v.name}
                   min="0" value={value!.price} placeholder="Pendiente" disabled={state.busy||!list?.active||value!.delete}
-                  onPaste={e=>paste(e,r)} onChange={e=>edit(r,{price:e.target.value,active:!value!.id||value!.active})}/> : <strong>—</strong>}</label>
-                <div>Costo <strong>{money(estimate.cost,data.currency)}</strong></div>
-                <div>Margen <MarginBadge stacked value={price!=null&&price>0&&margin!=null?margin/price*100:null}/></div>
+                  onPaste={e=>paste(e,r)} onChange={e=>edit(r,{price:e.target.value,active:!value!.id||value!.active})}/> : <strong>—</strong>}</span></label>
+                <div>Costo <span className="price-metric-value"><strong>{money(estimate.cost,data.currency)}</strong></span></div>
+                <div>Margen <span className="price-metric-value"><MarginBadge stacked value={price!=null&&price>0&&margin!=null?margin/price*100:null}/></span></div>
               </div>
               <details className="commercial-details price-card-details"><summary>Detalles del precio</summary>
                 {renderPriceDetails(row)}

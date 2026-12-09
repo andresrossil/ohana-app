@@ -18,14 +18,17 @@
   padding: 0;
   margin: 0;
 }
-.shell .price-lists .admin-module-heading h1 { font-size: clamp(1rem, 3vw, 1.35rem); }
-.shell .price-lists .admin-module-heading .actions { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0; }
+.shell .price-lists .admin-module-heading h1 { font-size: clamp(1rem, 3vw, 1.35rem); white-space: nowrap; }
+.shell .price-lists .admin-module-heading .actions { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; margin: 0; }
 .shell .price-lists .admin-module-heading .actions > button,
 .shell .price-lists .price-list-picker > button { min-height: 36px; padding: 4px 6px; font-size: .78rem; }
 .shell .price-lists .catalog-icon-button { width: 36px; min-height: 36px; padding: 0; }
 .shell .price-lists .admin-module-heading .actions > button { white-space: nowrap; }
 .shell .price-lists .price-list-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: end; }
-.shell .price-lists .price-list-picker label { max-width: none; margin: 0; font-size: .8rem; }
+.price-list-selector { position: relative; min-width: 0; }
+.price-list-selector > svg { position: absolute; inset-inline-end: 9px; top: 50%; translate: 0 -50%; pointer-events: none; }
+.shell .price-lists .price-list-selector input { padding-inline-end: 30px; }
+.price-list-selector input::-webkit-calendar-picker-indicator { opacity: 0; }
 .shell .price-lists .price-list-picker input,
 .shell .price-lists .price-list-search input { min-height: 38px; margin: 0; }
 .shell .price-lists .price-list-search > * { width: 100%; max-width: none; }
@@ -45,12 +48,38 @@
 }
 .price-lists .margin-badge-stacked .margin-badge-description { grid-column: 2; font-size: .7rem; }
 .price-lists .price-card-details > summary { font-size: .83rem; padding-block: 5px; }
-.price-detail-values { display: grid; gap: 3px; margin: 0 0 5px; }
-.price-detail-values > div { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px; font-size: .78rem; }
-.price-detail-values dt { color: var(--admin-muted); }
-.price-detail-values dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
-.price-card-actions { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 6px; margin-block: 4px; }
-.price-card-actions label { margin: 0; }
+.price-detail-groups { display: grid; gap: 4px; margin-block-end: 5px; }
+.price-detail-values { display: grid; gap: 2px; margin: 0; }
+.price-detail-values + .price-detail-values { border-top: 1px solid var(--admin-border); padding-block-start: 4px; }
+.price-detail-values > div {
+  display: grid;
+  grid-template-columns: minmax(0,auto) minmax(6px,1fr) fit-content(51%);
+  align-items: baseline;
+  gap: 4px;
+  font-size: .78rem;
+}
+.price-detail-values > div::before {
+  content: "";
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  margin-block-end: .28em;
+  border-block-end: 1px dotted var(--admin-border);
+}
+.price-detail-values dt { grid-column: 1; grid-row: 1; color: var(--admin-muted); }
+.price-detail-values dd { grid-column: 3; grid-row: 1; margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.price-detail-values .price-detail-total { font-weight: 700; }
+.price-detail-values .price-detail-total dt { color: inherit; }
+.price-card-actions { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px; margin-block: 4px; }
+.price-card-actions label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; margin: 0; }
+.shell .price-lists .price-card-actions input { min-height: 36px; }
+.shell .price-lists .price-card-actions .price-delete-icon { background: transparent; border-color: transparent; }
+.price-metric-value { display: flex; align-items: center; min-height: 44px; }
+.price-metric-value .money-input { width: 100%; min-width: 0; }
+.price-metric-value .margin-badge-stacked { align-self: start; margin-block-start: 12px; }
+.price-metric-value .margin-badge-stacked .margin-badge-percentage { white-space: nowrap; }
+.shell .price-lists .supply-price-metrics input { height: 44px; }
+.shell .price-lists .price-card-heading { gap: 0; line-height: 1.25; margin-block-end: 3px; }
 .shell .price-lists .price-delete-icon { color: var(--functional-danger, #b91c1c); }
 .shell .price-lists .price-list-savebar {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 6px;
