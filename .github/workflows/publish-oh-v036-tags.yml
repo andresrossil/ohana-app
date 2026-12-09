@@ -1,0 +1,22 @@
+name: Publish OHANA version tags
+on:
+  push:
+    branches: [release-tags/v0.2.36]
+    paths: [.github/workflows/publish-oh-v036-tags.yml]
+permissions:
+  contents: write
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Create release and recovery tags
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a backup-v0.2.35-price-lists -m 'OHANA v0.2.35 before price list layout changes' 40178c97b4cdd84a6df7e4d1dceb4a90eb439d8a
+          git tag -a v0.2.36 -m 'OHANA v0.2.36' f284da13bc08fa249371a9e087254f12ea55dc40
+          git push --atomic origin refs/tags/backup-v0.2.35-price-lists refs/tags/v0.2.36
