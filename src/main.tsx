@@ -1,3 +1,4 @@
+import type { SalesMonthRange } from "./dashboard-sales-model";
 import { useCompactFormViewport } from "./compact-form-viewport";
 import MaterialTabs, { type MaterialTab } from "./MaterialTabs";
 import "./supply-planning.css";
@@ -129,7 +130,7 @@ function App() {
   const [materialCosts, setMaterialCosts] = useState<Record<string, Row>>({});
   const [dashboardLot, setDashboardLot] = useState<{ company: string; id?: string; ready?: boolean } | null>(null);
   const [dashboardPreparation,setDashboardPreparation]=useState(false);
-  const [dashboardSales, setDashboardSales] = useState<{ company: string; filter: string; order?: string } | null>(null);
+  const [dashboardSales, setDashboardSales] = useState<{ company: string; filter: string; order?: string; month?: SalesMonthRange } | null>(null);
   const [dashboardPurchase,setDashboardPurchase]=useState<string>();
   const [dashboardSettlement, setDashboardSettlement] = useState<{ company: string; id: string } | null>(null);
   const [section, setSection] = useState<Section>("dashboard"),
@@ -999,9 +1000,9 @@ function App() {
                       setDashboardSales({company,filter:"draft"});
                       setSection("sales");
                     } : undefined}
-                    onSalesPending={activeCompany?.sales_read ? async (filter) => {
+                    onSalesPending={activeCompany?.sales_read ? async (filter, month) => {
                       if (!(await leaveSheet())) return;
-                      setDashboardSales({company,filter});
+                      setDashboardSales({company,filter,month});
                       setSection("sales");
                     } : undefined}
                     onPreparation={activeCompany?.sales_read?async()=>{if(await leaveSheet()){setDashboardPreparation(true);setSection("order-preparation");}}:undefined}
@@ -1119,6 +1120,7 @@ function App() {
                   company={company}
                   canCreateCustomer={activeCompany?.manage === true}
                   initialOrder={dashboardSales?.company===company?dashboardSales.order:undefined}
+                  initialMonth={dashboardSales?.company === company ? dashboardSales.month : undefined}
                   initialFilter={dashboardSales?.company === company ? dashboardSales.filter : ""}
                   currency={activeCompany?.currency}
                 />

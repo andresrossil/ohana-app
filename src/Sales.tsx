@@ -1,3 +1,4 @@
+import type { SalesMonthRange } from "./dashboard-sales-model";
 import { adminDate, adminMoney as money } from "./admin-presentation";
 import { OrderShortageMetrics } from "./OrderShortageMetrics";
 import "./order-shortages.css";
@@ -33,9 +34,9 @@ function searchKey(value: unknown) {
   return String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es").replace(/#/g, "");
 }
 
-export default function Sales({ company, currency = "GTQ", initialFilter = "", initialOrder, canCreateCustomer = false }: { company: string; currency?: string; initialFilter?: string; initialOrder?: string; canCreateCustomer?: boolean }) {
+export default function Sales({ company, currency = "GTQ", initialFilter = "", initialMonth, initialOrder, canCreateCustomer = false }: { company: string; currency?: string; initialFilter?: string; initialMonth?: SalesMonthRange; initialOrder?: string; canCreateCustomer?: boolean }) {
   const state = useOperation(company, "sales");
-  const [filters, setFilters] = useState(() => ({ ...(initialFilter ? { ...salesTodayRange(), from: "0001-01-01" } : salesTodayRange()), customer: "", status: initialFilter }));
+  const [filters, setFilters] = useState(() => ({ ...(initialMonth ?? (initialFilter ? { ...salesTodayRange(), from: "0001-01-01" } : salesTodayRange())), customer: "", status: initialFilter }));
   const [applied, setApplied] = useState(filters);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");

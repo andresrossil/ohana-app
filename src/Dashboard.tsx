@@ -1,4 +1,5 @@
 import { adminMoney as money } from "./admin-presentation";
+import { salesProjection, type SalesMonthRange } from "./dashboard-sales-model";
 import { AdminTabs } from "./AdminLayout";
 import PurchaseFundDashboard from "./PurchaseFundDashboard";
 import DashboardPanel from "./DashboardReport";
@@ -22,6 +23,8 @@ type Stock = { id: string; product: string; variant: string; available: Quantity
   curing?: Quantity | null; estimated?: Quantity; unknown_lots?: number; general_price?: Quantity | null };
 type Material = { id: string; sku: string | null; name: string; unit: string | null; minimum: Quantity; available: Quantity };
 type DashboardData = Record<string, unknown> & {
+  sales_current?: Quantity; sales_previous?: Quantity; sales_pending_total?: Quantity; sales_pending_count?: number;
+  sales_month_from?: string; sales_month_to?: string;
   available_products?: Stock[];
   pending_settlements?: { id: string; number: number; date: string; courier: string; state: string; remaining: Quantity }[];
   suggested_production?: { id: string; name: string; minimum: Quantity; available: Quantity; suggested: Quantity }[];
@@ -37,7 +40,7 @@ type Props = {
   onPurchases?: (id?:string)=>void;
   onFunds?: ()=>void;
   onMaterials?: ()=>void;
-  onSalesPending?: (filter: string) => void;
+  onSalesPending?: (filter: string, month?: SalesMonthRange) => void;
   company: string; currency: string; companyName?: string; corporationName?: string;
   materials?: number; products?: number; catalogRead?: boolean;
   onOpenSettlement?: (id: string) => void;
@@ -58,10 +61,11 @@ const matches = (query: string, ...fields: (string | null | undefined)[]) => {
 };
 const dateLabel = (date: string | null) => date?.split("-").reverse().join("/") || "—";
 
-function Metric({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: string }) {
-  return <div className="dashboard-metric" data-tone={tone}>
-    <span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}
-  </div>;
+function Metric({ label, value, note, tone, onClick }: { label: string; value: string; note?: string; tone?: string; onClick?: () => void }) {
+  const content = <><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</>;
+  return onClick
+    ? <button type="button" className="dashboard-metric dashboard-sales-link" data-tone={tone} onClick={onClick}>{content}</button>
+    : <div className="dashboard-metric" data-tone={tone}>{content}</div>;
 }
 function SectionHeading({ icon, children }: { icon: string; children: ReactNode }) {
   return <h2 className="dashboard-section-heading"><AppIcon name={icon} />{children}</h2>;
@@ -143,8 +147,16 @@ export default function Dashboard({ company, currency, companyName, corporationN
   const cash = (value: Quantity) => money(value, currency);
   const amount = (key: string) => data?.[key] == null ? "—" : cash(Number(data[key]));
   const missing = (key: string) => Number(data?.[key]) > 0 ? `Valor parcial · ${number(Number(data?.[key]))} sin precio o costo` : undefined;
-  const previous = Number(data?.sales_previous);
-  const variation = previous > 0 && data?.sales_current != null ? number((Number(data.sales_current) / previous - 1) * 100) + " %" : "—";
+  const salesMonth = data?.sales_month_from && data.sales_month_to
+    ? { from: data.sales_month_from, to: data.sales_month_to, report_currency: currency }
+    : undefined;
+  const projection = data?.sales_pending_total == null ? undefined
+    : salesProjection(Number(data.sales_current), Number(data.sales_pending_total), Number(data.sales_previous));
+  const salesLink = (filter: string) => salesMonth && onSalesPending
+    ? () => onSalesPending(filter, salesMonth) : undefined;
+  const changeTone = (difference: number) => difference > 0 ? "gain" : difference < 0 ? "loss" : "quiet";
+  const percent = (value: number | null) => value === null ? "Sin base comparativa"
+    : value.toLocaleString("es-GT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " %";
   const toggle = (id: Panel) => setOpens(current => ({ ...current, [id]: !current[id] }));
   const selectTab=(next:Tab)=>{
     if(next===tab)return;
@@ -219,12 +231,23 @@ export default function Dashboard({ company, currency, companyName, corporationN
     </div>
     <div className="dashboard-tabpanel" role="tabpanel" id="dashboard-tabpanel-1" aria-labelledby="dashboard-tab-1" hidden={tab!=="Ventas"}>
       {data?.sales_current != null && <section className="dashboard-surface dashboard-sales">
-        <SectionHeading icon="module.sales">Ventas y facturación</SectionHeading>
-        <div className="dashboard-sales-main"><Metric label={`Ventas · ${month.format(new Date())}`} value={amount("sales_current")} /></div>
-        <div className="dashboard-values dashboard-values-two">
-          <Metric label="Mes anterior" value={amount("sales_previous")} />
-          <Metric label="Variación mensual" value={variation} />
+        <SectionHeading icon="module.sales">Ventas y proyección comercial</SectionHeading>
+        <p className="dashboard-sales-period">{month.format(salesMonth ? new Date(salesMonth.from + "T12:00:00Z") : new Date())}</p>
+        <div className="dashboard-values dashboard-values-two dashboard-sales-documents">
+          <Metric label="Ventas facturadas" value={amount("sales_current")}
+            note={`${number(data.invoices)} ${data.invoices === 1 ? "factura" : "facturas"}`} onClick={salesLink("invoices")} />
+          <Metric label="Pedidos pendientes" value={amount("sales_pending_total")} tone="pending"
+            note={data.sales_pending_count == null ? undefined : `${number(data.sales_pending_count)} ${data.sales_pending_count === 1 ? "pedido" : "pedidos"}`}
+            onClick={salesLink("draft")} />
         </div>
+        <div className="dashboard-sales-main"><Metric label="Ventas proyectadas" value={projection ? cash(projection.projected) : "—"} /></div>
+        <p className="dashboard-sales-prior">Ventas del mes anterior <strong>{amount("sales_previous")}</strong></p>
+        {projection && <div className="dashboard-values dashboard-values-two dashboard-sales-variations">
+          <Metric label="Variación real" value={percent(projection.actual.percentage)}
+            note={cash(projection.actual.difference)} tone={changeTone(projection.actual.difference)} />
+          <Metric label="Variación proyectada" value={percent(projection.forecast.percentage)}
+            note={cash(projection.forecast.difference)} tone={changeTone(projection.forecast.difference)} />
+        </div>}
         <div className="dashboard-values dashboard-values-three dashboard-sales-totals">
           <Metric label="Facturas" value={number(data.invoices)} />
           <Metric label="Clientes activos" value={number(data.active_customers)} />

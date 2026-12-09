@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.32
+
+- Agrega la proyección comercial mensual al Dashboard, con pedidos pendientes, variaciones y acceso a los documentos del mes.
+
 ## 0.2.31
 
 - Compacta la ventana de pedidos, las líneas de productos y el pie fijo de captura.
