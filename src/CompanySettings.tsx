@@ -166,8 +166,8 @@ function CompanyProfile({
     try {
       const minimumBatches = Number(details.inventory_minimum_batches ?? 2);
       const maximumBatches = Number(details.inventory_maximum_batches ?? 6);
-      if (!appearance && (!Number.isSafeInteger(minimumBatches) || minimumBatches < 1 ||
-          !Number.isSafeInteger(maximumBatches) || maximumBatches < 1))
+      if (!appearance && (!Number.isSafeInteger(minimumBatches) || minimumBatches < 1 || minimumBatches > 999999999 ||
+          !Number.isSafeInteger(maximumBatches) || maximumBatches < 1 || maximumBatches > 999999999))
         throw Error("Los lotes para mínimo y máximo deben ser números enteros mayores que cero.");
       if (!appearance && maximumBatches < minimumBatches)
         throw Error("Los lotes para calcular el máximo deben ser iguales o mayores que los del mínimo.");
@@ -427,13 +427,13 @@ function CompanyProfile({
               <div className="settings-grid">
                 <label>
                   Lotes para calcular el mínimo
-                  <input type="number" min="1" step="1" required inputMode="numeric"
+                  <input type="number" min="1" max="999999999" step="1" required inputMode="numeric"
                     value={details.inventory_minimum_batches ?? 2}
                     onChange={(e) => update("inventory_minimum_batches", e.target.value)} />
                 </label>
                 <label>
                   Lotes para calcular el máximo
-                  <input type="number" min="1" step="1" required inputMode="numeric"
+                  <input type="number" min="1" max="999999999" step="1" required inputMode="numeric"
                     value={details.inventory_maximum_batches ?? 6}
                     onChange={(e) => update("inventory_maximum_batches", e.target.value)} />
                 </label>
