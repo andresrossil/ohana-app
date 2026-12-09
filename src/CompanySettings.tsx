@@ -164,6 +164,13 @@ function CompanyProfile({
     setNotice("");
     const uploaded: string[] = [];
     try {
+      const minimumBatches = Number(details.inventory_minimum_batches ?? 2);
+      const maximumBatches = Number(details.inventory_maximum_batches ?? 6);
+      if (!appearance && (!Number.isSafeInteger(minimumBatches) || minimumBatches < 1 || minimumBatches > 999999999 ||
+          !Number.isSafeInteger(maximumBatches) || maximumBatches < 1 || maximumBatches > 999999999))
+        throw Error("Los lotes para mínimo y máximo deben ser enteros entre 1 y 999,999,999.");
+      if (!appearance && maximumBatches < minimumBatches)
+        throw Error("Los lotes para calcular el máximo deben ser iguales o mayores que los del mínimo.");
       if (!appearance && !details.country)
         throw Error("Selecciona el país de la empresa.");
       for (const link of Object.values(details.social || {}) as any[]) {
@@ -205,9 +212,12 @@ function CompanyProfile({
         return path;
       }
       const path = file ? await uploadLogo(file) : company.logo_path || null;
-      const savedDetails = documentFile
-        ? { ...details, document_logo_path: await uploadLogo(documentFile, "document-") }
-        : details;
+      const savedDetails = appearance ? details : {
+        ...details,
+        inventory_minimum_batches: minimumBatches,
+        inventory_maximum_batches: maximumBatches,
+        ...(documentFile ? { document_logo_path: await uploadLogo(documentFile, "document-") } : {}),
+      };
       const { error } = await db.rpc("save_company_settings", {
         p_company: company.id,
         p_name: name,
@@ -408,6 +418,26 @@ function CompanyProfile({
                   }}
                 />
               </label>
+            </section>
+            <section className="settings-block">
+              <h3>Planeación de inventario</h3>
+              <p className="muted">
+                Estos valores se usan al calcular los mínimos y máximos sugeridos de materiales, sumando las necesidades de las fórmulas vigentes de los productos activos.
+              </p>
+              <div className="settings-grid">
+                <label>
+                  Lotes para calcular el mínimo
+                  <input type="number" min="1" max="999999999" step="1" required inputMode="numeric"
+                    value={details.inventory_minimum_batches ?? 2}
+                    onChange={(e) => update("inventory_minimum_batches", e.target.value)} />
+                </label>
+                <label>
+                  Lotes para calcular el máximo
+                  <input type="number" min="1" max="999999999" step="1" required inputMode="numeric"
+                    value={details.inventory_maximum_batches ?? 6}
+                    onChange={(e) => update("inventory_maximum_batches", e.target.value)} />
+                </label>
+              </div>
             </section>
             <section className="settings-block">
               <h3>Información fiscal y regional</h3>
