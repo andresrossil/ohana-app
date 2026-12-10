@@ -313,7 +313,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
         <div className="purchase-receipt-heading"><h2>{selected ? `Compra #${selected.purchase_number}` : "Nueva compra"}</h2>
           <span data-purchase-status={selected?.state ?? "draft"}>{labels[selected?.state ?? "draft"]}</span></div>
         <div className="purchase-receipt-header-actions">
-          <AppButton type="button" className="secondary purchase-message-button" disabled={!draft.lines.some((item: Row) => item.material)} onClick={openSupplierMessages}>
+          <AppButton type="button" className="secondary purchase-message-button" aria-label="Mensaje al proveedor" title="Mensaje al proveedor" disabled={!draft.lines.some((item: Row) => item.material)} onClick={openSupplierMessages}>
             <MessageCircle size={16} aria-hidden="true"/><span>Mensaje al proveedor</span>
           </AppButton>
           <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" aria-label="Cerrar" disabled={state.busy} onClick={() => void discard()} />

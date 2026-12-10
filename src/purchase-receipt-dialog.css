@@ -215,6 +215,7 @@
 
 
 .purchase-receipt-header-actions { display:flex; align-items:center; gap:5px; flex:none; }
+.shell .purchase-receipt-header-actions > .catalog-icon-button { flex:0 0 36px; width:36px; min-height:36px; padding:0; }
 .shell .purchase-receipt-header-actions > .purchase-message-button {
   display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:0 1 auto; width:auto;
   min-width:0; min-height:36px; padding:4px 9px; white-space:nowrap; font-size:.82rem;
