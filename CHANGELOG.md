@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.46
+
+- Corrige los caracteres dañados y compacta la ventana de inventarios mínimos y máximos en escritorio y móvil.
+- Reorganiza las casillas de redes sociales de Datos de empresa para mantener cada etiqueta junto a su control.
+
 ## 0.2.45
 
 - Restablece el desplazamiento vertical dentro del editor de fórmulas en móvil y mantiene visibles sus acciones.
