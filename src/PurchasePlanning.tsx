@@ -119,7 +119,7 @@ export default function PurchasePlanning({ company, catalog, refresh, currency, 
     (filter === "all" || (filter === "purchased" ? line.purchased||line.purchase_state==="received" : !line.purchased&&!line.purchase_document_id)) &&
     [line.material, line.sku, line.supplier, line.notes].join(" ").toLocaleLowerCase("es-GT").includes(query.toLocaleLowerCase("es-GT")),
   );
-  return <><div id="purchase-panel-0" role="tabpanel" aria-labelledby="purchase-tab-0" hidden={activeTab !== 0}><SupplySuggestions company={company} catalog={{...catalog,suppliers}} refresh={refresh+priceRevision} onPlanSaved={async()=>{await Promise.all([load(),loadMarket()]);}}/></div><div id="purchase-panel-1" role="tabpanel" aria-labelledby="purchase-tab-1" hidden={activeTab !== 1}><section className="catalog purchase-plan-list">
+  return <><div id="purchase-panel-0" role="tabpanel" aria-labelledby="purchase-tab-0" hidden={activeTab !== 0}><SupplySuggestions company={company} catalog={{...catalog,suppliers}} plannedLines={pending} refresh={refresh+priceRevision} onPlanSaved={async()=>{await Promise.all([load(),loadMarket()]);}}/></div><div id="purchase-panel-1" role="tabpanel" aria-labelledby="purchase-tab-1" hidden={activeTab !== 1}><section className="catalog purchase-plan-list">
     <div className="catalog-head">
       <h2>Lista de compras</h2>
       {state.canWrite && <AppButton disabled={state.busy} onClick={() => open()}>Agregar materiales</AppButton>}

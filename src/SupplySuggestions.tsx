@@ -24,7 +24,7 @@ const asNumber = (value: unknown) => offerValue(value) ? Number(value) : null;
 const unitPrice = (value: number | null, currency: string) => adminMoney(value, currency, 6);
 const pct = (n: number|null) => n == null ? "—" : (n>0?"+":"")+qty(Math.round(n*100)/100)+"%";
 
-export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:{company:string;catalog:Row;refresh:number;onPlanSaved:()=>Promise<void>}) {
+export default function SupplySuggestions({company,catalog,refresh,onPlanSaved,plannedLines=[]}:{company:string;catalog:Row;refresh:number;onPlanSaved:()=>Promise<void>;plannedLines?:Row[]}) {
   const state=useOperation(company,"inventory");
   const [data,setData]=useState<Row>({articles:[],currency:"GTQ"});
   const [selection,setSelection]=useState<Record<string,Selection>>({});
@@ -246,7 +246,9 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved}:
         <AppButton className="secondary supply-copy-quote" iconKey="action.copy" title={`Copiar mensaje para ${items[0].providerName}`} disabled={!providerId}
           onClick={()=>state.run(async()=>{await navigator.clipboard.writeText(supplierQuoteMessage(items.map(a=>({name:a.name,
             packageCount:a.chosen.quantity,packageQuantity:a.offer?.quantity,packageUnit:a.offer?.unit??a.unit,
-            totalQuantity:a.quantity,totalUnit:a.unit}))));setNotice(`Mensaje para ${items[0].providerName} copiado.`);})}>Copiar mensaje</AppButton>
+            totalQuantity:a.offer?undefined:a.quantity,totalUnit:a.unit,
+            note:[...new Set(plannedLines.filter(line=>line.material_id===a.id&&line.supplier_id===providerId)
+              .map(line=>String(line.notes??"")).filter(note=>note.trim()))].join("\n")}))));setNotice(`Mensaje para ${items[0].providerName} copiado.`);})}>Copiar mensaje</AppButton>
       </header><ul>{items.map(a=><li key={a.id} className="supply-proposal-line">
         <div><strong>{a.name}</strong><small>{a.offer?`${a.chosen.quantity} × ${a.offer.quantity} ${a.offer.unit} · `:""}{qty(a.quantity)} {a.unit}</small></div>
         <strong className="supply-line-amount">{a.amount==null?"Pendiente":money(a.amount,a.chosen.currency)}</strong>

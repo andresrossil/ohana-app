@@ -33,19 +33,18 @@ export function summarizeCurrencyAmounts<T extends { currency?: string | null; a
 
 export function supplierQuoteMessage(items: Array<{
   name: string; packageCount?: unknown; packageQuantity?: unknown; packageUnit?: string;
-  totalQuantity?: unknown; totalUnit?: string;
+  totalQuantity?: unknown; totalUnit?: string; note?: string;
 }>) {
   const lines = items.map(item => {
     const count = Number(item.packageCount), packageQuantity = Number(item.packageQuantity);
     const totalQuantity = Number(item.totalQuantity);
     const hasPack = Number.isFinite(count) && count > 0 && Number.isFinite(packageQuantity) && packageQuantity > 0 && item.packageUnit;
-    const packDescription = hasPack
+    const description = hasPack
       ? `${count} ${count === 1 ? "presentación" : "presentaciones"} de ${packageQuantity} ${item.packageUnit}`
-      : "presentación por definir";
-    const totalDescription = Number.isFinite(totalQuantity) && totalQuantity > 0 && item.totalUnit
-      ? ` (${totalQuantity} ${item.totalUnit} en total)` : "";
-    return `• ${item.name}: ${packDescription}${totalDescription}.`;
+      : Number.isFinite(totalQuantity) && totalQuantity > 0 && item.totalUnit
+        ? `${totalQuantity} ${item.totalUnit}` : "presentación por definir";
+    return `• ${item.name} — ${description}.${item.note?.trim() ? `\nNota: ${item.note}` : ""}`;
   });
-  return ["Buenos días, quisiera cotizar los siguientes productos:", "", ...lines, "",
-    "¿Me podrían confirmar disponibilidad y precios actualizados? Muchas gracias."].join("\n");
+  return ["Buenos días, quisiera solicitar una cotización de los siguientes materiales:", "", lines.join("\n\n"), "",
+    "¿Podrían confirmarme disponibilidad y precios?", "", "Muchas gracias."].join("\n");
 }
