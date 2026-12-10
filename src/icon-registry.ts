@@ -88,6 +88,7 @@ export const iconRegistry: IconEntry[] = [
     ["back", "Volver", "arrow-left"],
     ["expand", "Expandir", "chevron-right"],
     ["collapse", "Contraer", "chevron-down"],
+    ["message", "Mensaje", "message-circle"],
   ].map(([key, label, icon]) => ({
     key: "action." + key,
     label,
