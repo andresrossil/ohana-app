@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.45
+
+- Restablece el desplazamiento vertical dentro del editor de fórmulas en móvil y mantiene visibles sus acciones.
+
 ## 0.2.44
 
 - Actualiza los datos descriptivos y de entrega de pedidos pendientes al generar o confirmar el documento, conservando la información histórica de las facturas.
