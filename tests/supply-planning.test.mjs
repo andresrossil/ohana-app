@@ -46,7 +46,7 @@ test("supplier quote messages include compact presentations and exact line notes
   ]);
   assert.match(message,/1 presentación de 120 ml/);
   assert.doesNotMatch(message,/120 ml en total/);
-  assert.match(message,/Manteca de karité — 17 oz\nNota: Preferiblemente sin refinar.\nEvitar envase dañado./);
+  assert.match(message,/Manteca de karité — 17 oz\.\nNota: Preferiblemente sin refinar.\nEvitar envase dañado./);
   assert.match(message,/Manteca de cacao — 1 presentación de 35 oz.\nNota: Confirmar disponibilidad de la presentación./);
   assert.doesNotMatch(message,/Nota: Aceite de coco/);
   assert.match(message,/confirmar disponibilidad y precios/);
