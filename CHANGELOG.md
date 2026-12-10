@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.2.47
+
+- Agrega mensajes de cotización editables desde documentos de compra y conserva las notas por material.
+- Reutiliza las notas de la lista de compras en las cotizaciones de Compra sugerida.
+
+
 ## 0.2.46
 
 - Corrige los caracteres dañados y compacta la ventana de inventarios mínimos y máximos en escritorio y móvil.

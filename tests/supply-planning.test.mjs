@@ -37,12 +37,18 @@ test("currency summaries keep currencies separate and count unpriced materials",
   ]);
 });
 
-test("supplier quote messages include presentation quantities but never internal amounts",()=>{
+test("supplier quote messages include compact presentations and exact line notes without internal amounts",()=>{
   const message=supplierQuoteMessage([
     {name:"Aceite de jojoba",packageCount:1,packageQuantity:120,packageUnit:"ml",totalQuantity:120,totalUnit:"ml"},
+    {name:"Manteca de karité",totalQuantity:17,totalUnit:"oz",note:"Preferiblemente sin refinar.\nEvitar envase dañado."},
+    {name:"Manteca de cacao",packageCount:1,packageQuantity:35,packageUnit:"oz",note:"Confirmar disponibilidad de la presentación."},
+    {name:"Aceite de coco",totalQuantity:1,totalUnit:"L",note:"   "},
   ]);
   assert.match(message,/1 presentación de 120 ml/);
-  assert.match(message,/120 ml en total/);
-  assert.match(message,/confirmar disponibilidad y precios actualizados/);
-  assert.doesNotMatch(message,/Q48|USD|subtotal|presupuesto|existencia/i);
+  assert.doesNotMatch(message,/120 ml en total/);
+  assert.match(message,/Manteca de karité — 17 oz\nNota: Preferiblemente sin refinar.\nEvitar envase dañado./);
+  assert.match(message,/Manteca de cacao — 1 presentación de 35 oz.\nNota: Confirmar disponibilidad de la presentación./);
+  assert.doesNotMatch(message,/Nota: Aceite de coco/);
+  assert.match(message,/confirmar disponibilidad y precios/);
+  assert.doesNotMatch(message,/Q48|USD|subtotal|presupuesto|existencia|descuento/i);
 });

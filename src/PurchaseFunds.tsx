@@ -12,8 +12,10 @@ import PurchasePriceHistory from "./PurchasePriceHistory";
 import PurchaseSupplierPicker from "./PurchaseSupplierPicker";
 import "./commercial-compact.css";
 import "./sales-worklist.css";
+import { supplierQuoteMessage } from "./supply-planning";
 import "./supply-planning.css";
 import { useEffect, useId, useRef, useState } from "react";
+import { MessageCircle, Share2 } from "lucide-react";
 import { AppButton } from "./AppIcon";
 import { request } from "./commerce";
 import { keyedRequest, operation, today, useOperation, type Row } from "./operations";
@@ -26,7 +28,7 @@ const readPurchase = (company: string, action: string, data: Row = {}) =>
   request("manage_purchase", { p_company: company, p_action: action, p_data: data });
 const changePurchase = (company: string, action: string, data: Row) =>
   keyedRequest(company, "manage_purchase", data, action);
-const line = () => ({ material: "", presentation: "", unit: "", quantity: "1", unit_price: "0", discount: "0", price_policy: "keep" });
+const line = () => ({ material: "", presentation: "", unit: "", quantity: "1", unit_price: "0", discount: "0", price_policy: "keep", notes: "" });
 const expense = () => ({ concept: "", amount: "", fund: "", notes: "", acquisition: false });
 const labels: Record<string,string> = { draft: "Borrador", received: "Recibida", cancelled: "Cancelada" };
 
@@ -66,6 +68,11 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
 }) {
   const state = useOperation(company, "inventory");
   const [documents, setDocuments] = useState<Row[]>([]);
+  const [planLines, setPlanLines] = useState<Row[]>([]);
+  const [supplierContacts, setSupplierContacts] = useState<Row[]>([]);
+  const [supplierMessages, setSupplierMessages] = useState<Row[]>([]);
+  const [messageIndex, setMessageIndex] = useState(0);
+  const [messageNotice, setMessageNotice] = useState("");
   const [funds, setFunds] = useState<Row[]>([]);
   const [presentations,setPresentations]=useState<Row[]>([]);
   const [prices,setPrices]=useState<Row[]>([]);
@@ -87,10 +94,16 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
   const lock = useRef(false);
   const receiptBody = useRef<HTMLDivElement>(null);
   const warningDialog = useRef<HTMLDialogElement>(null);
+  const supplierMessageDialog = useRef<HTMLDialogElement>(null);
   const receiveButton = useRef<HTMLButtonElement>(null);
   useCompactFormViewport(receiptBody, ".purchase-receipt-dialog");
 
   const warningOpen = warning !== null;
+  useEffect(() => {
+    const dialog = supplierMessageDialog.current;
+    if (supplierMessages.length && dialog && !dialog.open) dialog.showModal();
+    else if (!supplierMessages.length && dialog?.open) dialog.close();
+  }, [supplierMessages.length]);
   useEffect(() => {
     if (!warningOpen) return;
     const dialog = warningDialog.current;
@@ -118,12 +131,13 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
   };
   const blank = () => ({ supplier: "", reference: "", date: today(), currency, exchange_rate: "1", notes: "", lines: [line()], expenses: [] });
   async function load() {
-    const [rows, configuration, materialTypes] = await Promise.all([
+    const [rows, configuration, materialTypes, planned, contacts] = await Promise.all([
       readPurchase(company, "list"), readPurchase(company, "configuration"),
-      supabase.from("material_types").select("*").eq("company_id", company).order("name"),
+      supabase.from("material_types").select("*").eq("company_id", company).order("name"), operation(company, "purchase_plan"),
+      supabase.from("business_partners").select("id,phone,whatsapp").eq("company_id", company).eq("partner_type", "supplier"),
     ]);
     if (materialTypes.error) throw materialTypes.error;
-    setDocuments(rows); setFunds(configuration); setTypes(materialTypes.data);
+    setDocuments(rows); setFunds(configuration); setTypes(materialTypes.data); setPlanLines(planned??[]); setSupplierContacts(contacts.data??[]);
   }
   useEffect(() => { void state.run(load); }, [company, catalogVersion]);
   useEffect(() => {
@@ -150,7 +164,58 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     const match = initialId && documents.find(row => row.id === initialId);
     if (match) { open(match); onInitialOpen?.(); }
   }, [initialId,documents]);
-  const close = () => { setDraft(null); setSelected(null); setWarning(null); setCapitalizing(false); onClose?.(); };
+  const close = () => { setSupplierMessages([]); setDraft(null); setSelected(null); setWarning(null); setCapitalizing(false); onClose?.(); };
+  const openSupplierMessages = () => {
+    if (!draft) return;
+    const grouped = new Map<string, Row[]>();
+    draft.lines.filter((item: Row) => item.material).forEach((item: Row) => {
+      const supplierId = String(item.supplier ?? draft.supplier ?? "");
+      grouped.set(supplierId, [...(grouped.get(supplierId) ?? []), item]);
+    });
+    const messages = [...grouped].map(([supplierId, items]) => {
+      const supplier = suppliers.find(row => row.id === supplierId);
+      const name = supplier?.name ?? (supplierId ? selected?.supplier_name : "") ?? "Sin proveedor";
+      const contact = supplierContacts.find(row => row.id === supplierId);
+      const phone = String(contact?.whatsapp || contact?.phone || supplier?.whatsapp || supplier?.phone || "");
+      const text = supplierQuoteMessage(items.map((item: Row) => {
+        const material = catalog.materials.find((row: Row) => row.id === item.material);
+        const selectedUnit = catalog.units.find((row: Row) => row.id === item.unit);
+        const offer = presentations.find((row: Row) => row.id === item.presentation);
+        const packageUnit = catalog.units.find((row: Row) => row.id === offer?.unit_id);
+        const planNote = planLines.find((row: Row) => row.id === item.plan_line)?.notes ?? "";
+        const note = typeof item.notes === "string" ? item.notes : String(planNote);
+        return { name: material?.name ?? "Material",
+          packageCount: offer && Number(offer.quantity) > 0 ? Number(item.quantity) / Number(offer.quantity) : undefined,
+          packageQuantity: offer?.quantity, packageUnit: packageUnit?.symbol,
+          totalQuantity: offer ? undefined : item.quantity, totalUnit: selectedUnit?.symbol, note };
+      }));
+      return { supplierId, name, phone, text };
+    });
+    setSupplierMessages(messages);
+    setMessageIndex(0);
+    setMessageNotice("");
+  };
+  const copySupplierMessage = async () => {
+    const message = String(supplierMessages[messageIndex]?.text ?? "");
+    try { await navigator.clipboard.writeText(message); setMessageNotice("Mensaje copiado."); }
+    catch { setMessageNotice("No se pudo copiar el mensaje en este dispositivo."); }
+  };
+  const shareSupplierMessage = async () => {
+    const current = supplierMessages[messageIndex];
+    if (!current) return;
+    const phone = String(current.phone ?? "").replace(/\D/g, "");
+    if (phone) {
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(String(current.text ?? ""))}`, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (navigator.share) {
+      try { await navigator.share({ text: String(current.text ?? "") }); setMessageNotice("Selecciona cómo compartir el mensaje."); }
+      catch (error) { if ((error as DOMException).name !== "AbortError") setMessageNotice("No se pudo abrir el menú para compartir."); }
+    } else {
+      await copySupplierMessage();
+      setMessageNotice("El proveedor no tiene WhatsApp registrado; el mensaje quedó copiado.");
+    }
+  };
   const discard = async () => {
     if (!state.busy && (!dirty || await confirmAction("¿Salir de la compra sin guardar los cambios?"))) close();
   };
@@ -247,7 +312,12 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
       <header className="commercial-header">
         <div className="purchase-receipt-heading"><h2>{selected ? `Compra #${selected.purchase_number}` : "Nueva compra"}</h2>
           <span data-purchase-status={selected?.state ?? "draft"}>{labels[selected?.state ?? "draft"]}</span></div>
-        <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" aria-label="Cerrar" disabled={state.busy} onClick={() => void discard()} />
+        <div className="purchase-receipt-header-actions">
+          <AppButton type="button" className="secondary purchase-message-button" disabled={!draft.lines.some((item: Row) => item.material)} onClick={openSupplierMessages}>
+            <MessageCircle size={16} aria-hidden="true"/><span>Mensaje al proveedor</span>
+          </AppButton>
+          <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" aria-label="Cerrar" disabled={state.busy} onClick={() => void discard()} />
+        </div>
       </header>
       <div className="commercial-body" data-admin-scroll ref={receiptBody}>
         {state.error && <p className="error" role="alert">{state.error}</p>}
@@ -305,6 +375,10 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
                   onQuantity={value => editItem("lines", index, { quantity: value })}
                   onPrice={value => editItem("lines", index, { unit_price: value })}
                   onDiscount={value => editItem("lines", index, { discount: value })}/>
+              </fieldset>
+              <fieldset className="purchase-line-note" disabled={state.busy || !editable || !state.canWrite}>
+                <label>Nota para el proveedor<textarea maxLength={2000} value={item.notes ?? planLines.find((row: Row) => row.id === item.plan_line)?.notes ?? ""}
+                  onChange={event => editItem("lines", index, { notes: event.target.value })}/></label>
               </fieldset>
               <details className="commercial-details"><summary>Referencias comerciales</summary>
                 {material && <PurchasePriceHistory company={company} material={material.id} name={material.name} />}
@@ -389,6 +463,23 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
         </>}
       </footer>
     </section></div>}
+    {draft && <dialog ref={supplierMessageDialog} className="supplier-message-dialog" aria-labelledby="supplier-message-title"
+      onCancel={event => { event.preventDefault(); setSupplierMessages([]); }}>
+      <header><div><h2 id="supplier-message-title">Mensaje al proveedor</h2>
+        <small>{supplierMessages[messageIndex]?.name ?? "Proveedor"}</small></div>
+        <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" aria-label="Cerrar mensaje" onClick={() => setSupplierMessages([])}/>
+      </header>
+      {supplierMessages.length > 1 && <label className="supplier-message-provider">Proveedor<SearchSelect value={String(messageIndex)} onChange={event=>{setMessageIndex(Number(event.target.value));setMessageNotice("");}}>
+        {supplierMessages.map((entry: Row,index:number)=><option key={entry.supplierId || index} value={index}>{entry.name}</option>)}
+      </SearchSelect></label>}
+      <div className="supplier-message-body"><label>Mensaje editable<textarea aria-label="Mensaje para el proveedor" value={String(supplierMessages[messageIndex]?.text ?? "")}
+        onChange={event=>{setMessageNotice("");setSupplierMessages(current=>current.map((entry,index)=>index===messageIndex?{...entry,text:event.target.value}:entry));}}/></label>
+        {messageNotice && <p role="status">{messageNotice}</p>}
+      </div>
+      <footer><AppButton type="button" className="secondary" iconKey="action.copy" onClick={()=>void copySupplierMessage()}>Copiar mensaje</AppButton>
+        <AppButton type="button" onClick={()=>void shareSupplierMessage()}><Share2 size={16} aria-hidden="true"/>Compartir por WhatsApp</AppButton>
+      </footer>
+    </dialog>}
     {draft && warning && <dialog ref={warningDialog} className="purchase-receipt-warning" aria-labelledby={warningTitleId}
       onCancel={event => { event.preventDefault(); if (!state.busy) { setWarning(null); setCapitalizing(false); } }}>
       <h2 id={warningTitleId}>{capitalizing ? "Capitalizar fondos" : warning.status === "invalid" ? "Clasificación o fondos pendientes" : "Fondos insuficientes"}</h2>
