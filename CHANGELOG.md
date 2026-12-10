@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.48
+
+- Corrige el icono de mensaje al proveedor y reorganiza el formulario de materiales de compra para escritorio y móvil.
+- Añade acciones compactas para cancelar o aceptar la edición de una línea sin alterar los cálculos ni la recepción.
+
 ## 0.2.47
 
 - Agrega mensajes de cotización editables desde documentos de compra y conserva las notas por material.

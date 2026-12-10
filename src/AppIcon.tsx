@@ -46,6 +46,7 @@ import {
   Info,
   TriangleAlert,
   CircleAlert,
+  MessageCircle,
 } from "lucide-react";
 import { request } from "./commerce";
 import { iconRegistry, actionIcon } from "./icon-registry";
@@ -86,6 +87,7 @@ const defaults: Record<string, any> = {
   info: Info,
   "triangle-alert": TriangleAlert,
   "circle-alert": CircleAlert,
+  "message-circle": MessageCircle,
 };
 const Context = createContext<Record<string, string>>({});
 export function notifyIconsChanged(company: string) {
