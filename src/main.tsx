@@ -158,7 +158,7 @@ function App() {
     if (!session) { setPlatformAccess(false); return; }
     db.rpc("platform_access").then(({ data: allowed, error: accessError }) => {
       if (live) setPlatformAccess(!accessError && !!allowed);
-    }).catch(() => { if (live) setPlatformAccess(false); });
+    });
     return () => { live = false; };
   }, [session?.user.id]);
   const materialEditBody = useRef<HTMLDivElement>(null);
