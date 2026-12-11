@@ -177,7 +177,8 @@
 }
 .shell .partner-list-heading h1 { margin: 0; font-size: clamp(1.35rem, 4vw, 1.65rem); }
 .shell .partner-list-heading button { min-height: 44px; padding: 5px 10px; white-space: nowrap; }
-.shell .compact-partner-catalog .partner-filters { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 6px; }
+.shell .compact-partner-catalog .partner-filters { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 8px; gap: 8px; }
+.shell .compact-partner-catalog .partner-filters > label:first-child { grid-column: 1 / -1; }
 .partner-status-filters { display: flex; flex-wrap: wrap; gap: 4px; }
 .shell .partner-status-filters button { min-height: 40px; padding: 4px 10px; font-size: .875rem; }
 .shell .partner-status-filters button[aria-pressed="true"] { border-color: var(--admin-primary); background: var(--admin-secondary); }
@@ -194,8 +195,21 @@
   font-weight: 700;
 }
 .shell .compact-partner-catalog .partner-pagination { padding: 8px; gap: 6px; }
+.country-currency-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.country-currency-grid > .catalog { min-width: 0; padding: 12px; }
+.country-currency-grid h3 { margin: 0 0 10px; }
+.country-currency-grid .table-wrap { overflow-x: auto; }
+.country-currency-grid table { width: 100%; }
+.country-currency-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 12px; padding-top: 12px; }
+.country-currency-form label { min-width: 0; }
+.country-currency-form .form-actions { grid-column: 1 / -1; margin: 0; }
 
 @media (max-width: 760px) {
+  .shell .compact-partner-catalog .partner-filters { grid-template-columns: minmax(0,1fr); }
+  .shell .compact-partner-catalog .partner-filters > label:first-child { grid-column: auto; }
+  .country-currency-grid { grid-template-columns: minmax(0,1fr); }
+  .country-currency-form { grid-template-columns: minmax(0,1fr); }
+  .country-currency-form .form-actions { grid-column: auto; }
   .partner-desktop-list { display: none; }
   .partner-mobile-list { display: grid; gap: 6px; margin: 0; padding: 0 8px; list-style: none; }
   .partner-mobile-record {

@@ -63,6 +63,7 @@ const PriceLists = lazy(() => import("./PriceLists"));
 const CourierSettlements = lazy(() => import("./CourierSettlements"));
 const MaterialCreateForm = lazy(() => import("./MaterialCreateForm"));
 const StoreSettings = lazy(() => import("./StoreSettings"));
+const CountryCurrencySettings = lazy(() => import("./CountryCurrencySettings"));
 type Tab = "raw_materials" | "suppliers" | "presentations" | "units";
 type Catalog = Record<Tab, Row[]> & { products: Row[]; catalog_origins: Row[] };
 const emptyCatalog: Catalog = {
@@ -93,6 +94,7 @@ function App() {
     null,
   );
   const [session, setSession] = useState<Session | null>(null),
+    [platformAccess, setPlatformAccess] = useState(false),
     [ready, setReady] = useState(false),
     [companies, setCompanies] = useState<Row[]>([]),
     [company, setCompany] = useState(""),
@@ -151,6 +153,14 @@ function App() {
     protection.clear();
     setPendingNavigation(null);
   }, [company, session?.user.id]);
+  useEffect(() => {
+    let live = true;
+    if (!session) { setPlatformAccess(false); return; }
+    db.rpc("platform_access").then(({ data: allowed, error: accessError }) => {
+      if (live) setPlatformAccess(!accessError && !!allowed);
+    }).catch(() => { if (live) setPlatformAccess(false); });
+    return () => { live = false; };
+  }, [session?.user.id]);
   const materialEditBody = useRef<HTMLDivElement>(null);
   useCompactFormViewport(materialEditBody);
   const authIdentity = useRef<string | null>(null);
@@ -883,6 +893,7 @@ function App() {
                       ["materials", "Materiales"],
                       ["notes", "Configuración de notas"],
                       ["structure", "Corporaciones y accesos"],
+                      ...(platformAccess ? [["countries", "Países y monedas"]] : []),
                       ["store", "Tienda y ventas"],
                       ["origins", "Orígenes"],
                       ["presentations", "Presentaciones"],
@@ -891,6 +902,7 @@ function App() {
                       .filter(
                         ([key]) =>
                           activeCompany?.manage ||
+                          (key === "countries" && platformAccess) ||
                           [
                             "origins",
                             "suppliers",
@@ -947,6 +959,7 @@ function App() {
                   {configView === "materials" && activeCompany?.manage && <MaterialTypeSettings key={company} company={company} onDirty={setSettingsDirty} />}
                   {configView === "users" && activeCompany?.manage && <UserSettings key={company} company={company} onDirty={setSettingsDirty} />}
                   {configView === "margin" && activeCompany?.manage && <MarginSettings key={company} company={company} onDirty={setSettingsDirty} />}
+                  {configView === "countries" && platformAccess && <CountryCurrencySettings onDirty={setSettingsDirty} />}
                   {configView === "store" && activeCompany?.manage && (
                     <StoreSettings
                       key={company}

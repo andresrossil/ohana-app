@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.2.49
+
+- Agrega catálogos globales de países y monedas editables para administradores de plataforma, con moneda predeterminada y símbolo.
+- Añade país y moneda habitual a clientes y proveedores, sugerencias según la empresa y el país, y filtros para sus listados.
+- Completa los datos faltantes de socios existentes con los valores de su empresa sin sobrescribir asignaciones previas.
+- Mantiene sin cambios la moneda base de la empresa y los cálculos y documentos comerciales existentes.
+
 ## 0.2.48
 
 - Corrige el icono de mensaje al proveedor y reorganiza el formulario de materiales de compra para escritorio y móvil.

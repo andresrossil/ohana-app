@@ -15,6 +15,7 @@ import { paymentMethods } from "./payment-methods";
 import { departments } from "./delivery-model";
 import CustomerBalance from "./CustomerBalance";
 import { courierBalanceClass, courierBalanceText } from "./courier-account";
+import { supabase as db } from "./client";
 
 const typeName = (type: string) =>
   type === "courier" ? "Mensajería" : type === "supplier" ? "Proveedor" : "Cliente";
@@ -38,6 +39,8 @@ const blank = (): Row => ({
   commercial_notes: "",
   purchase_terms: "",
   delivery_instructions: "",
+  country_code: "",
+  usual_currency_code: "",
   addresses: [],
 });
 export default function BusinessPartners({
@@ -64,6 +67,10 @@ export default function BusinessPartners({
     }),
     [query, setQuery] = useState(""),
     [status, setStatus] = useState(""),
+    [countryFilter, setCountryFilter] = useState(""),
+    [currencyFilter, setCurrencyFilter] = useState(""),
+    [countries, setCountries] = useState<Row[]>([]),
+    [currencies, setCurrencies] = useState<Row[]>([]),
     [page, setPage] = useState(1),
     [sort, setSort] = useState("name"),
     [direction, setDirection] = useState("asc"),
@@ -85,12 +92,25 @@ export default function BusinessPartners({
   const api = (action: string, data: Row = {}) =>
     request("partners", { p_company: company, p_action: action, p_data: data });
   useEffect(() => {
+    if (partnerType === "courier") return;
+    let live = true;
+    Promise.all([
+      db.from("countries").select("code,name,active,default_currency_code").order("name"),
+      db.from("currencies").select("code,name,symbol,active").order("name"),
+    ]).then(([countryResult, currencyResult]) => {
+      if (!live) return;
+      if (!countryResult.error) setCountries(countryResult.data || []);
+      if (!currencyResult.error) setCurrencies(currencyResult.data || []);
+    });
+    return () => { live = false; };
+  }, [company, partnerType]);
+  useEffect(() => {
     if (inlineCreate) return;
     const ticket = ++generation.current;
     setLoading(true);
     setError("");
     const timer = setTimeout(() => {
-      api("list", { query, type: partnerType, status, page, sort, direction })
+      api("list", { query, type: partnerType, status, country: countryFilter, currency: currencyFilter, page, sort, direction })
         .then((result) => {
           if (generation.current !== ticket) return;
           setData(result);
@@ -108,7 +128,7 @@ export default function BusinessPartners({
       generation.current++;
       clearTimeout(timer);
     };
-  }, [company, query, partnerType, status, page, sort, direction, refresh]);
+  }, [company, query, partnerType, status, countryFilter, currencyFilter, page, sort, direction, refresh]);
   useEffect(() => {
     if (mode !== "edit" || (!data.canManage && !inlineCreate)) { setMatches([]); return; }
     let live = true;
@@ -194,6 +214,16 @@ export default function BusinessPartners({
         initial.is_supplier = partnerType === "supplier";
         initial.is_courier = partnerType === "courier";
         initial.code = (await api("suggest", { type: initial.type })).code;
+        if (partnerType !== "courier") {
+          const [settingsResult, countriesResult] = await Promise.all([
+            db.from("company_settings").select("details").eq("company_id", company).maybeSingle(),
+            db.from("countries").select("code,active,default_currency_code").eq("active", true),
+          ]);
+          const companyCountry = settingsResult.data?.details?.country || "";
+          const country = (countriesResult.data || []).find((item) => item.code === companyCountry);
+          initial.country_code = country?.code || "";
+          initial.usual_currency_code = country?.default_currency_code || "";
+        }
         if (partnerType === "customer") initial.price_list_id = metadata.default_price_list || "";
         setDraft(initial);
         setRelated({});
@@ -409,6 +439,20 @@ export default function BusinessPartners({
               <option value="inactive">Inactivos</option>
             </SearchSelect>
           </label>}
+          {tabbed && <>
+            <label>País
+              <SearchSelect value={countryFilter} onChange={(e) => { setCountryFilter(e.target.value); setPage(1); }}>
+                <option value="">Todos los países</option>
+                {countries.map((item) => <option key={item.code} value={item.code}>{item.name}{!item.active ? " (inactivo)" : ""}</option>)}
+              </SearchSelect>
+            </label>
+            <label>Moneda habitual
+              <SearchSelect value={currencyFilter} onChange={(e) => { setCurrencyFilter(e.target.value); setPage(1); }}>
+                <option value="">Todas las monedas</option>
+                {currencies.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}{!item.active ? " (inactiva)" : ""}</option>)}
+              </SearchSelect>
+            </label>
+          </>}
         </div>
         {tabbed&&<ul className="partner-mobile-list" aria-busy={loading}>
           {data.rows.map((row: Row)=><li key={row.id} className="partner-mobile-record">
@@ -416,6 +460,7 @@ export default function BusinessPartners({
               <span className="partner-card-text">
                 <strong>{row.name}</strong>
                 {(row.code||row.phone)&&<small>{[row.code,row.phone].filter(Boolean).join(" · ")}</small>}
+                {(row.country_code||row.usual_currency_code)&&<small>{[countries.find((item)=>item.code===row.country_code)?.name||row.country_code,row.usual_currency_code].filter(Boolean).join(" · ")}</small>}
                 <span className="partner-card-state" data-active={row.active}>{row.active?"Activo":"Inactivo"}</span>
               </span>
               <ChevronRight size={18} aria-hidden="true" />
@@ -431,6 +476,7 @@ export default function BusinessPartners({
                   ["code", "Código"],
                   ["alternate_code", "Código alterno"],
                   ["name", "Nombre"],
+                  ...(partnerType === "courier" ? [] : [["country_code", "País"], ["usual_currency_code", "Moneda habitual"]]),
                   partnerType === "courier" ? ["courier_tariff_mode", "Modalidad de tarifa"] : ["partner_type", "Tipo"],
                   ["phone", "Teléfono"],
                   ["active", "Estado"],
@@ -476,6 +522,10 @@ export default function BusinessPartners({
                   >
                     {tabbed?<button type="button" className="partner-row-name" disabled={busy||loading} onClick={()=>open(row)}>{row.name}</button>:row.name}
                   </td>
+                  {partnerType !== "courier" && <>
+                    <td>{countries.find((item) => item.code === row.country_code)?.name || row.country_code || "-"}</td>
+                    <td>{row.usual_currency_code || "-"}</td>
+                  </>}
                   <td>{partnerType === "courier" ? ({general:"General",zone:"Por zona",department:"Por departamento"} as Row)[row.courier_tariff_mode] : row.is_customer && row.is_supplier ? "Cliente y proveedor" : typeName(row.partner_type)}</td>
                   <td>{row.phone || "—"}</td>
                   <td>
@@ -590,6 +640,26 @@ export default function BusinessPartners({
                 </>}
                 {tabbed&&<p className="form-wide partner-code">Código automático · {draft.code || "Se asigna al guardar"}</p>}
                 {field("name", "Nombre comercial o nombre completo", { max: 160, required: true, wide: tabbed })}
+                {tabbed && <>
+                  <label>País
+                    <SearchSelect value={draft.country_code || ""} onChange={(e) => {
+                      const selected = e.target.value;
+                      const defaultCurrency = countries.find((item) => item.code === selected)?.default_currency_code || "";
+                      setDraft((old) => ({ ...old, country_code: selected, ...(defaultCurrency ? { usual_currency_code: defaultCurrency } : {}) }));
+                      setDirty(true);
+                    }}>
+                      <option value="">Sin país asignado</option>
+                      {countries.filter((item) => item.active || item.code === draft.country_code).map((item) => <option key={item.code} value={item.code}>{item.name}{!item.active ? " (inactivo)" : ""}</option>)}
+                    </SearchSelect>
+                  </label>
+                  <label>Moneda habitual
+                    <SearchSelect value={draft.usual_currency_code || ""} onChange={(e) => change("usual_currency_code", e.target.value)}>
+                      <option value="">Sin moneda asignada</option>
+                      {currencies.filter((item) => item.active || item.code === draft.usual_currency_code).map((item) => <option key={item.code} value={item.code}>{item.code} · {item.name}{!item.active ? " (inactiva)" : ""}</option>)}
+                    </SearchSelect>
+                    <small>Moneda habitual del socio; no cambia la moneda base de la empresa ni los documentos existentes.</small>
+                  </label>
+                </>}
                 {tabbed&&field("alternate_code", "Código alterno · opcional", { max: 40 })}
                 {partnerType === "supplier" && <>
                   {field("legal_name", "Razón social")}
