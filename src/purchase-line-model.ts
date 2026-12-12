@@ -1,4 +1,30 @@
 type Numeric = string | number | null | undefined;
+type PurchaseLineInput = Record<string, unknown>;
+
+export function purchaseClipboardMatrix(text: string) {
+  return text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n").map(row => row.split("\t"));
+}
+
+export function normalizePurchaseNumber(value: string) {
+  const text = value.trim().replace(/[^\d.,+\-]/g, "");
+  if (!text) return "";
+  const comma = text.lastIndexOf(","), dot = text.lastIndexOf(".");
+  if (comma >= 0 && dot >= 0) return comma > dot ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
+  if (comma >= 0) return text.length - comma - 1 <= 2 ? text.replace(",", ".") : text.replace(/,/g, "");
+  return text;
+}
+
+export function purchaseLineIsEmpty(line: PurchaseLineInput) {
+  return [line.material, line._material_text, line._presentation_text, line._unit_text, line.presentation, line.unit, line.quantity, line.unit_price, line.discount, line.notes]
+    .every(value => value == null || String(value).trim() === "");
+}
+
+export function purchaseLineIncomplete(line: PurchaseLineInput) {
+  if (purchaseLineIsEmpty(line)) return false;
+  const quantity = Number(line.quantity), priceText = String(line.unit_price ?? "").trim(), price = Number(priceText), discountText = String(line.discount ?? "").trim();
+  const discount = discountText ? Number(discountText) : 0;
+  return !line.material || !!line._material_text || !!line._presentation_text || !!line._unit_text || !line.unit || !(quantity > 0) || !priceText || !Number.isFinite(price) || price < 0 || !Number.isFinite(discount) || discount < 0 || discount > quantity * price;
+}
 
 function number(value: Numeric) {
   return value == null || String(value).trim() === "" ? NaN : Number(value);

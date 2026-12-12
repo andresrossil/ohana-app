@@ -5,9 +5,8 @@ import { receiptFundWarning } from "./purchase-receipt-preview";
 import { fundAmountTone } from "./purchase-fund-model";
 import "./purchase-capture.css";
 import "./purchase-receipt-dialog.css";
-import PurchaseAmounts from "./PurchaseAmounts";
-import PurchaseCapturedLines from "./PurchaseCapturedLines";
-import { purchaseLineTotal, purchasePricePolicy, savedPurchasePricePolicy } from "./purchase-line-model";
+import { purchaseLineTotal, purchaseLineIsEmpty, purchaseLineIncomplete, savedPurchasePricePolicy } from "./purchase-line-model";
+import PurchaseLinesEditor from "./PurchaseLinesEditor";
 import PurchasePriceHistory from "./PurchasePriceHistory";
 import PurchaseSupplierPicker from "./PurchaseSupplierPicker";
 import "./commercial-compact.css";
@@ -28,7 +27,11 @@ const readPurchase = (company: string, action: string, data: Row = {}) =>
   request("manage_purchase", { p_company: company, p_action: action, p_data: data });
 const changePurchase = (company: string, action: string, data: Row) =>
   keyedRequest(company, "manage_purchase", data, action);
-const line = () => ({ material: "", presentation: "", unit: "", quantity: "1", unit_price: "0", discount: "0", price_policy: "update", notes: "" });
+const line = () => ({ _editor_id: crypto.randomUUID(), material: "", presentation: "", unit: "", quantity: "", unit_price: "", discount: "", price_policy: "update", notes: "" });
+const savedLines = (lines: Row[]) => lines.filter(item => !purchaseLineIsEmpty(item)).map(item => {
+  const { _editor_id, _material_text, _presentation_text, _unit_text, ...saved } = item;
+  return { ...saved, ...savedPurchasePricePolicy(item) };
+});
 const expense = () => ({ concept: "", amount: "", fund: "", notes: "", acquisition: false });
 const labels: Record<string,string> = { draft: "Borrador", received: "Recibida", cancelled: "Cancelada" };
 
@@ -114,22 +117,15 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     };
   }, [warningOpen]);
   const [original, setOriginal] = useState("");
-  const [activeLine, setActiveLine] = useState<number | null>(null);
-  const [lineEditSnapshot, setLineEditSnapshot] = useState<Row | null>(null);
   const [extraSuppliers, setExtraSuppliers] = useState<Row[]>([]);
   const suppliers = [...new Map<string, Row>([...catalog.suppliers, ...extraSuppliers].map(row => [row.id, row])).values()];
   const dirty = !!draft && JSON.stringify(draft) !== original;
-  const start = (data: Row, active: number | null) => {
-    setDraft(data);
-    setOriginal(JSON.stringify(data));
-    setActiveLine(active);
-    setLineEditSnapshot(active === null ? null : data);
+  const start = (data: Row) => {
+    const prepared = { ...data, lines: (data.lines ?? []).map((item: Row) => ({ ...item, supplier: item.supplier ?? data.supplier ?? "", _editor_id: item._editor_id ?? crypto.randomUUID() })) };
+    setDraft(prepared);
+    setOriginal(JSON.stringify(prepared));
     setExpensesOpen(false);
     state.setError("");
-  };
-  const focusLine = (index: number) => {
-    setActiveLine(index);
-    requestAnimationFrame(() => document.getElementById("purchase-material-" + index)?.focus());
   };
   const blank = () => ({ supplier: "", reference: "", date: today(), currency, exchange_rate: "1", notes: "", lines: [line()], expenses: [] });
   async function load() {
@@ -151,17 +147,19 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     ]).then(([offers,history])=>{if(active){setPresentations(offers.data??[]);setPrices(history.data??[]);}});
     return()=>{active=false;};
   },[company]);
-  useEffect(() => { if (create) start(blank(), 0); }, [create]);
+  useEffect(() => { if (create) start(blank()); }, [create]);
   useEffect(() => {
     setProjection(null);
-    if (!draft || !draft.lines.every((item: Row) => item.material && Number(item.quantity) > 0)) return;
+    if (!draft || draft.lines.some((item: Row) => purchaseLineIncomplete(item))) return;
+    const lines = savedLines(draft.lines);
+    if (!lines.length) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      void readPurchase(company, "preview", draft).then(value => { if (active) setProjection(value); }).catch(() => {});
+      void readPurchase(company, "preview", { ...draft, lines }).then(value => { if (active) setProjection(value); }).catch(() => {});
     }, 200);
     return () => { active = false; window.clearTimeout(timer); };
   }, [company, draft, funds, types]);
-  const open = (row: Row) => { setSelected(row); start(row.draft, null); setWarning(null); setReason(""); setCapitalizing(false); };
+  const open = (row: Row) => { setSelected(row); start(row.draft); setWarning(null); setReason(""); setCapitalizing(false); };
   useEffect(() => {
     const match = initialId && documents.find(row => row.id === initialId);
     if (match) { open(match); onInitialOpen?.(); }
@@ -228,9 +226,16 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     void state.run(work).finally(() => { lock.current = false; });
   };
   const save = async () => {
-    const updated = await changePurchase(company, "save", { id: selected?.id, revision: selected?.revision, purchase: { ...draft, lines: draft?.lines.map((item: Row) => ({ ...item, ...savedPurchasePricePolicy(item) })) } });
+    if (!draft) return null;
+    if (!draft.lines.some((item: Row) => !purchaseLineIsEmpty(item))) { state.setError("Agrega al menos un material antes de guardar."); return null; }
+    const invalidLine = draft.lines.findIndex((item: Row) => purchaseLineIncomplete(item));
+    if (invalidLine >= 0) { state.setError(`Revisa la línea ${invalidLine + 1}: completa el material, unidad, cantidad y precio, o elimina la línea vacía.`); return null; }
+    const lines = savedLines(draft.lines);
+    const nextDraft = { ...draft, lines: draft.lines.filter((item: Row) => !purchaseLineIsEmpty(item)) };
+    const updated = await changePurchase(company, "save", { id: selected?.id, revision: selected?.revision, purchase: { ...nextDraft, lines } });
+    setDraft(nextDraft);
     setSelected(updated);
-    setOriginal(JSON.stringify(draft));
+    setOriginal(JSON.stringify(nextDraft));
     await load();
     return updated;
   };
@@ -243,15 +248,19 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
   };
   async function confirmReceipt(approved?: Row) {
     if (!draft || !editable || !state.canWrite) return;
+    if (!draft.lines.some((item: Row) => !purchaseLineIsEmpty(item))) { state.setError("Agrega al menos un material antes de confirmar la recepción."); return; }
+    const invalidLine = draft.lines.findIndex((item: Row) => purchaseLineIncomplete(item));
+    if (invalidLine >= 0) { state.setError(`Revisa la línea ${invalidLine + 1}: completa el material, unidad, cantidad y precio, o elimina la línea vacía.`); return; }
     const form = document.getElementById(formId) as HTMLFormElement | null;
     if (!form?.reportValidity()) return;
     if (!approved) {
-      const fresh = await readPurchase(company, "preview", draft);
+      const fresh = await readPurchase(company, "preview", { ...draft, lines: savedLines(draft.lines) });
       setProjection(fresh);
       const nextWarning = receiptFundWarning(fresh, canManage);
       if (nextWarning) { setWarning(nextWarning); return; }
     }
     const documentToReceive = selected && !dirty ? selected : await save();
+    if (!documentToReceive) return;
     await receive(documentToReceive, approved);
   }
   const [expensesOpen,setExpensesOpen] = useState(false);
@@ -274,7 +283,7 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
     {!create && <section className="catalog purchase-receipts">
       <div className="purchase-filter-row">
         <input type="search" aria-label="Buscar compra" value={query} onChange={event => setQuery(event.target.value)} placeholder="Compra, proveedor o referencia" />
-        {state.canWrite && <AppButton iconKey="action.add" onClick={() => { setSelected(null); start(blank(), 0); }}>Nueva compra</AppButton>}
+        {state.canWrite && <AppButton iconKey="action.add" onClick={() => { setSelected(null); start(blank()); }}>Nueva compra</AppButton>}
         <div className="commercial-toggle supply-filters" role="group" aria-label="Estado de recepción">
           {Object.entries({"":"Todos",draft:"Borradores",received:"Recibidas",cancelled:"Canceladas"}).map(([value,label])=>
             <button key={value} type="button" className="secondary" aria-pressed={filter === value}
@@ -327,7 +336,13 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
           <section className="purchase-receipt-general" aria-label="Datos generales">
           <h3>Datos generales</h3>
           <div className="purchase-receipt-general-row">
-            <small>Proveedor: {suppliers.find(row => row.id === draft.supplier)?.name ?? selected?.supplier_name ?? "Sin proveedor"}</small>
+            <fieldset className="commercial-fields" disabled={state.busy || !editable || !state.canWrite}>
+              <label>Proveedor<SearchSelect value={draft.supplier} onChange={event => {
+                const supplier = event.target.value;
+                setDraft(current => current && ({ ...current, supplier,
+                  lines: current.lines.map((item: Row) => ({ ...item, supplier, presentation: "", _presentation_text: undefined })) }));
+              }}><option value="">Sin proveedor</option>{suppliers.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</SearchSelect></label>
+            </fieldset>
             <fieldset className="commercial-fields" disabled={state.busy || !editable || !state.canWrite}>
               <label>Fecha<input type="date" required value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} /></label>
             </fieldset>
@@ -344,104 +359,9 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
           </details>
           </section>
           {duplicate && <p role="status">Ya existe una compra de este proveedor con la misma referencia.</p>}
-          <section aria-label="Materiales">
-            <h3>Materiales <span className="purchase-material-count">{draft.lines.filter((item: Row) => item.material).length}</span></h3>
-            {draft.lines.map((item: Row, index: number) => {
-              const material = catalog.materials.find((candidate: Row) => candidate.id === item.material);
-              const base = catalog.units.find((candidate: Row) => candidate.id === material?.unit_id);
-              const offers=presentations.filter(offer=>offer.raw_material_id===item.material && (!draft.supplier || offer.supplier_id===draft.supplier));
-              return <div key={index} hidden={activeLine !== index} onInvalid={event => {
-                if (activeLine !== index) { event.preventDefault(); focusLine(index); }
-              }}>
-              <fieldset className="purchase-line-grid" disabled={state.busy || !editable || !state.canWrite}>
-                <label className="purchase-line-material">Material<SearchSelect id={"purchase-material-" + index} required value={item.material} onChange={event => {
-                  const materialId = event.target.value;
-                  editItem("lines", index, { material: materialId, unit: catalog.materials.find((candidate: Row) => candidate.id === materialId)?.unit_id ?? "", presentation: "" });
-                }}><option value="">Seleccionar</option>{catalog.materials.map((candidate: Row) =>
-                  <option key={candidate.id} value={candidate.id}>{[candidate.sku,candidate.name].filter(Boolean).join(" · ")}</option>)}</SearchSelect></label>
-                <label className="purchase-line-supplier">Proveedor de la compra<SearchSelect value={draft.supplier} onChange={event => {
-                  const supplier = event.target.value;
-                  if (supplier !== draft.supplier) setDraft({ ...draft, supplier, lines: draft.lines.map((entry: Row) => ({ ...entry, presentation: "" })) });
-                }}><option value="">Sin proveedor</option>{suppliers.map(row =>
-                  <option key={row.id} value={row.id}>{row.name}</option>)}</SearchSelect></label>
-                <label className="purchase-line-presentation">Presentación<SearchSelect value={item.presentation} onChange={event=>{
-                  const offer=offers.find(candidate=>candidate.id===event.target.value);
-                  const price=prices.find(candidate=>candidate.presentation_id===offer?.id && candidate.currency===draft.currency);
-                  editItem("lines",index,{presentation:offer?.id??"",...(offer?{unit:offer.unit_id,quantity:String(offer.quantity)}:{}),
-                    ...(price&&Number(offer?.quantity)>0?{unit_price:String(Number(price.amount)/Number(offer?.quantity))}:{})});
-                }}><option value="">Sin presentación</option>{offers.map(offer=><option key={offer.id} value={offer.id}>{offer.name}</option>)}</SearchSelect></label>
-                <label className="purchase-line-unit">Unidad de medida<SearchSelect required value={item.unit} onChange={event => editItem("lines", index, { unit: event.target.value })}>
-                  <option value="">Seleccionar</option>{catalog.units.filter((unit: Row) => !base || unit.dimension === base.dimension).map((unit: Row) =>
-                    <option key={unit.id} value={unit.id}>{unit.name}</option>)}</SearchSelect></label>
-                <PurchaseAmounts quantity={item.quantity} price={item.unit_price} discount={item.discount} required currency={draft.currency}
-                  onQuantity={value => editItem("lines", index, { quantity: value })}
-                  onPrice={value => editItem("lines", index, { unit_price: value })}
-                  onDiscount={value => editItem("lines", index, { discount: value })}/>
-                {(() => {
-                  if (!item.material || !item.unit || !draft.supplier) return null;
-                  const quantity = Number(item.quantity), unitPrice = Number(item.unit_price), discount = Number(item.discount || 0);
-                  const pack = item.presentation ? offers.find(candidate => candidate.id === item.presentation)
-                    : offers.find(candidate => candidate.unit_id === item.unit && Number(candidate.quantity) === 1);
-                  const current = pack ? prices.find(candidate => candidate.presentation_id === pack.id && candidate.currency === draft.currency) : undefined;
-                  const next = quantity > 0 && Number.isFinite(unitPrice) ? ((quantity * unitPrice - discount) / quantity) * Number(pack?.quantity ?? 1) : null;
-                  if (next == null || !Number.isFinite(next)) return null;
-                  const unit = catalog.units.find((row: Row) => row.id === (pack?.unit_id ?? item.unit))?.symbol ?? "";
-                  const packageLabel = pack?.name ?? `1 ${unit}`;
-                  const format = (value: number) => new Intl.NumberFormat("es-GT", { style: "currency", currency: draft.currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);
-                  if (!current) return <small className="purchase-price-comparison" data-change="new">Nuevo precio: {format(next)} · {packageLabel} ({unit})</small>;
-                  const difference = next - Number(current.amount);
-                  const percentage = Number(current.amount) === 0 ? null : difference / Number(current.amount) * 100;
-                  return <small className="purchase-price-comparison" data-change={Math.abs(difference) < 0.00005 ? "same" : difference < 0 ? "down" : "up"}>
-                    Precio vigente: {format(Number(current.amount))} · Nuevo: {format(next)} · Variación: {difference > 0 ? "+" : ""}{format(difference)}{percentage == null ? "" : ` (${percentage > 0 ? "+" : ""}${percentage.toLocaleString("es-GT", { maximumFractionDigits: 2 })}%)`} · {packageLabel} ({unit})
-                  </small>;
-                })()}
-                <label className="check-label purchase-price-update"><input type="checkbox" disabled={!draft.supplier}
-                  checked={purchasePricePolicy(item) === "update"} onChange={event => editItem("lines", index, { price_policy: event.target.checked ? "update" : "keep" })}/>
-                  Actualizar precio vigente del material</label>
-                <fieldset className="purchase-line-note" disabled={state.busy || !editable || !state.canWrite}>
-                  <label>Nota para el proveedor<textarea maxLength={2000} value={item.notes ?? planLines.find((row: Row) => row.id === item.plan_line)?.notes ?? ""}
-                    onChange={event => editItem("lines", index, { notes: event.target.value })}/></label>
-                </fieldset>
-              </fieldset>
-              <details className="commercial-details"><summary>Referencias comerciales</summary>
-                {material && <PurchasePriceHistory company={company} material={material.id} name={material.name} />}
-                {canManage && editable && activeLine === index && <PurchaseSupplierPicker company={company} onSupplier={async supplier => {
-                  const next = await operation(company, "inventory");
-                  setExtraSuppliers(next.suppliers ?? []);
-                  setDraft(current => current && ({ ...current, supplier, lines: current.lines.map((entry: Row) => ({ ...entry, presentation: "" })) }));
-                }} />}
-              </details>
-              <div className="purchase-line-editor-actions">
-                <AppButton type="button" className="secondary" iconKey="action.cancel" onClick={() => {
-                  if (lineEditSnapshot) setDraft(lineEditSnapshot);
-                  setActiveLine(null);
-                  setLineEditSnapshot(null);
-                }}>Cancelar</AppButton>
-                <AppButton type="button" iconKey="action.confirm" onClick={() => {
-                  setActiveLine(null);
-                  setLineEditSnapshot(null);
-                }}>Aceptar</AppButton>
-              </div>
-              </div>;
-            })}
-          </section>
-          <PurchaseCapturedLines receipt editable={editable && state.canWrite && !state.busy} lines={draft.lines.flatMap((item: Row, index: number) =>
-            item.material ? [{ key: index, material: catalog.materials.find((row: Row) => row.id === item.material)?.name ?? "Material inactivo",
-              supplier: suppliers.find(row => row.id === draft.supplier)?.name ?? "", quantity: item.quantity, price: item.unit_price, unit: catalog.units.find((row: Row)=>row.id===item.unit)?.symbol, currency: draft.currency,
-              total: purchaseLineTotal(item.quantity, item.unit_price, item.discount) }] : [])}
-            onEdit={key => { setLineEditSnapshot(draft); focusLine(Number(key)); }} onRemove={key => {
-              const remaining = draft.lines.filter((_: Row, index: number) => index !== key);
-              setDraft({ ...draft, lines: remaining.length ? remaining : [line()] });
-              setActiveLine(remaining.length ? null : 0);
-            }} />
-          {editable && state.canWrite && <AppButton type="button" className="secondary purchase-capture-add" iconKey="action.add"
-            disabled={state.busy || draft.lines.length >= 100} onClick={() => {
-              const blankIndex = draft.lines.findIndex((item: Row) => !item.material);
-              if (blankIndex >= 0) { setLineEditSnapshot(draft); focusLine(blankIndex); return; }
-              setLineEditSnapshot(draft);
-              setDraft({ ...draft, lines: [...draft.lines, line()] });
-              focusLine(draft.lines.length);
-            }}>Agregar línea</AppButton>}
+          <PurchaseLinesEditor lines={draft.lines} materials={catalog.materials} units={catalog.units} presentations={presentations} prices={prices}
+            supplier={draft.supplier} currency={draft.currency} editable={editable && state.canWrite} busy={state.busy} planLines={planLines}
+            onChange={lines => setDraft(current => current && ({ ...current, lines }))} />
           <div className="purchase-expenses">
           <details className="commercial-details" open={expensesOpen && draft.expenses.length > 0}
             onToggle={event=>setExpensesOpen(event.currentTarget.open)} onInvalid={()=>setExpensesOpen(true)}>
