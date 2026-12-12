@@ -18,7 +18,7 @@ export default function PurchaseLinesEditor({ lines, materials, units, presentat
   const materialList = useId(), presentationList = useId(), unitList = useId();
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set([0]));
   const [invalid, setInvalid] = useState<Set<string>>(() => new Set());
-  const [totalDrafts, setTotalDrafts] = useState<Record<number, string>>({});
+  const [totalDrafts, setTotalDrafts] = useState<Record<string, string>>({});
   const writable = editable && !busy;
   const setLine = (index: number, patch: Row) => onChange(lines.map((line, i) => i === index ? { ...line, ...patch } : line));
   const findMaterial = (value: string) => {
