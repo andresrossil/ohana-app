@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.52
+
+- Muestra nombre, variante, peso, existencia disponible y precio de la lista asignada en el selector de productos de ventas y pedidos.
+- Permite buscar opciones por nombre, SKU, código de barras y datos de la variante, y conserva la selección de variantes sin existencia.
+
 ## 0.2.51
 
 - Reemplaza la captura individual de materiales de compras por una tabla editable con pegado tabular desde Excel y navegación con teclado en escritorio.
