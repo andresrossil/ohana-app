@@ -172,6 +172,7 @@ export default function MaterialCreateForm({
     );
   };
   const [materialTab,setMaterialTab]=useState<MaterialTab>("General");
+  const [includePlanning,setIncludePlanning]=useState(true);
   async function save(form: HTMLFormElement) {
     if (submitting.current || saved || state.busy || !state.canWrite) return;
     const fields = [...form.querySelectorAll<Field>("input, textarea, select")].filter((field) => field.willValidate);
@@ -273,6 +274,7 @@ export default function MaterialCreateForm({
             notes: String(data.get("notes") || ""),
             minimumStock: String(data.get("minimum_stock") || ""),
             maximumStock: String(data.get("maximum_stock") || ""),
+            includeInPlanning: data.has("include_in_inventory_planning"),
             productUrl: String(data.get("product_url") || "").trim(),
           },
         ];
@@ -497,12 +499,15 @@ export default function MaterialCreateForm({
           </div>
           <div role="tabpanel" aria-label="Inventario" data-material-tab="Inventario" hidden={materialTab!=="Inventario"}>
             <fieldset className="compact-form-grid" disabled={disabled}>
-              <label>Inventario mínimo<input name="minimum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" /></label>
-              <label>Inventario máximo<input name="maximum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" /></label>
               <small className="form-wide">
                 {row.cells[5] ? `Unidad de inventario: ${row.cells[5]}. ` : "Cantidades en la unidad de inventario del material. "}
                 Puedes dejar ambos campos vacíos.
               </small>
+              <label className="check-label form-wide"><input name="include_in_inventory_planning" type="checkbox" checked={includePlanning}
+                onChange={event=>setIncludePlanning(event.target.checked)} />
+                Incluir en planificación automática de inventario</label>
+              <label>Inventario mínimo<input name="minimum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" disabled={!includePlanning} /></label>
+              <label>Inventario máximo<input name="maximum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" disabled={!includePlanning} /></label>
             </fieldset>
           </div>
           {warnings.length > 0 && (

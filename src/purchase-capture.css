@@ -18,6 +18,12 @@
 .purchase-captured button { padding-block: .25rem; }
 .purchase-capture-add { margin-top: .5rem; }
 .purchase-price-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.purchase-price-update { grid-column: 1 / -1; display: flex; align-items: center; gap: .4rem; margin: .25rem 0 0; }
+.purchase-price-update input[type="checkbox"] { width: auto; flex: 0 0 auto; }
+.purchase-price-comparison { grid-column: 1 / -1; display: block; line-height: 1.35; overflow-wrap: anywhere; }
+.purchase-price-comparison[data-change="new"], .purchase-price-comparison[data-change="same"] { color: var(--admin-muted); }
+.purchase-price-comparison[data-change="down"] { color: var(--functional-success, var(--admin-primary)); }
+.purchase-price-comparison[data-change="up"] { color: var(--functional-danger, #b91c1c); }
 @media (max-width: 600px) {
   .purchase-amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .purchase-capture.modal { max-height: min(100dvh, var(--mobile-viewport-height, 100dvh)); }

@@ -70,6 +70,7 @@ export default function MaterialsCatalog({
   const [query, setQuery] = useState("");
   const [classification, setClassification] = useState("");
   const [fundFilter,setFundFilter]=useState("");
+  const [planningFilter,setPlanningFilter]=useState("");
   const [fundTypeStatus,setFundTypeStatus]=useState<Record<string,string>>();
   useEffect(()=>{
     let active=true;
@@ -95,12 +96,13 @@ export default function MaterialsCatalog({
     matchesCatalog(row, query, true) &&
     classificationMatches(row.classification, classification) &&
     originMatches(row.origin_id, origin) &&
+    (!planningFilter || Boolean(row.include_in_inventory_planning ?? true) === (planningFilter === "included")) &&
     (!fundFilter || (row.classification ? fundTypeStatus?.[row.classification] : "unclassified")===fundFilter) &&
     (status === "all" || Boolean(row.active) === (status === "active"))
-  ), [sorted, query, classification, origin, status,fundFilter,fundTypeStatus]);
+  ), [sorted, query, classification, origin, status,fundFilter,fundTypeStatus,planningFilter]);
   const originNames = useMemo(() => new Map(origins.map((row) => [row.id, row.name])), [origins]);
   const unitNames = useMemo(() => new Map(units.map((row) => [row.id, row.name])), [units]);
-  const filtersCount = Number(Boolean(classification)) + Number(Boolean(origin)) + Number(status !== "all") + Number(Boolean(fundFilter));
+  const filtersCount = Number(Boolean(classification)) + Number(Boolean(origin)) + Number(status !== "all") + Number(Boolean(fundFilter)) + Number(Boolean(planningFilter));
   const filtered = Boolean(query.trim()) || filtersCount > 0;
 
   useEffect(() => {
@@ -201,6 +203,9 @@ export default function MaterialsCatalog({
         <div className="materials-filters" id="materials-filters" data-open={filtersOpen}>
           <CatalogFilters classification={classification} onClassification={setClassification}
             origin={origin} onOrigin={setOrigin} origins={origins} wrapSelection />
+          <label>Planificación de inventario<SearchSelect value={planningFilter} onChange={event=>setPlanningFilter(event.target.value)}>
+            <option value="">Todos</option><option value="included">Incluidos</option><option value="excluded">Excluidos</option>
+          </SearchSelect></label>
           <label>Clasificación financiera<SearchSelect value={fundFilter} onChange={event=>setFundFilter(event.target.value)}>
             <option value="">Todas</option><option value="unclassified">Sin clasificación</option>
             <option value="no-fund">Sin fondo asociado</option><option value="inactive">Fondo inactivo</option>
@@ -210,7 +215,7 @@ export default function MaterialsCatalog({
           onClick={() => setStatus(value)}>{label}</button>)}
       </div>
           {filtersCount > 0 && <AppButton type="button" className="secondary materials-clear-filters" iconKey="action.cancel"
-            onClick={() => { setClassification(""); setOrigin(""); setStatus("all"); setFundFilter(""); }}>
+            onClick={() => { setClassification(""); setOrigin(""); setStatus("all"); setFundFilter(""); setPlanningFilter(""); }}>
             Limpiar filtros ({filtersCount})
           </AppButton>}
         </div>
