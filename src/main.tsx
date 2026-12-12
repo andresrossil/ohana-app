@@ -119,6 +119,7 @@ function App() {
       : null,
   );
   const [materialTab,setMaterialTab]=useState<MaterialTab>("General");
+  const [inventoryPlanningIncluded,setInventoryPlanningIncluded]=useState(true);
   const [materialDirty,setMaterialDirty]=useState(false);
   useEffect(()=>{setMaterialTab("General");setMaterialDirty(false);},[edit?.id]);
   const closeMaterial=async()=>{
@@ -455,8 +456,9 @@ function App() {
     }
     if (tab === "raw_materials") {
       Object.assign(payload, identityPayload(f));
-      payload.minimum_stock=f.get("minimum_stock")===""?null:Number(f.get("minimum_stock"));
-      payload.maximum_stock=f.get("maximum_stock")===""?null:Number(f.get("maximum_stock"));
+      payload.include_in_inventory_planning=f.has("include_in_inventory_planning");
+      if(f.has("minimum_stock"))payload.minimum_stock=f.get("minimum_stock")===""?null:Number(f.get("minimum_stock"));
+      if(f.has("maximum_stock"))payload.maximum_stock=f.get("maximum_stock")===""?null:Number(f.get("maximum_stock"));
     }
     if (tab === "units") payload.base_factor = Number(payload.base_factor);
     if (tab === "presentations") {
@@ -1238,7 +1240,7 @@ function App() {
                   onPrices={async () => {
                     if (await leaveSheet()) setSection("prices");
                   }}
-                  onEdit={row => { setNotice(""); setEdit(row); }}
+                  onEdit={row => { setNotice(""); setInventoryPlanningIncluded(row.include_in_inventory_planning??true); setEdit(row); }}
                   onDelete={deleteMaterial}
                   onBarcode={setBarcode}
                 />
@@ -1588,8 +1590,11 @@ function App() {
                 </div>
                 <div role="tabpanel" aria-label="Inventario" data-material-tab="Inventario" hidden={materialTab!=="Inventario"} className="commercial-fields">
                   <p className="form-wide">Unidad de inventario · {data.units.find(unit=>unit.id===edit.unit_id)?.symbol||"—"}</p>
-                  <label>Inventario mínimo<input name="minimum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" defaultValue={edit.minimum_stock??""}/></label>
-                  <label>Inventario máximo<input name="maximum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" defaultValue={edit.maximum_stock??""}/></label>
+                  <label className="check-label form-wide"><input name="include_in_inventory_planning" type="checkbox" checked={inventoryPlanningIncluded}
+                    onChange={event=>setInventoryPlanningIncluded(event.target.checked)}/>
+                    Incluir en planificación automática de inventario</label>
+                  <label>Inventario mínimo<input name="minimum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" defaultValue={edit.minimum_stock??""} disabled={!inventoryPlanningIncluded}/></label>
+                  <label>Inventario máximo<input name="maximum_stock" type="number" inputMode="decimal" min="0" max="999999999999999" step="any" defaultValue={edit.maximum_stock??""} disabled={!inventoryPlanningIncluded}/></label>
                 </div>
                 <div role="tabpanel" aria-label="Otros" data-material-tab="Otros" hidden={materialTab!=="Otros"} className="commercial-fields">
                   <MaterialPhoto path={edit.photo_path} name={edit.name} onChange={()=>setMaterialDirty(true)}/>
@@ -1818,6 +1823,7 @@ function App() {
                         : money(r.amount, r.currency)}
                     </strong>
                     <span>{r.effective_on || "Fecha pendiente"}</span>
+                    {r.voided_at && <small>Anulado al cancelar la recepción de compra.</small>}
                     <small>{r.notes}</small>
                     {r.legacy_previous_amount != null && (
                       <small>

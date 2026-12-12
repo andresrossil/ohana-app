@@ -27,10 +27,10 @@ test("missing inputs stay pending, while zero and rounded cents are valid", () =
   assert.equal(purchaseUnitPrice("3", "", "0"), "");
 });
 
-test("master updates require an opt-in, and exceptional prices remain identifiable", () => {
-  assert.deepEqual(savedPurchasePricePolicy({}), { price_policy: "keep", exceptional_price: true });
-  assert.deepEqual(savedPurchasePricePolicy({ exceptional_price: true }), { price_policy: "exceptional", exceptional_price: true });
-  assert.deepEqual(savedPurchasePricePolicy({ price_policy: "keep", exceptional_price: true }), { price_policy: "keep", exceptional_price: true });
-  assert.deepEqual(savedPurchasePricePolicy({ price_policy: "update", exceptional_price: true }), { price_policy: "update", exceptional_price: false });
-  assert.deepEqual(savedPurchasePricePolicy({ exceptional_price: false }), { price_policy: "update", exceptional_price: false });
+test("price-history updates are enabled by default and remain individually optional", () => {
+  assert.deepEqual(savedPurchasePricePolicy({}), { price_policy: "update", exceptional_price: false, update_current_price: true });
+  assert.deepEqual(savedPurchasePricePolicy({ exceptional_price: true }), { price_policy: "exceptional", exceptional_price: true, update_current_price: false });
+  assert.deepEqual(savedPurchasePricePolicy({ price_policy: "keep", exceptional_price: true }), { price_policy: "keep", exceptional_price: true, update_current_price: false });
+  assert.deepEqual(savedPurchasePricePolicy({ price_policy: "update", exceptional_price: true }), { price_policy: "update", exceptional_price: false, update_current_price: true });
+  assert.deepEqual(savedPurchasePricePolicy({ exceptional_price: false }), { price_policy: "update", exceptional_price: false, update_current_price: true });
 });

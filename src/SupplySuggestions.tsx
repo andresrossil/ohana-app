@@ -52,7 +52,8 @@ export default function SupplySuggestions({company,catalog,refresh,onPlanSaved,p
   const suppliers=[...new Map<string,Row>([...(catalog.suppliers??[]),...newSuppliers].map(row=>[row.id,row])).values()];
   const activeSuppliers=suppliers.filter(row=>row.active!==false&&row.is_supplier!==false);
   const units:Row[]=catalog.units??[];
-  const articles=(data.articles as (Row & {id:string;name:string;kind:string;unit:string;unit_id:string|null;sku:string|null;classification:string;origin:string;physical:number;reserved:number;auto_purchase:boolean;draft_count:number;last:Row|null})[]).map(a=>{
+  const articles=(data.articles as (Row & {id:string;name:string;kind:string;unit:string;unit_id:string|null;sku:string|null;classification:string;origin:string;physical:number;reserved:number;auto_purchase:boolean;include_in_inventory_planning?:boolean;draft_count:number;last:Row|null})[])
+    .filter(a=>a.kind!=="material"||a.include_in_inventory_planning!==false).map(a=>{
     const minimum=asNumber(a.minimum),maximum=asNumber(a.maximum),available=Number(a.available);
     const target=supplyTarget(available,minimum,maximum,a.auto_purchase);
     const offers=(a.offers as Row[]).slice().sort((p,q)=>String(p.currency??"~").localeCompare(String(q.currency??"~"))||

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.50
+
+- Permite excluir materiales de la planificación automática de inventario, compra sugerida y reorden del Dashboard sin afectar su control de existencias.
+- Actualiza el historial de precios al recibir compras según la selección de cada línea, con promedio ponderado neto, comparación visual y anulación trazable al cancelar la recepción.
+
 ## 0.2.49
 
 - Agrega catálogos globales de países y monedas editables para administradores de plataforma, con moneda predeterminada y símbolo.

@@ -53,11 +53,13 @@ export default function PurchasePriceHistory({ company, material, name }: {
       </details>
       {error?<p role="alert">{error}</p>:!rows?<p role="status">Consultando precios…</p>:!visible?.length?<p>No hay registros para estos filtros.</p>:
         <div className="table-wrap"><ResponsiveTable mobileInitiallyExpanded={false}><thead><tr>
-          {["Fecha","Proveedor","Presentación","Unidad","Precio","Precio / UM base","Origen","Usuario","Referencia"].map(label=><th key={label}>{label}</th>)}
+          {["Fecha","Proveedor","Presentación","Unidad","Precio anterior","Precio","Variación","Precio / UM base","Origen","Usuario","Referencia"].map(label=><th key={label}>{label}</th>)}
         </tr></thead><tbody>{visible.map(row=><tr key={row.id}>
           <td data-sort-value={row.date??""}>{row.date??"Sin fecha"}</td><td>{row.supplier??"—"}</td>
           <td>{row.presentation??"—"}</td><td>{row.unit}</td>
+          <td data-sort-value={row.previous_amount}>{precisePrice(row.previous_amount,row.currency)}</td>
           <td data-sort-value={row.amount}>{precisePrice(row.amount,row.currency)}</td>
+          <td data-sort-value={row.price_variation}>{row.price_variation==null?"—":`${Number(row.price_variation)>0?"+":""}${precisePrice(row.price_variation,row.currency)}`}</td>
           <td data-sort-value={row.unit_price}>{precisePrice(row.unit_price,row.currency)}</td>
           <td>{priceOrigins[row.origin]}{row.cancelled?" · Anulada":""}</td><td>{row.actor??"—"}</td><td>{row.reference??"—"}</td>
         </tr>)}</tbody></ResponsiveTable></div>}

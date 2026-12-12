@@ -28,7 +28,7 @@ const readPurchase = (company: string, action: string, data: Row = {}) =>
   request("manage_purchase", { p_company: company, p_action: action, p_data: data });
 const changePurchase = (company: string, action: string, data: Row) =>
   keyedRequest(company, "manage_purchase", data, action);
-const line = () => ({ material: "", presentation: "", unit: "", quantity: "1", unit_price: "0", discount: "0", price_policy: "keep", notes: "" });
+const line = () => ({ material: "", presentation: "", unit: "", quantity: "1", unit_price: "0", discount: "0", price_policy: "update", notes: "" });
 const expense = () => ({ concept: "", amount: "", fund: "", notes: "", acquisition: false });
 const labels: Record<string,string> = { draft: "Borrador", received: "Recibida", cancelled: "Cancelada" };
 
@@ -145,8 +145,8 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
   useEffect(() => {
     let active=true;
     void Promise.all([
-      supabase.from("presentations").select("id,name,raw_material_id,supplier_id,unit_id,quantity").eq("company_id",company).eq("active",true),
-      supabase.from("price_history").select("presentation_id,amount,currency,effective_on").eq("company_id",company)
+      supabase.from("presentations").select("id,name,raw_material_id,supplier_id,unit_id,quantity,created_at").eq("company_id",company).eq("active",true).order("created_at"),
+      supabase.from("price_history").select("presentation_id,amount,currency,effective_on,voided_at").eq("company_id",company).is("voided_at",null)
         .or(`effective_on.is.null,effective_on.lte.${today()}`).order("effective_on",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}),
     ]).then(([offers,history])=>{if(active){setPresentations(offers.data??[]);setPrices(history.data??[]);}});
     return()=>{active=false;};
@@ -377,6 +377,27 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
                   onQuantity={value => editItem("lines", index, { quantity: value })}
                   onPrice={value => editItem("lines", index, { unit_price: value })}
                   onDiscount={value => editItem("lines", index, { discount: value })}/>
+                {(() => {
+                  if (!item.material || !item.unit || !draft.supplier) return null;
+                  const quantity = Number(item.quantity), unitPrice = Number(item.unit_price), discount = Number(item.discount || 0);
+                  const pack = item.presentation ? offers.find(candidate => candidate.id === item.presentation)
+                    : offers.find(candidate => candidate.unit_id === item.unit && Number(candidate.quantity) === 1);
+                  const current = pack ? prices.find(candidate => candidate.presentation_id === pack.id && candidate.currency === draft.currency) : undefined;
+                  const next = quantity > 0 && Number.isFinite(unitPrice) ? ((quantity * unitPrice - discount) / quantity) * Number(pack?.quantity ?? 1) : null;
+                  if (next == null || !Number.isFinite(next)) return null;
+                  const unit = catalog.units.find((row: Row) => row.id === (pack?.unit_id ?? item.unit))?.symbol ?? "";
+                  const packageLabel = pack?.name ?? `1 ${unit}`;
+                  const format = (value: number) => new Intl.NumberFormat("es-GT", { style: "currency", currency: draft.currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);
+                  if (!current) return <small className="purchase-price-comparison" data-change="new">Nuevo precio: {format(next)} · {packageLabel} ({unit})</small>;
+                  const difference = next - Number(current.amount);
+                  const percentage = Number(current.amount) === 0 ? null : difference / Number(current.amount) * 100;
+                  return <small className="purchase-price-comparison" data-change={Math.abs(difference) < 0.00005 ? "same" : difference < 0 ? "down" : "up"}>
+                    Precio vigente: {format(Number(current.amount))} · Nuevo: {format(next)} · Variación: {difference > 0 ? "+" : ""}{format(difference)}{percentage == null ? "" : ` (${percentage > 0 ? "+" : ""}${percentage.toLocaleString("es-GT", { maximumFractionDigits: 2 })}%)`} · {packageLabel} ({unit})
+                  </small>;
+                })()}
+                <label className="check-label purchase-price-update"><input type="checkbox" disabled={!draft.supplier}
+                  checked={purchasePricePolicy(item) === "update"} onChange={event => editItem("lines", index, { price_policy: event.target.checked ? "update" : "keep" })}/>
+                  Actualizar precio vigente del material</label>
                 <fieldset className="purchase-line-note" disabled={state.busy || !editable || !state.canWrite}>
                   <label>Nota para el proveedor<textarea maxLength={2000} value={item.notes ?? planLines.find((row: Row) => row.id === item.plan_line)?.notes ?? ""}
                     onChange={event => editItem("lines", index, { notes: event.target.value })}/></label>
@@ -390,13 +411,6 @@ export default function PurchaseFunds({ company, currency, catalog, onChanged, c
                   setDraft(current => current && ({ ...current, supplier, lines: current.lines.map((entry: Row) => ({ ...entry, presentation: "" })) }));
                 }} />}
               </details>
-              {editable && state.canWrite && <fieldset className="purchase-price-actions" disabled={state.busy}>
-                <label className="check-label"><input type="checkbox" disabled={!draft.supplier}
-                  checked={purchasePricePolicy(item) === "update"} onChange={event => editItem("lines", index, { price_policy: event.target.checked ? "update" : "keep" })}/>
-                  Actualizar maestro al recibir</label>
-                <label className="check-label"><input type="checkbox" checked={purchasePricePolicy(item) === "exceptional"}
-                  onChange={event => editItem("lines", index, { price_policy: event.target.checked ? "exceptional" : "keep" })}/> Precio excepcional</label>
-              </fieldset>}
               <div className="purchase-line-editor-actions">
                 <AppButton type="button" className="secondary" iconKey="action.cancel" onClick={() => {
                   if (lineEditSnapshot) setDraft(lineEditSnapshot);

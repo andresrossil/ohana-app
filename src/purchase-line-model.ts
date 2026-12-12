@@ -17,16 +17,16 @@ export function purchaseUnitPrice(quantity: Numeric, total: Numeric, discount: N
   return count > 0 && Number.isFinite(price) ? String(price) : "";
 }
 
-type StoredPricePolicy = { price_policy?: string; exceptional_price?: boolean };
+type StoredPricePolicy = { price_policy?: string; exceptional_price?: boolean; update_current_price?: boolean };
 
 export function purchasePricePolicy(line: StoredPricePolicy) {
   if (line.price_policy === "update" || line.price_policy === "exceptional" || line.price_policy === "keep") return line.price_policy;
   if (line.exceptional_price === false) return "update";
   if (line.exceptional_price === true) return "exceptional";
-  return "keep";
+  return "update";
 }
 
 export function savedPurchasePricePolicy(line: StoredPricePolicy) {
   const price_policy = purchasePricePolicy(line);
-  return { price_policy, exceptional_price: price_policy !== "update" };
+  return { price_policy, exceptional_price: price_policy !== "update", update_current_price: price_policy === "update" };
 }
