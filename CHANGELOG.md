@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.2.51
+
+- Reemplaza la captura individual de materiales de compras por una tabla editable con pegado tabular desde Excel y navegación con teclado en escritorio.
+- Agrega tarjetas editables y compactas en móviles, con cálculos, notas por línea, selección de presentaciones y control del precio vigente conservados.
+- Ignora líneas vacías al guardar y señala las líneas incompletas o inválidas antes de guardar o confirmar una recepción.
+
 ## 0.2.50
 
 - Permite excluir materiales de la planificación automática de inventario, compra sugerida y reorden del Dashboard sin afectar su control de existencias.
