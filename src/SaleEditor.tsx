@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AppButton, AppIcon } from "./AppIcon";
 import { ChevronDown } from "lucide-react";
 import { useCompactFormViewport } from "./compact-form-viewport";
@@ -17,7 +17,9 @@ import AutoTextarea from "./AutoTextarea";
 import { paymentMethods } from "./payment-methods";
 import CustomerCommercialInfo from "./CustomerCommercialInfo";
 import { distributeSaleDiscount, roundMoney, saleLineTotals, saleTotals } from "./sale-form-model";
+import { filterSalesProductOptions, salesProductOptionParts } from "./sales-product-options";
 import "./sales-compact.css";
+import "./sales-product-options.css";
 
 function OrderSectionSummary({ title, summary }: { title: string; summary?: string }) {
  return <summary className="sale-section-heading">
@@ -28,6 +30,53 @@ function OrderSectionSummary({ title, summary }: { title: string; summary?: stri
 }
 
 const emptyLine = () => ({ key: crypto.randomUUID(), variant: "", quantity: "1", unit_price: "" });
+
+function SalesProductVariantSelect({ variants, value, disabled, priceFor, stockFor, displayMoney, onChange }: {
+ variants: Row[]; value: string; disabled?: boolean; priceFor: (variant: string) => unknown;
+ stockFor: (variant: Row) => number; displayMoney: (value: number) => string; onChange: (variant: string) => void;
+}) {
+ const [query,setQuery]=useState<string|null>(null),[open,setOpen]=useState(false),[active,setActive]=useState(0),[anchor,setAnchor]=useState<{top:number;left:number;width:number;maxHeight:number;above:boolean}|null>(null);
+ const inputRef=useRef<HTMLInputElement>(null);
+ const listId=useId();
+ const selected=variants.find(variant=>variant.id===value);
+ const selectedLabel=selected?salesProductOptionParts(selected).label:"";
+ const matches=filterSalesProductOptions(variants,query||"").slice(0,80);
+ useEffect(()=>{setQuery(null);setOpen(false);setActive(0);},[value]);
+ useEffect(()=>{
+  if(!open)return;
+  const place=()=>{const rect=inputRef.current?.getBoundingClientRect();if(!rect)return;const below=window.innerHeight-rect.bottom-8,above=rect.top-8,showAbove=below<150&&above>below;setAnchor({left:Math.max(8,rect.left),width:Math.min(rect.width,window.innerWidth-16),top:showAbove?Math.max(8,rect.top-Math.min(320,above)-4):rect.bottom+4,maxHeight:Math.max(100,Math.min(320,showAbove?above:below)),above:showAbove});};
+  place();window.addEventListener("resize",place);document.addEventListener("scroll",place,true);
+  return()=>{window.removeEventListener("resize",place);document.removeEventListener("scroll",place,true);};
+ },[open]);
+ const choose=(variant:Row)=>{onChange(String(variant.id));setQuery(null);setOpen(false);setActive(0);inputRef.current?.setCustomValidity("");};
+ return <div className="sale-variant-picker">
+  <input ref={inputRef} data-search-select="true" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId} aria-activedescendant={open&&matches[active]?`${listId}-option-${active}`:undefined}
+   aria-label="Producto y variante" required disabled={disabled} autoComplete="off" value={query??selectedLabel}
+   placeholder="Escribe para buscar producto o variante"
+   onFocus={()=>{setQuery("");setOpen(true);setActive(0);}}
+   onChange={event=>{setQuery(event.target.value);setOpen(true);setActive(0);event.currentTarget.setCustomValidity("Selecciona una opción de la lista.");}}
+   onBlur={()=>{setQuery(null);setOpen(false);if(value)inputRef.current?.setCustomValidity("");}}
+   onKeyDown={event=>{
+    if(event.key==="ArrowDown"&&open&&matches.length){event.preventDefault();setActive(index=>Math.min(index+1,matches.length-1));}
+    else if(event.key==="ArrowUp"&&open&&matches.length){event.preventDefault();setActive(index=>Math.max(index-1,0));}
+    else if(event.key==="Enter"&&open&&matches[active]){event.preventDefault();choose(matches[active]);}
+    else if(event.key==="Escape"&&open){event.preventDefault();event.stopPropagation();setOpen(false);setQuery(null);}
+   }} />
+  {open&&anchor&&createPortal(<div className="sale-variant-options" id={listId} role="listbox" style={{position:"fixed",left:anchor.left,top:anchor.top,width:anchor.width,maxHeight:anchor.maxHeight}} data-above={anchor.above||undefined}>
+   {matches.length?matches.map((variant,index)=>{
+    const parts=salesProductOptionParts(variant),stock=stockFor(variant),price=priceFor(String(variant.id));
+    const priced=price!==undefined&&price!==null&&price!==""&&Number.isFinite(Number(price));
+    return <button type="button" role="option" id={`${listId}-option-${index}`} aria-selected={variant.id===value} key={variant.id} className="sale-variant-option" data-active={index===active||undefined}
+     onPointerDown={event=>event.preventDefault()} onMouseEnter={()=>setActive(index)} onClick={()=>choose(variant)}>
+      <strong className="sale-variant-product">{parts.product}</strong>
+      <span className="sale-variant-detail">{parts.variant && <>{parts.variant}<span aria-hidden="true"> · </span></>}{parts.weight&&<>{parts.weight}<span aria-hidden="true"> · </span></>}<span className="sale-variant-stock" data-stock={stock>0?"available":"empty"}>{stock.toLocaleString("es-GT",{maximumFractionDigits:2})} ud</span></span>
+      <strong className="sale-variant-price">{priced?displayMoney(Number(price)):"Sin precio"}</strong>
+     </button>;
+   }):<p className="sale-variant-empty">No hay productos que coincidan.</p>}
+  </div>,document.body)}
+ </div>;
+}
+
 function revealInvalid(event: React.InvalidEvent) {
   const input = event.target as HTMLElement;
   for (let section = input.closest("details"); section; section = section.parentElement?.closest("details") ?? null) section.open = true;
@@ -54,7 +103,6 @@ export default function SaleEditor({company,orderId,currency,onClose,onSaved,can
  const selectedList=original&&customer===original.customer_id?(original.price_list_id||catalog.customers.find((c:Row)=>c.id===customer)?.price_list_id||catalog.default_price_list):(catalog.customers.find((c:Row)=>c.id===customer)?.price_list_id||catalog.default_price_list);
  const suggestedPrice=(variant:string,list=selectedList)=>catalog.price_entries?.find((p:Row)=>p.list_id===list&&p.variant_id===variant&&p.currency===currency)?.price;
  const stockFor=(v:Row)=>Number(v.available||0)+(original?.lines||[]).filter((l:Row)=>l.variant_id===v.id).reduce((n:number,l:Row)=>n+Number(original?.status==="dispatched"?l.quantity:l.reserved_quantity||0),0);
- const variantText=(v:Row)=>[v.product_name||v.name,v.size||"Sin tamaño",v.weight_max!=null?`${Number(v.weight_max).toLocaleString("es-GT",{maximumFractionDigits:2})} g`:"Sin peso"].join(" - ")+" ## "+stockFor(v).toLocaleString("es-GT",{maximumFractionDigits:2});
  const isDraft = !original || original.fulfillment_stage === "draft";
  const totals = saleTotals(lines, delivery);
  function changeHeaderDiscount(mode: "amount" | "percent", value: string) {
@@ -226,7 +274,7 @@ export default function SaleEditor({company,orderId,currency,onClose,onSaved,can
    <form key={l.key} ref={captureForm} onInvalidCapture={revealInvalid} onSubmit={event=>{event.preventDefault();saveLine((event.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="continue");}}>
     {lineError&&<p className="error" role="alert">{lineError}</p>}
     <div className="sale-capture-fields">
-     <div><label>Producto y variante<SearchSelect aria-label="Producto y variante" required value={l.variant} onChange={e=>updateLine("variant",e.target.value)}><option value="">{isDraft ? "Seleccionar producto" : "Seleccionar producto con existencias"}</option>{!catalog.variants.some((v:Row)=>v.id===l.variant)&&l.variant&&<option value={l.variant}>{original?.lines.find((x:Row)=>x.variant_id===l.variant)?.description||"Variante del pedido"}</option>}{catalog.variants.filter((v:Row)=>v.currency===currency&&(isDraft||stockFor(v)>0||v.id===l.variant)).map((v:Row)=><option key={v.id} value={v.id}>{variantText(v)}</option>)}</SearchSelect></label></div>
+     <div><label>Producto y variante<SalesProductVariantSelect variants={[...catalog.variants.filter((v:Row)=>v.currency===currency),...(!catalog.variants.some((v:Row)=>v.id===l.variant)&&l.variant?[{id:l.variant,product_name:original?.lines.find((x:Row)=>x.variant_id===l.variant)?.description||"Variante del pedido",currency}]:[])]} value={l.variant} disabled={state.busy||!state.canWrite} priceFor={variant=>suggestedPrice(variant)} stockFor={stockFor} displayMoney={value=>displayMoney(value)} onChange={value=>updateLine("variant",value)}/></label></div>
      <div><label>Cantidad<input inputMode="numeric" aria-label="Cantidad" required type="number" min="1" max="1000" step="1" value={l.quantity} onChange={e=>updateLine("quantity",e.target.value)}/></label></div>
      <div><label className="sale-gift"><input type="checkbox" aria-label="Regalo" checked={!!l.is_gift} onChange={e=>updateLine("is_gift",e.target.checked)}/> Regalo</label></div>
      <div><label>Precio unitario<MoneyInput disabled={!!l.is_gift} aria-label="Precio unitario" required currency={currency} min="0" value={l.unit_price} onChange={e=>updateLine("unit_price",e.target.value)}/></label></div>
