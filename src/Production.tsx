@@ -8,7 +8,7 @@ import { plannedProductionUnits } from "./formula-model";
 import SearchSelect from "./SearchSelect";
 import MaterialRequirements from "./MaterialRequirements";
 import { IconDetails, SearchField } from "./PoolControls";
-import { plannedLineQuantity, recipeLineKinds } from "./formula-model";
+import { plannedLineQuantity } from "./formula-model";
 import ResponsiveTable from "./ResponsiveTable";
 import "./production-status.css";
 import "./production-catalog.css";
@@ -287,7 +287,7 @@ function ProductionBatches({
       {mode && (
         <div className={mode === "start" ? "overlay compact-form-overlay" : "overlay"}>
           <section
-            className={mode === "start" ? "modal compact-form-dialog production-draft-dialog" : "modal operations-dialog"}
+            className={mode === "start" ? "modal compact-form-dialog production-draft-dialog" : mode === "curing_edit" ? "modal operations-dialog" : "modal operations-dialog production-confirm-dialog"}
             role="dialog"
             aria-modal="true"
             aria-label={mode === "start" ? selected ? "Editar borrador" : "Nueva producción" : "Registrar producción"}
@@ -314,7 +314,7 @@ function ProductionBatches({
               )}
             </>
             <form
-              className={mode === "start" ? "compact-form" : undefined}
+              className={mode === "start" ? "compact-form" : mode === "curing_edit" ? undefined : "production-confirm-form"}
               aria-busy={mode === "start" ? state.busy : undefined}
               onInvalidCapture={mode === "start" ? (event) => {
                 const field = event.target;
@@ -679,30 +679,12 @@ function ProductionBatches({
                   )}
                 </div>
               ) : mode === "finish" || mode === "curing_complete" ? (
-                <>
-                  {mode === "finish" && !selected?.opening_stock && <><h3>Consumo real de materiales</h3>
-                  <p>
-                    Las cantidades sugeridas provienen de la fórmula y las
-                    preparaciones a producir. Registra el total utilizado,
-                    incluyendo derrames o material dañado. No se descontará otra
-                    merma adicional.
-                  </p>
+                <div className="production-confirm-body">
+                  {mode === "finish" && !selected?.opening_stock && <section className="production-consumption">
+                  <h3>Consumo real de materiales</h3>
                   {formula?.ingredients.map((r: Row) => (
-                    <label key={r.material_id}>
-                      {r.name} ({r.unit})
-                      <small>
-                        {
-                          recipeLineKinds[
-                            (r.line_kind ||
-                              "ingredient") as keyof typeof recipeLineKinds
-                          ]
-                        }
-                        {r.line_kind === "auxiliary"
-                          ? r.quantity_basis === "unit"
-                            ? " · por unidad producida"
-                            : " · fija por preparación"
-                          : " · escalado de receta"}
-                      </small>
+                    <label key={r.material_id} className="production-consumption-row">
+                      <span>{r.name} <small>{r.unit}</small></span>
                       {r.reference_notes && (
                         <IconDetails className="formula-line-notes">
                           <summary>Referencia / Observaciones</summary>
@@ -726,13 +708,13 @@ function ProductionBatches({
                     </label>
                   ))}
                   {(formula?.intermediates || []).map((r: Row) => (
-                    <label key={r.variant_id}>
-                      {r.name} ({r.unit}) <small>Producto intermedio</small>
+                    <label key={r.variant_id} className="production-consumption-row">
+                      <span>{r.name} <small>{r.unit} · Producto intermedio</small></span>
                       <input name={"consume_variant_" + r.variant_id} type="number" min="0" step="any" required
                         value={consumed[r.variant_id] ?? suggested(r) ?? ""}
                         onChange={(event) => setConsumed((previous) => ({ ...previous, [r.variant_id]: event.target.value }))} />
                     </label>
-                  ))}</>}
+                  ))}</section>}
                   {sendingToCuring ? (
                     <fieldset className="settings-grid">
                       <legend>¿Cuándo deseas registrar las unidades reales producidas?</legend>
@@ -796,7 +778,7 @@ function ProductionBatches({
                       {curingDaysLeft === 1 ? "Aún falta 1 día de curación/secado." : `Aún faltan ${curingDaysLeft} días de curación/secado.`}
                     </p>}
                   </>}
-                </>
+                </div>
               ) : mode === "curing_edit" ? (
                 <div className="settings-grid">
                   <p className="form-wide">{lotCode(selected!.batch_number)} · {selected!.product_name}</p>

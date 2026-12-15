@@ -329,3 +329,37 @@
 .preparation-print-selection summary { cursor: pointer; }
 .preparation-print-selection ul { list-style: none; padding: 0; margin: 4px 0 0; max-height: 14rem; overflow: auto; }
 .preparation-print-selection label { min-height: 32px; margin: 0; overflow-wrap: anywhere; }
+
+.shell .preparation-orders { display: grid; gap: 12px; margin: 12px 0; }
+.shell .preparation-order-card {
+  border: 1px solid var(--company-primary);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.shell .preparation-order-heading {
+  cursor: pointer;
+  padding: 10px 12px;
+  background: var(--company-primary);
+  color: var(--company-text);
+  overflow-wrap: anywhere;
+}
+.shell .preparation-order-heading > span { margin-inline: .6em; }
+.shell .preparation-order-body { padding: 8px 12px; }
+.shell .preparation-order-meta,
+.shell .preparation-order-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+.shell .preparation-order-delivery { margin-block: 8px; overflow-wrap: anywhere; }
+.shell .preparation-order-delivery summary { cursor: pointer; }
+.shell .preparation-order-delivery p { margin: 4px 0; }
+.shell .preparation-order-lines { list-style: none; margin: 0 0 8px; padding: 0; }
+.shell .preparation-order-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--admin-border);
+  overflow-wrap: anywhere;
+}
+.shell .preparation-order-line small { display: block; }
+.shell .preparation-order-line input { width: 22px; height: 22px; margin: 0; }
+.shell .preparation-order-quantity { white-space: nowrap; font-variant-numeric: tabular-nums; }

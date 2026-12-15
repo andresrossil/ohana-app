@@ -154,3 +154,52 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.shell .production-confirm-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: min(90dvh, 850px);
+  overflow: hidden;
+}
+.shell .production-confirm-dialog > h2 { margin-block: 0 8px; }
+.shell .production-confirm-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+.shell .production-confirm-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 8px;
+  padding: 2px 4px 8px 2px;
+}
+.shell .production-confirm-form > .form-actions {
+  flex: none;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--admin-border);
+}
+.shell .production-consumption h3 { margin: 0 0 4px; }
+.shell .production-consumption-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, 100px);
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--admin-border);
+  overflow-wrap: anywhere;
+}
+.shell .production-consumption-row input { grid-area: 1 / 2; width: 100%; min-width: 0; padding: 4px 6px; }
+.shell .production-consumption-row details { grid-column: 1 / -1; }
+.shell .production-confirm-body .production-capture-feedback[role="group"] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.shell .production-confirm-body .production-capture-feedback[role="group"] button { min-width: 0; padding-inline: 4px; font-size: .85rem; }
+.shell .production-confirm-body .production-capture-totals { gap: 4px 10px; margin-block: 6px 0; padding: 6px 0; }

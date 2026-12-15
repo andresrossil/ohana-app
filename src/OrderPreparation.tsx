@@ -2,8 +2,7 @@ import { preparationComplete } from "./commercial-compact";
 import { usePreparationChecklist } from "./preparation-checklist";
 import { useEffect, useState } from "react";
 import { AppButton } from "./AppIcon";
-import { sales, salesTodayRange, salesWorklist } from "./commerce";
-import { supabase } from "./client";
+import { salesTodayRange, salesWorklist } from "./commerce";
 import { money, useOperation, type Row } from "./operations";
 import { deliveryZoneLabel } from "./delivery-address";
 import OrderPreparationDialog, { fulfillmentLabels } from "./OrderPreparationDialog";
@@ -21,19 +20,6 @@ function preparationLine(line: Row) {
   return { product, size: variantLabel({ ...line, name: size.join(" · ") }) };
 }
 
-function customerContacts(orders: Row[]) {
-  const contacts = new Map<string, { phone: string; address: string; numbers: string[] }>();
-  for (const order of orders) {
-    const phone = String(order.phone ?? "").trim();
-    const address = [order.address, order.department, deliveryZoneLabel(order.zone)].filter(Boolean).join(" · ");
-    const key = JSON.stringify([phone, address]);
-    const contact = contacts.get(key) ?? { phone, address, numbers: [] };
-    contact.numbers.push("#" + (order.invoice_number || order.number));
-    contacts.set(key, contact);
-  }
-  return [...contacts.entries()];
-}
-
 export default function OrderPreparation({ company, userId, initialPending=false }: { company: string; userId?: string; initialPending?: boolean }) {
   const state = useOperation(company, "sales");
   const { marks, mark } = usePreparationChecklist(JSON.stringify(["orders", userId, company]));
@@ -41,7 +27,6 @@ export default function OrderPreparation({ company, userId, initialPending=false
   const [filters, setFilters] = useState(()=>({...salesTodayRange(),...(initialPending?{from:"0001-01-01"}:{})}));
   const [applied, setApplied] = useState(filters);
   const [orders, setOrders] = useState<Row[]>([]);
-  const [listPrices, setListPrices] = useState(new Map<string, number>());
   const [view, setView] = useState<"products" | "customers">("products");
   const [pendingOnly, setPendingOnly] = useState(initialPending);
   const [selected, setSelected] = useState<string | null>(null);
@@ -53,41 +38,7 @@ export default function OrderPreparation({ company, userId, initialPending=false
     setOrders(result);
     setPrintSelection(previous => new Set(result.filter(order => previous.has(order.id)).map(order => order.id)));
     setApplied(range);
-    setListPrices(new Map());
-    const customerIds = [...new Set<string>(result.map((order) => order.customer_id).filter(Boolean))];
-    if (result.length === 0) return;
 
-    try {
-      const customerBatches = [];
-      for (let i = 0; i < customerIds.length; i += 100) {
-        customerBatches.push(supabase.from("business_partners").select("id,price_list_id")
-          .eq("company_id", company).eq("is_customer", true).in("id", customerIds.slice(i, i + 100)));
-      }
-      const [catalog, ...partners] = await Promise.all([sales(company), ...customerBatches]);
-      const listsByCustomer = new Map<string, string | null>();
-      for (const batch of partners) {
-        if (batch.error) throw batch.error;
-        for (const customer of batch.data) listsByCustomer.set(customer.id, customer.price_list_id);
-      }
-      const pricesByList = new Map<string, number>();
-      for (const entry of catalog.price_entries as Row[]) {
-        if (entry.price != null) {
-          pricesByList.set(JSON.stringify([entry.list_id, entry.variant_id, entry.currency]), Number(entry.price));
-        }
-      }
-      const prices = new Map<string, number>();
-      for (const order of result) {
-        if (order.customer_id && !listsByCustomer.has(order.customer_id)) continue;
-        const list = listsByCustomer.get(order.customer_id) ?? catalog.default_price_list;
-        for (const line of order.lines as Row[]) {
-          const price = pricesByList.get(JSON.stringify([list, line.variant_id, order.currency]));
-          if (price !== undefined) prices.set(lineKey(order, line), price);
-        }
-      }
-      setListPrices(prices);
-    } catch {
-      state.setError("No se pudieron consultar los precios de lista. Usa Actualizar para volver a intentarlo.");
-    }
   }
 
   useEffect(() => { void state.run(() => load(filters)); }, [company]);
@@ -212,63 +163,54 @@ export default function OrderPreparation({ company, userId, initialPending=false
           </tr>)}</tbody>
         </ResponsiveTable>
       </div> : sortedCustomers.map(([id, customer]) => (
-        <section key={id} className="preparation-customer">
-          <header className="preparation-customer-header">
-            <h2>{customer.name}</h2>
-            <div className="preparation-contacts">
-              {customerContacts(customer.orders).map(([key, contact], _, contacts) => (
-                <div className="preparation-contact" key={key}>
-                  {contacts.length > 1 && <strong>{contact.numbers.join(", ")}</strong>}
-                  <span><strong>Teléfono</strong> {contact.phone || "—"}</span>
-                  <span><strong>Dirección</strong> {contact.address || "—"}</span>
-                </div>
-              ))}
-            </div>
-          </header>
-          {customer.orders.map((order) => (
-            <section key={order.id} className="preparation-customer">
-              <header className="preparation-customer-header">
-                <div className="preparation-contact">
-                  <strong>Pedido #{order.invoice_number || order.number} · {money(order.total, order.currency)}</strong>
+        <div key={id} className="preparation-orders">
+          {customer.orders.map(order => (
+            <details key={order.id} open className="preparation-order-card">
+              <summary className="preparation-order-heading">
+                <strong>{customer.name}</strong>
+                <span>Pedido #{order.invoice_number || order.number}</span>
+                <strong>{money(order.total, order.currency)}</strong>
+              </summary>
+              <div className="preparation-order-body">
+                <div className="preparation-order-meta">
                   <span>{fulfillmentLabels[order.stage]}</span>
                   <time dateTime={order.confirmed_at}>{confirmationDate.format(new Date(order.confirmed_at))}</time>
                 </div>
-                <div className="preparation-contact">
+                <details className="preparation-order-delivery">
+                  <summary>Información de entrega</summary>
+                  <p><strong>Teléfono</strong> {order.phone || "—"}</p>
+                  <p><strong>Dirección</strong> {[order.address, order.department, deliveryZoneLabel(order.zone)].filter(Boolean).join(" · ") || "—"}</p>
+                </details>
+                <ul className="preparation-order-lines">
+                  {(order.lines as Row[]).map(line => {
+                    const item = preparationLine(line);
+                    const key = lineKey(order, line);
+                    const complete = preparationComplete(order.stage);
+                    return <li key={line.id}>
+                      <label className="preparation-order-line">
+                        <span><strong>{item.product}</strong>
+                          {item.size && <small>{item.size}</small>}
+                          {line.is_gift && <small>Regalo</small>}
+                        </span>
+                        <strong className="preparation-order-quantity">×{line.quantity}</strong>
+                        <input type="checkbox" aria-label={["Reunido:", item.product, item.size].filter(Boolean).join(" ")}
+                          checked={complete || marks.has(key)} disabled={complete}
+                          onChange={event => mark([key], event.target.checked)} />
+                      </label>
+                    </li>;
+                  })}
+                </ul>
+                <footer className="preparation-order-actions">
                   <AppButton className="secondary" iconKey="action.expand" onClick={() => setSelected(order.id)}>Ver pedido</AppButton>
                   {state.canWrite && ["invoiced", "preparing"].includes(order.stage) &&
                     <AppButton iconKey="action.confirm" disabled={state.busy} onClick={() => setFinishing(order.id)}>
                       Confirmar preparación
                     </AppButton>}
-                </div>
-              </header>
-              <div className="table-wrap">
-                <ResponsiveTable showAllMobileFields aria-label={`Productos del pedido ${order.invoice_number || order.number}`}>
-                  <thead><tr><th>Producto y variante</th><th>Cantidad</th><th>Precio unitario de lista</th><th>Preparación</th></tr></thead>
-                  <tbody>{(order.lines as Row[]).map((line) => {
-                    const item = preparationLine(line);
-                    const key = lineKey(order, line);
-                    const price = listPrices.get(key);
-                    const complete = preparationComplete(order.stage);
-                    const checked = complete || marks.has(key);
-                    const description = [item.product, item.size].filter(Boolean).join(" · ");
-                    return <tr key={line.id}>
-                      <td>{description}{line.is_gift ? " · Regalo" : ""}</td>
-                      <td data-sort-value={line.quantity}>{line.quantity}</td>
-                      <td data-sort-value={price}>{price === undefined ? "—" : money(price, order.currency)}</td>
-                      <td data-sort-value={checked ? 1 : 0}>
-                        <label className="preparation-check">
-                          <input type="checkbox" aria-label={"Reunido: " + description}
-                            checked={checked} disabled={complete} onChange={(event) => mark([key], event.target.checked)} />
-                          {checked ? "Reunido" : "Marcar reunido"}
-                        </label>
-                      </td>
-                    </tr>;
-                  })}</tbody>
-                </ResponsiveTable>
+                </footer>
               </div>
-            </section>
+            </details>
           ))}
-        </section>
+        </div>
       ))}
     </section>
     {selected && <OrderPreparationDialog company={company} orderId={selected} onClose={() => setSelected(null)} onSaved={() => load()} />}
