@@ -4,7 +4,7 @@ export default function MobileViewport() {
     const view = window.visualViewport,
       root = document.documentElement;
     let frame = 0;
-    const update = () => {
+    const update = (event?: Event) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const height = view?.height || window.innerHeight,
@@ -17,6 +17,8 @@ export default function MobileViewport() {
         );
         if (window.innerWidth > 760) return;
         const field = document.activeElement as HTMLElement | null;
+        // Keep preparation controls from pulling the page back during a swipe.
+        if (event?.type === "scroll" && field?.closest(".preparation-worklist")) return;
         if (
           field &&
           (/^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName) ||

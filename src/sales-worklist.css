@@ -340,7 +340,7 @@
   cursor: pointer;
   padding: 10px 12px;
   background: var(--company-primary);
-  color: var(--company-text);
+  color: var(--admin-button-text, #fff);
   overflow-wrap: anywhere;
 }
 .shell .preparation-order-heading > span { margin-inline: .6em; }
