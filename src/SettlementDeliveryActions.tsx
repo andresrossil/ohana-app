@@ -4,6 +4,8 @@ import { MessageCircle } from "lucide-react";
 import { AppButton } from "./AppIcon";
 import { supabase } from "./client";
 import { courierRead } from "./delivery-model";
+import { salesWorklist } from "./commerce";
+import { openSaleDocument } from "./SaleDocument";
 import type { Row } from "./operations";
 import { courierWhatsApp, deliveryMessage, deliveryMoney, deliveryTotals, settlementDelivery, type DeliveryEntry } from "./settlement-deliveries";
 
@@ -102,6 +104,17 @@ export default function SettlementDeliveryActions({ company, brand, draft, selec
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  function printLabels() {
+    if (disabled || preparing.current || !selected.length || !draft.courier_id) return;
+    setError("");
+    const orderIds = [...new Set(selected.map(invoice => invoice.order_id))];
+    const opened = openSaleDocument(
+      () => Promise.all(orderIds.map(order => salesWorklist(company, "detail", { order }))),
+      "labels",
+    );
+    if (!opened) setError("Permite las ventanas emergentes para abrir las etiquetas.");
+  }
+
   async function open(format: "print" | "whatsapp") {
     if (preparing.current || !selected.length || !draft.courier_id) return;
     setError("");
@@ -152,6 +165,7 @@ export default function SettlementDeliveryActions({ company, brand, draft, selec
   return <div className="settlement-delivery-tools" aria-busy={busy}>
     <div>
       <AppButton type="button" className="secondary" iconKey="action.print" disabled={blocked} onClick={() => void open("print")}>Imprimir entregas</AppButton>
+      <AppButton type="button" className="secondary" iconKey="action.print" disabled={blocked} onClick={printLabels}>Imprimir etiquetas</AppButton>
       <AppButton type="button" className="secondary" disabled={blocked} onClick={() => void open("whatsapp")}>
         <MessageCircle size={16} aria-hidden="true" /> Compartir por WhatsApp
       </AppButton>
