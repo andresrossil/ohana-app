@@ -798,7 +798,7 @@ function ProductionBatches({
                   </label>
                 </div>
               ) : null}
-              <div className={mode === "start" ? "compact-form-actions production-draft-actions" : "form-actions"}>
+              <div className={mode === "start" ? "compact-form-actions production-draft-actions" : mode === "curing_edit" ? "form-actions" : "production-confirm-actions"}>
                 {mode === "start" && <AppButton type="button" className="secondary" disabled={state.busy} onClick={close}>Cancelar</AppButton>}
                 <AppButton type="submit" disabled={state.busy}>
                   {mode === "finish"

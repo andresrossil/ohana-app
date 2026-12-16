@@ -17,8 +17,8 @@ export default function MobileViewport() {
         );
         if (window.innerWidth > 760) return;
         const field = document.activeElement as HTMLElement | null;
-        // Keep preparation controls from pulling the page back during a swipe.
-        if (event?.type === "scroll" && field?.closest(".preparation-worklist")) return;
+        // Keep worklist and production controls from pulling the page back during a swipe.
+        if (event?.type === "scroll" && field?.closest(".preparation-worklist, .production-confirm-body")) return;
         if (
           field &&
           (/^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName) ||
