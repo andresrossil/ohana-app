@@ -155,41 +155,45 @@
   overflow-wrap: anywhere;
 }
 
-.shell .production-confirm-dialog {
-  display: flex;
-  flex-direction: column;
+.shell .overlay > .modal.production-confirm-dialog {
+  --production-dialog-padding: 16px;
   box-sizing: border-box;
-  height: min(90dvh, 850px);
-  max-height: calc(var(--ohana-vh, 100dvh) - 24px);
-  overflow: hidden;
+  display: block;
+  height: auto;
+  max-height: min(85dvh, calc(var(--ohana-vh, 100dvh) - 24px));
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 64px 96px;
+  padding: 0 var(--production-dialog-padding);
 }
-.shell .production-confirm-dialog > h2 { margin-block: 0 8px; }
-.shell .production-confirm-dialog > .production-confirm-form {
-  flex: 1 1 0;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 0;
-  overflow: hidden;
+.shell .modal.production-confirm-dialog > h2 {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 12px 0 8px;
+  background: var(--admin-surface, white);
+}
+.shell .modal.production-confirm-dialog > .production-confirm-form {
+  display: block;
+  overflow: visible;
 }
 .shell .production-confirm-body {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  touch-action: pan-y;
   display: grid;
-  align-content: start;
   gap: 8px;
-  padding: 2px 4px 8px 2px;
+  padding: 2px 0 12px;
 }
 .shell .production-confirm-form > .production-confirm-actions {
-  position: static;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 0;
-  padding-top: 8px;
+  padding: 8px 0 max(8px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--admin-border);
+  background: var(--admin-surface, white);
 }
 .shell .production-consumption h3 { margin: 0 0 4px; }
 .shell .production-consumption-row {
