@@ -1,4 +1,3 @@
-import SearchSelect from "./SearchSelect";
 import ResponsiveTable from "./ResponsiveTable";
 import { SearchField } from "./PoolControls";
 import CatalogBadge from "./CatalogBadge";
@@ -7,12 +6,13 @@ import { orderedProducts } from "./product-view";
 import ProductImage from "./ProductImage";
 import VariantManager from "./VariantManager";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { uploadCatalogPhoto } from "./WebCategories";
 import ProductCreateForm from "./ProductCreateForm";
 import ProductionMenu from "./ProductionMenu";
 import type { ComponentProps, FormEvent } from "react";
 import { supabase as db } from "./client";
 import type { CatalogRow } from "./sheet-model";
-import CatalogFields from "./CatalogFields";
+import type CatalogFields from "./CatalogFields";
 import CatalogFilters, { originMatches } from "./CatalogFilters";
 import { identityPayload, matchesCatalog } from "./catalog-model";
 export default function ProductsCatalog({
@@ -127,35 +127,39 @@ export default function ProductsCatalog({
     saving.current = true;
     setBusy(true);
     setError("");
+    const uploaded: string[] = [];
+    let saved = false;
     try {
       const f = new FormData(e.currentTarget);
       const { classification: _, ...metadata } = identityPayload(f);
-      let photo = edit?.photo_path || null;
-      const file = f.get("photo");
-      let uploaded: string | null = null;
-      if (f.has("remove_photo")) photo = null;
-      if (file instanceof File && file.size) {
-        if (
-          file.size > 3145728 ||
-          !["image/png", "image/jpeg", "image/webp"].includes(file.type)
-        )
-          throw Error("La fotografía debe ser PNG, JPG o WebP de hasta 3 MB");
-        const image = await createImageBitmap(file);
-        image.close();
-        uploaded =
-          company +
-          "/" +
-          crypto.randomUUID() +
-          ({ "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" }[
-            file.type
-          ] || ".png");
-        const r = await db.storage
-          .from("catalog-images")
-          .upload(uploaded, file);
-        if (r.error) throw r.error;
-        photo = uploaded;
+      const categoryId = String(f.get("web_category_id") ?? "");
+      if (f.has("published")) {
+        const { data, error } = await db.from("web_categories").select("id")
+          .eq("company_id", company).eq("id", categoryId || "00000000-0000-0000-0000-000000000000").eq("active", true).maybeSingle();
+        if (error) throw error;
+        if (!data) throw Error("Selecciona una categoría web activa para publicar el producto.");
       }
+      const upload = async (file: FormDataEntryValue | null) => {
+        if (!(file instanceof File) || !file.size) return null;
+        const path = await uploadCatalogPhoto(company, file);
+        uploaded.push(path);
+        return path;
+      };
+      const photo = await upload(f.get("photo")) ?? (f.has("remove_photo") ? null : edit?.photo_path ?? null);
+      const removed = new Set(f.getAll("remove_web_gallery"));
+      const gallery: string[] = (edit?.web_gallery_paths ?? []).filter((path: string) => !removed.has(path));
+      for (const file of f.getAll("web_gallery")) {
+        const path = await upload(file);
+        if (path) gallery.push(path);
+      }
+      const commercial = Object.fromEntries([
+        "web_name", "web_summary", "web_ingredients", "web_benefits", "web_directions", "web_storage", "web_delivery",
+      ].map(field => [field, String(f.get(field) ?? "").trim() || null]));
       const payload = {
+        ...commercial,
+        web_category_id: categoryId || null,
+        web_display_order: f.get("web_display_order") === "" ? null : Number(f.get("web_display_order")),
+        web_gallery_paths: gallery,
         photo_path: photo,
         company_id: company,
         name: String(f.get("name")).trim(),
@@ -176,14 +180,12 @@ export default function ProductsCatalog({
             .eq("company_id", company)
             .eq("id", edit.id)
         : await db.from("products").insert(payload);
-      if (result.error) {
-        if (uploaded)
-          await db.storage.from("catalog-images").remove([uploaded]);
-        throw result.error;
-      }
+      if (result.error) throw result.error;
+      saved = true;
       setEdit(undefined);
       await onSaved();
     } catch (e: any) {
+      if (!saved && uploaded.length) await db.storage.from("catalog-images").remove(uploaded);
       setError(e.message);
     } finally {
       saving.current = false;
@@ -313,123 +315,9 @@ export default function ProductsCatalog({
           onClose={() => setVariantProduct(null)}
         />
       )}
-      {edit === null && canWrite && <ProductCreateForm company={company} origins={origins} units={units}
-        requestCodes={requestCodes} busy={busy} error={error} onSave={save} onClose={() => setEdit(undefined)} />}
-      {edit && (
-        <div className="overlay">
-          <section
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Editar producto"
-          >
-            <AppButton
-              className="close"
-              disabled={busy}
-              aria-label="Cerrar producto"
-              onClick={() => setEdit(undefined)}
-            >
-              ×
-            </AppButton>
-            <h2>Editar producto</h2>
-            <form onSubmit={save} aria-busy={busy}>
-              <label>
-                Nombre
-                <input
-                  name="name"
-                  maxLength={160}
-                  required
-                  defaultValue={edit?.name || ""}
-                />
-              </label>
-              <CatalogFields
-                company={company}
-                kind="product"
-                item={edit}
-                origins={origins}
-                requestCodes={requestCodes}
-              />
-              <label>
-                Unidad de medida (opcional)
-                <SearchSelect name="unit_id" defaultValue={edit?.unit_id || ""}>
-                  <option value="">Pendiente</option>
-                  {units
-                    .filter((u) => u.active || u.id === edit?.unit_id)
-                    .map((u) => (
-                      <option value={u.id} key={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                </SearchSelect>
-              </label>
-              <label>
-                Fotografía (PNG, JPG o WebP, hasta 3 MB)
-                <input
-                  name="photo"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                />
-              </label>
-              {edit?.photo_path && (
-                <label>
-                  <input name="remove_photo" type="checkbox" /> Quitar
-                  fotografía actual
-                </label>
-              )}
-              <label>
-                Descripción pública
-                <textarea
-                  name="description"
-                  defaultValue={edit?.description || ""}
-                />
-              </label>
-              <label>
-                <input
-                  name="published"
-                  type="checkbox"
-                  defaultChecked={edit?.published ?? false}
-                />{" "}
-                Publicar producto en tienda
-              </label>
-              <label>
-                Stock mínimo del producto
-                <input name="minimum_stock" type="number" min="0" step="any" required defaultValue={edit?.minimum_stock ?? 0} />
-                <small>Se compara con la suma disponible de sus variantes. Cero desactiva la sugerencia.</small>
-              </label>
-              <label className="check">
-                <input name="is_intermediate" type="checkbox" defaultChecked={edit?.is_intermediate ?? false} />
-                Producto intermedio
-              </label>
-              <label className="check">
-                <input name="available_for_sale" type="checkbox" defaultChecked={edit?.available_for_sale ?? true} />
-                Disponible para venta
-              </label>
-              <label>
-                Notas
-                <textarea name="notes" defaultValue={edit?.notes || ""} />
-              </label>
-              {edit && (
-                <label>
-                  Estado
-                  <SearchSelect name="active" defaultValue={String(edit.active)}>
-                    <option value="true">Activo</option>
-                    <option value="false">Archivado</option>
-                  </SearchSelect>
-                </label>
-              )}
-              {error && (
-                <p className="error" role="alert">
-                  <AppIcon name="status.error" />
-                  {error}
-                </p>
-              )}
-              <AppButton disabled={busy}>
-                {busy ? "Guardando…" : "Guardar producto"}
-              </AppButton>
-            </form>
-          </section>
-        </div>
-      )}
+      {edit !== undefined && canWrite && <ProductCreateForm company={company} origins={origins} units={units}
+        item={edit} requestCodes={requestCodes} busy={busy} error={error} onSave={save}
+        onClose={() => setEdit(undefined)} />}
     </>
   );
 }

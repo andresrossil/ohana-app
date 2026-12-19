@@ -62,6 +62,7 @@ const Funds = lazy(() => import("./Funds"));
 const PriceLists = lazy(() => import("./PriceLists"));
 const CourierSettlements = lazy(() => import("./CourierSettlements"));
 const MaterialCreateForm = lazy(() => import("./MaterialCreateForm"));
+const WebCategories = lazy(() => import("./WebCategories"));
 const StoreSettings = lazy(() => import("./StoreSettings"));
 const CountryCurrencySettings = lazy(() => import("./CountryCurrencySettings"));
 type Tab = "raw_materials" | "suppliers" | "presentations" | "units";
@@ -897,6 +898,7 @@ function App() {
                       ["structure", "Corporaciones y accesos"],
                       ...(platformAccess ? [["countries", "Países y monedas"]] : []),
                       ["store", "Tienda y ventas"],
+                      ["web-categories", "Categorías web"],
                       ["origins", "Orígenes"],
                       ["presentations", "Presentaciones"],
                       ["units", "Unidades"],
@@ -962,6 +964,7 @@ function App() {
                   {configView === "users" && activeCompany?.manage && <UserSettings key={company} company={company} onDirty={setSettingsDirty} />}
                   {configView === "margin" && activeCompany?.manage && <MarginSettings key={company} company={company} onDirty={setSettingsDirty} />}
                   {configView === "countries" && platformAccess && <CountryCurrencySettings onDirty={setSettingsDirty} />}
+                  {configView === "web-categories" && activeCompany?.manage && <WebCategories key={company} company={company} onDirty={setSettingsDirty} />}
                   {configView === "store" && activeCompany?.manage && (
                     <StoreSettings
                       key={company}
