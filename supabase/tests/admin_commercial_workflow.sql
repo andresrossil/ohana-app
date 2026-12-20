@@ -274,7 +274,7 @@ begin
     where company_id=c and customer_snapshot->>'name'='Store Fixture';
   select id into strict variant from public.product_variants where company_id=c;
   system_id := (public.sales(c,'create',gen_random_uuid(),
-    jsonb_build_object('draft',true,'customer_id',web_order.customer_id,'payment','cash','delivery','pickup',
+    jsonb_build_object('customer_id',web_order.customer_id,'payment','cash','delivery','pickup',
       'delivery_info',jsonb_build_object('kind','pickup'),
       'items',jsonb_build_array(jsonb_build_object('variant',variant,'quantity',1,'unit_price',20))))->>'id')::uuid;
   select * into strict system_order from public.sales_orders where id=system_id;
