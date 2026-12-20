@@ -9,10 +9,16 @@ values('25000000-0000-0000-0000-000000000001','15000000-0000-0000-0000-000000000
 insert into public.companies(id,name,corporation_id)
 values('35000000-0000-0000-0000-000000000001','Fixture','25000000-0000-0000-0000-000000000001'),
 ('35000000-0000-0000-0000-000000000002','Other','25000000-0000-0000-0000-000000000002');
-insert into public.products(id,company_id,name,sku,published)
-values('45000000-0000-0000-0000-000000000001','35000000-0000-0000-0000-000000000001','Test product','P0001',true);
+insert into public.web_categories(id,company_id,name,slug,active)
+values('35000000-0000-4000-8000-000000000088','35000000-0000-0000-0000-000000000001','QA catalog','qa-catalog',true);
+insert into public.products(id,company_id,name,sku,published,web_category_id)
+values('45000000-0000-0000-0000-000000000001','35000000-0000-0000-0000-000000000001','Test product','P0001',false,'35000000-0000-4000-8000-000000000088');
 insert into public.business_partners(id,company_id,name,is_courier,courier_tariff_mode)
 values('55000000-0000-0000-0000-000000000001','35000000-0000-0000-0000-000000000001','Synthetic courier',true,'general');
+insert into public.purchase_funds(company_id,id,fund_key,fund_name,currency)
+values('35000000-0000-0000-0000-000000000001','35000000-0000-4000-8000-000000000099','materials','QA materials','GTQ');
+update public.material_types set purchase_fund_id='35000000-0000-4000-8000-000000000099'
+where company_id='35000000-0000-0000-0000-000000000001' and key='Materia prima';
 select set_config('request.jwt.claim.sub','15000000-0000-0000-0000-000000000001',true);
 do $$
 declare c uuid:='35000000-0000-0000-0000-000000000001'; v uuid; result jsonb; u uuid; m uuid; f uuid; p uuid;
@@ -25,9 +31,10 @@ begin
   end if;
   insert into public.price_list_entries(company_id,list_id,variant_id,price,currency)
     select c,id,v,20,'GTQ' from public.price_lists where company_id=c and is_base;
+  update public.products set published=true where id='45000000-0000-0000-0000-000000000001';
   insert into public.units(company_id,name,symbol,dimension,base_factor)
     values(c,'Gramo de prueba','g','mass',1) returning id into u;
-  insert into public.raw_materials(company_id,name,unit_id) values(c,'Synthetic material',u) returning id into m;
+  insert into public.raw_materials(company_id,name,unit_id,classification) values(c,'Synthetic material',u,'Materia prima') returning id into m;
   insert into public.presentations(company_id,raw_material_id,unit_id,name,quantity)
     values(c,m,u,'Synthetic quote',100) returning id into p;
   insert into public.price_history(company_id,presentation_id,amount,currency,effective_on) values(c,p,20,'GTQ',current_date);
@@ -238,27 +245,46 @@ begin
   end if;
 end $$;
 select public.store_settings('35000000-0000-0000-0000-000000000001','{"published":true,"pickup":true,"delivery":true}');
-set local role anon;
+-- Exercise the shared order creation path while preserving the storefront grants.
+reset role;
 select set_config('request.jwt.claim.sub','',true);
 do $$
 declare c uuid:='35000000-0000-0000-0000-000000000001'; v uuid; result jsonb; key uuid:=gen_random_uuid(); payload jsonb;
 begin
-  v:=(public.storefront(c)#>>'{products,0,variants,0,id}')::uuid;
+  select id into strict v from public.product_variants where company_id=c;
   if v is null then raise exception 'Tienda de prueba sin variante';end if;
   payload:=jsonb_build_object('customer',jsonb_build_object('name','Store Fixture','phone','+50255551239'),
     'payment','cash','delivery','pickup','delivery_info',jsonb_build_object('kind','pickup'),'discount',jsonb_build_object('mode','amount','value',0),'items',jsonb_build_array(jsonb_build_object('variant',v,'quantity',1)));
-  result:=public.checkout(c,key,payload);
-  if result->>'id' is null or (result->>'total')::numeric<>20 or public.checkout(c,key,payload)<>result then
+  result:=access_private.place_order(c,key,payload,false);
+  if result->>'id' is null or result->>'commercial_order_number' is null or (result->>'total')::numeric<>20 or access_private.place_order(c,key,payload,false)<>result then
     raise exception 'Regresión de checkout';
   end if;
 end $$;
 reset role;
 select set_config('request.jwt.claim.sub','15000000-0000-0000-0000-000000000001',true);
 do $$
+declare
+  c uuid := '35000000-0000-0000-0000-000000000001';
+  web_order public.sales_orders%rowtype;
+  system_order public.sales_orders%rowtype;
+  variant uuid;
+  system_id uuid;
 begin
+  select * into strict web_order from public.sales_orders
+    where company_id=c and customer_snapshot->>'name'='Store Fixture';
+  select id into strict variant from public.product_variants where company_id=c;
+  system_id := (public.sales(c,'create',gen_random_uuid(),
+    jsonb_build_object('draft',true,'customer_id',web_order.customer_id,'payment','cash','delivery','pickup',
+      'delivery_info',jsonb_build_object('kind','pickup'),
+      'items',jsonb_build_array(jsonb_build_object('variant',variant,'quantity',1,'unit_price',20))))->>'id')::uuid;
+  select * into strict system_order from public.sales_orders where id=system_id;
+  if web_order.customer_sequence<>1 or system_order.customer_sequence<>2
+    or system_order.commercial_order_source<>'Sistema' or system_order.invoice_number is not null then
+    raise exception 'Sistema y Web no comparten el correlativo de pedidos';
+  end if;
   if not exists(select 1 from public.sales_orders o join public.order_lines l on l.company_id=o.company_id and l.order_id=o.id
-      where o.customer_snapshot->>'name'='Store Fixture' and o.fulfillment_stage='invoiced' and l.reserved_quantity=1) then
-    raise exception 'Checkout perdió su reserva';
+      where o.customer_snapshot->>'name'='Store Fixture' and o.fulfillment_stage='draft' and o.invoice_number is null and o.commercial_order_source='Web' and o.commercial_order_number is not null and l.reserved_quantity=0) then
+    raise exception 'El pedido web asignó factura o reservó inventario antes de confirmarse';
   end if;
   if exists(select 1 from jsonb_array_elements(public.pending_order_shortages('35000000-0000-0000-0000-000000000001')) r
     cross join lateral jsonb_array_elements(r->'orders') o where o->>'customer'='Store Fixture') then

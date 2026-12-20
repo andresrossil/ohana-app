@@ -1,3 +1,4 @@
+import { commercialOrderNumber } from "./sales-document-numbers";
 import { adminDate } from "./admin-presentation";
 import ResponsiveTable from "./ResponsiveTable";
 import { Fragment, useState } from "react";
@@ -39,9 +40,9 @@ export default function PendingOrderShortages({rows,failed,stock,onOpen,embedded
   </div>;
  };
  const related=(row:Row)=><ul className="shortage-orders">{row.orders.map((order:Row)=><li key={order.id}>
-   <div><strong>Pedido #{order.number}</strong><small>{order.customer||"Cliente sin nombre"} · {adminDate(order.created_at)}</small></div>
+   <div><strong>Pedido #{commercialOrderNumber(order)}</strong><small>{order.customer||"Cliente sin nombre"} · {adminDate(order.created_at)}</small></div>
    <span>{n(order.quantity)} {row.unit}</span>
-   <AppButton className="icon-only secondary" aria-label={`Abrir pedido #${order.number}`} title={`Abrir pedido #${order.number}`}
+   <AppButton className="icon-only secondary" aria-label={`Abrir pedido #${commercialOrderNumber(order)}`} title={`Abrir pedido #${commercialOrderNumber(order)}`}
      onClick={()=>onOpen(order.id)}><ExternalLink size={16} aria-hidden="true"/></AppButton>
  </li>)}</ul>;
  const lotSummary=(row:Row)=>{
