@@ -1,3 +1,4 @@
+import { commercialOrderNumber, commercialOrderSource, salesDocumentNumber } from "./sales-document-numbers";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Clock3, CreditCard, Download, Globe2, MapPin, MessageSquareText, Phone, Printer, Truck, UserRound } from "lucide-react";
@@ -28,11 +29,11 @@ const grams = new Intl.NumberFormat("es-GT", { maximumFractionDigits: 8 });
 const productOrder = new Intl.Collator("es-GT", { sensitivity: "base", numeric: true });
 
 export function saleDocumentLine(line: Row) {
-  const [, ...size] = String(line.description ?? "").split(" · ");
+  const [, ...size] = String(line.description ?? "").split(" � ");
   const range = line.weight_min != null && line.weight_max != null
-    ? `${grams.format(Number(line.weight_min))}–${grams.format(Number(line.weight_max))} g`
+    ? `${grams.format(Number(line.weight_min))}-${grams.format(Number(line.weight_max))} g`
     : "";
-  return { product: saleDocumentProductName(line), size: [size.join(" · "), range].filter(Boolean).join(" · ") || "—" };
+  return { product: saleDocumentProductName(line), size: [size.join(" � "), range].filter(Boolean).join(" � ") || "-" };
 }
 
 function ShippingLabelContent({ data, logo }: { data: Row; logo: React.ReactNode }) {
@@ -41,20 +42,20 @@ function ShippingLabelContent({ data, logo }: { data: Row; logo: React.ReactNode
   const customer = order.customer_snapshot ?? {};
   const deliveryKind = delivery.kind ?? (order.delivery === "pickup" ? "pickup" : "own");
   const address = [delivery.address || customer.address, deliveryZoneLabel(delivery.zone), delivery.department]
-    .filter(Boolean).join(" · ");
+    .filter(Boolean).join(" � ");
   const amountToCollect = ["cancelled", "expired"].includes(order.status) || order.payment === "transfer"
     ? money(0, order.currency)
-    : order.fulfillment_stage === "draft" ? "Pendiente de confirmación"
+    : order.fulfillment_stage === "draft" ? "Pendiente de confirmaci�n"
     : money(data.summary?.balance, order.currency);
   return <>
           <header className="shipping-label-header">
             <div className="document-brand">{logo}</div>
-            <div className="shipping-label-guide"><span className="label-visually-hidden">Guía de envío</span><strong>{delivery.guide || "Sin guía"}</strong></div>
+            <div className="shipping-label-guide"><span className="label-visually-hidden">Gu�a de env�o</span><strong>{delivery.guide || "Sin gu�a"}</strong></div>
           </header>
           <dl className="shipping-label-fields">
-            <div className="shipping-label-client"><dt className="label-visually-hidden">Cliente</dt><dd>{customer.name || "—"}</dd></div>
-            <div className="shipping-label-phone"><dt className="label-visually-hidden">Teléfono</dt><dd>{data.labelPhone || customer.phone?.trim() || "—"}</dd></div>
-            <div className="shipping-label-address"><dt className="label-visually-hidden">Dirección</dt><dd>{deliveryKind === "pickup" ? "Recoger pedido" : address || "—"}</dd></div>
+            <div className="shipping-label-client"><dt className="label-visually-hidden">Cliente</dt><dd>{customer.name || "-"}</dd></div>
+            <div className="shipping-label-phone"><dt className="label-visually-hidden">Tel�fono</dt><dd>{data.labelPhone || customer.phone?.trim() || "-"}</dd></div>
+            <div className="shipping-label-address"><dt className="label-visually-hidden">Direcci�n</dt><dd>{deliveryKind === "pickup" ? "Recoger pedido" : address || "-"}</dd></div>
             <div className="shipping-label-amount"><dt>Monto a cobrar</dt><dd>{amountToCollect}</dd></div>
           </dl>
   </>;
@@ -121,7 +122,7 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
   preview.opener = null;
   const doc = preview.document;
   doc.documentElement.lang = "es";
-  const title = format === "labels" ? "Etiquetas de envío" : format === "label" ? "Etiqueta de envío" : "Pedido";
+  const title = format === "labels" ? "Etiquetas de env�o" : format === "label" ? "Etiqueta de env�o" : "Pedido";
   doc.title = title;
   const viewport = doc.createElement("meta");
   viewport.name = "viewport";
@@ -152,16 +153,16 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
     if (format === "label") [data] = await withCurrentLabelPhones([data]);
     const details = await saleDocumentDetails(data, format);
     if (preview.closed) return;
-    doc.title = `${title} · #${data.order.invoice_number || data.order.number}`;
+    doc.title = `${title} � #${salesDocumentNumber(data.order)}`;
     root.render(<SaleDocument {...details} onPrint={() => preview.print()} />);
   };
   if (typeof source === "function") {
-    root.render(<p className="print-controls" role="status">Cargando documento…</p>);
+    root.render(<p className="print-controls" role="status">Cargando documento.</p>);
     void source().then(show).catch(() => {
       if (!preview.closed) root.render(<p className="print-controls" role="alert">No se pudo cargar el documento. Cierra esta ventana y vuelve a intentarlo.</p>);
     });
   } else {
-    root.render(<p className="print-controls" role="status">Cargando documento…</p>);
+    root.render(<p className="print-controls" role="status">Cargando documento.</p>);
     void show(source);
   }
   preview.addEventListener("pagehide", () => root.unmount(), { once: true });
@@ -201,7 +202,7 @@ function DocumentContactFooter({ brand }: { brand: Row }) {
   return <footer className="document-contact-footer" aria-label="Contacto de la empresa" style={{ color: brand.primary || "#735047" }}>
     <div className="document-contact-list">
       {contacts.map(({ platform, value }, index) => <span className="document-contact-item" key={platform}>
-        {index > 0 && <span className="document-contact-separator" aria-hidden="true">·</span>}
+        {index > 0 && <span className="document-contact-separator" aria-hidden="true">�</span>}
         <DocumentContactIcon platform={platform} />
         <span>{value}</span>
       </span>)}
@@ -251,10 +252,10 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
   const subtotal = roundMoney(lines.reduce((sum, line) => sum + saleLineTotals(line).gross, 0));
   const discount = saleDiscountAmount({ ...order, lines });
   const deliveryKind = delivery.kind ?? (order.delivery === "pickup" ? "pickup" : "own");
-  const deliveryLabel = deliveryKind === "courier" ? "Mensajería" : deliveryKind === "own" ? "Entrega propia" : "Recoger pedido";
+  const deliveryLabel = deliveryKind === "courier" ? "Mensajer�a" : deliveryKind === "own" ? "Entrega propia" : "Recoger pedido";
   const destination = delivery;
   const address = [destination.address || customer.address, deliveryZoneLabel(destination.zone), destination.department]
-    .filter(Boolean).join(" · ");
+    .filter(Boolean).join(" � ");
   const isLabel = format === "label";
   const documentLogo = logo ? (
     <img src={logo} alt={brand?.name ?? "Logo de empresa"} onLoad={() => setLoadingLogo(false)}
@@ -286,11 +287,11 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
         }
       }
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-      if (!blob) throw new Error("No se generó la imagen");
+      if (!blob) throw new Error("No se gener� la imagen");
       const url = URL.createObjectURL(blob);
       const link = documentNode.ownerDocument.createElement("a");
       link.href = url;
-      link.download = `${isLabel ? "Etiqueta" : isDraft ? "Pedido" : "Factura"}-${(order.invoice_number || String(order.number).padStart(6, "0"))}.png`;
+      link.download = `${isLabel ? "Etiqueta" : isDraft ? "Pedido" : "Factura"}-${(salesDocumentNumber(order, true))}.png`;
       documentNode.ownerDocument.body.append(link);
       link.click();
       link.remove();
@@ -307,7 +308,7 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
       <div className="print-controls">
         {onPrint && <button type="button" disabled={loadingLogo || exporting} onClick={onPrint}><Printer size={16} aria-hidden="true" /> Imprimir / guardar PDF</button>}
         <button type="button" disabled={loadingLogo || exporting} onClick={downloadImage}>
-          <Download size={16} aria-hidden="true" /> {exporting ? "Preparando imagen…" : "Guardar imagen PNG"}
+          <Download size={16} aria-hidden="true" /> {exporting ? "Preparando imagen." : "Guardar imagen PNG"}
         </button>
         {customerWarning && <p role="status">{customerWarning}</p>}
         {exportError && <p role="alert">{exportError}</p>}
@@ -319,21 +320,23 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
         <header className="document-heading">
           <div className="document-brand">{documentLogo}</div>
           <div className="document-title"><h1>{isDraft ? "Pedido" : "Factura"}</h1>
-            {isDraft && !closed && <span className="document-state">Pendiente de confirmación</span>}
+            {isDraft && !closed && <span className="document-state">Pendiente de confirmaci�n</span>}
             {closed && <span className="document-state">{order.status === "cancelled" ? "Cancelado" : "Vencido"}</span>}
           </div>
-          <div className="document-number"><strong>No. {(order.invoice_number || String(order.number).padStart(6, "0"))}</strong><br />Fecha: {documentDate.format(new Date(order.created_at))}</div>
+          <div className="document-number"><strong>Pedido #{commercialOrderNumber(order, true)}</strong>
+            {!isDraft && order.invoice_number && <><br />Factura #{order.invoice_number}</>}
+            <br />Origen: {commercialOrderSource(order)}<br />Fecha: {documentDate.format(new Date(order.created_at))}</div>
         </header>
 
         <div className="document-pair">
           <section className="document-card">
             <h2><UserRound aria-hidden="true" /> Cliente</h2>
-            <p>{customer.name || "—"}</p>
+            <p>{customer.name || "-"}</p>
             {customer.phone && <p><Phone aria-hidden="true" /> {customer.phone}</p>}
           </section>
           <section className="document-card">
             <h2><Truck aria-hidden="true" /> Entrega</h2>
-            <p>{[deliveryLabel, delivery.courier_snapshot?.name].filter(Boolean).join(" · ")}</p>
+            <p>{[deliveryLabel, delivery.courier_snapshot?.name].filter(Boolean).join(" � ")}</p>
             {deliveryKind !== "pickup" && address && <p><MapPin aria-hidden="true" /> {address}</p>}
             {schedule && <p className="document-delivery-schedule"><Clock3 aria-hidden="true" /><span><strong>Horario estimado:</strong> {schedule}</span></p>}
             {deliveryInstructions && <p className="document-delivery-instructions"><MessageSquareText aria-hidden="true" /><span><strong>Indicaciones de entrega:</strong> {deliveryInstructions}</span></p>}
@@ -349,7 +352,7 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
                 <td>{product}{line.is_gift && <small>Regalo</small>}</td>
                 <td>{line.quantity}</td>
                 <td>{money(line.unit_price, currency)}</td>
-                {discount > 0 && <td>{amounts.discount > 0 ? money(amounts.discount, currency) : "—"}</td>}
+                {discount > 0 && <td>{amounts.discount > 0 ? money(amounts.discount, currency) : "-"}</td>}
                 <td>{money(amounts.gross, currency)}</td>
               </tr>;
             })}
@@ -359,18 +362,18 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
         <div className="document-pair document-closing">
           <section className="document-card">
             <h2><CreditCard aria-hidden="true" /> Forma de pago</h2>
-            <p>{paymentMethods.find((method) => method.value === order.payment)?.label ?? "—"}</p>
+            <p>{paymentMethods.find((method) => method.value === order.payment)?.label ?? "-"}</p>
           </section>
           <dl className="document-totals">
             <div><dt>Subtotal</dt><dd>{money(subtotal, currency)}</dd></div>
-            {discount > 0 && <div className="document-discount"><dt>Descuento total</dt><dd>− {money(discount, currency)}</dd></div>}
-            {Number(order.shipping) > 0 && <div><dt>Envío</dt><dd>{money(order.shipping, currency)}</dd></div>}
+            {discount > 0 && <div className="document-discount"><dt>Descuento total</dt><dd>- {money(discount, currency)}</dd></div>}
+            {Number(order.shipping) > 0 && <div><dt>Env�o</dt><dd>{money(order.shipping, currency)}</dd></div>}
             <div className="document-total"><dt>{closed ? "Total del documento" : "Total a pagar"}</dt><dd>{money(order.total, currency)}</dd></div>
           </dl>
         </div>
         {closed ? (
           <p className="document-note">{order.status === "cancelled" ? "Pedido cancelado." : "Pedido vencido."}</p>
-        ) : <p className="document-note">{isDraft ? "Este documento es un resumen de pedido pendiente de confirmación. Gracias por elegir OHANA." : "Gracias por elegir OHANA."}</p>}
+        ) : <p className="document-note">{isDraft ? "Este documento es un resumen de pedido pendiente de confirmaci�n. Gracias por elegir OHANA." : "Gracias por elegir OHANA."}</p>}
         <DocumentContactFooter brand={brand ?? {}} />
         </>}
       </article>
@@ -400,7 +403,7 @@ function ShippingLabelBatch({ orders, onPrint }: { orders: Row[]; onPrint: () =>
     return () => { active = false; };
   }, [brand?.logo_path]);
 
-  if (!orders.length) return <p className="print-controls" role="status">No hay pedidos confirmados pendientes de envío para esta fecha.</p>;
+  if (!orders.length) return <p className="print-controls" role="status">No hay pedidos confirmados pendientes de env�o para esta fecha.</p>;
   const rows = Array.from({ length: Math.ceil(orders.length / 2) }, (_, row) => orders.slice(row * 2, row * 2 + 2));
   return <>
     <div className="print-controls"><button type="button" onClick={onPrint} disabled={!ready}>

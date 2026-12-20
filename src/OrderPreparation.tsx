@@ -1,3 +1,4 @@
+import { commercialOrderNumber, commercialOrderSource } from "./sales-document-numbers";
 import { preparationComplete } from "./commercial-compact";
 import { usePreparationChecklist } from "./preparation-checklist";
 import { useEffect, useState } from "react";
@@ -16,8 +17,8 @@ const confirmationDate = new Intl.DateTimeFormat("es-GT", {
   timeZone: "America/Guatemala", dateStyle: "short", timeStyle: "short",
 });
 function preparationLine(line: Row) {
-  const [product, ...size] = String(line.description ?? "").split(" · ");
-  return { product, size: variantLabel({ ...line, name: size.join(" · ") }) };
+  const [product, ...size] = String(line.description ?? "").split(" � ");
+  return { product, size: variantLabel({ ...line, name: size.join(" � ") }) };
 }
 
 export default function OrderPreparation({ company, userId, initialPending=false }: { company: string; userId?: string; initialPending?: boolean }) {
@@ -76,8 +77,8 @@ export default function OrderPreparation({ company, userId, initialPending=false
   return <>
     <section className="intro">
       <div>
-        <h1>Preparación de pedidos</h1>
-        <p>Reúne los productos y luego separa las unidades de cada pedido.</p>
+        <h1>Preparaci�n de pedidos</h1>
+        <p>Re�ne los productos y luego separa las unidades de cada pedido.</p>
       </div>
       <AppButton className="secondary" disabled={state.busy} onClick={() => state.run(() => load())}>Actualizar</AppButton>
     </section>
@@ -100,7 +101,7 @@ export default function OrderPreparation({ company, userId, initialPending=false
           }}>Hoy</AppButton>
         </div>
       </form>
-      <div className="toolbar" aria-label="Vistas de preparación">
+      <div className="toolbar" aria-label="Vistas de preparaci�n">
         <AppButton className="secondary" iconKey="module.products" aria-pressed={view === "products"}
           onClick={() => setView("products")}>Por producto y variante</AppButton>
         <AppButton className="secondary" iconKey="module.customers" aria-pressed={view === "customers"}
@@ -112,13 +113,13 @@ export default function OrderPreparation({ company, userId, initialPending=false
         <AppButton type="button" className="secondary" iconKey="action.print" disabled={state.busy || !printIds.length}
           onClick={() => {
             if (!openInvoiceSelection(company, printIds)) {
-              state.setError("Permite las ventanas emergentes para abrir la vista de impresión.");
+              state.setError("Permite las ventanas emergentes para abrir la vista de impresi�n.");
             }
           }}>Imprimir</AppButton>
         <span>{visibleCount} {visibleCount === 1 ? "pedido" : "pedidos"}</span>
       </div>
       {visibleCount > 0 && <details className="preparation-print-selection">
-        <summary>Selección para imprimir · {printIds.length} de {visibleCount}</summary>
+        <summary>Selecci�n para imprimir � {printIds.length} de {visibleCount}</summary>
         <label className="preparation-check">
           <input type="checkbox" checked={printIds.length === visibleCount}
             ref={node => { if (node) node.indeterminate = printIds.length > 0 && printIds.length < visibleCount; }}
@@ -139,21 +140,21 @@ export default function OrderPreparation({ company, userId, initialPending=false
             <label className="preparation-check">
               <input type="checkbox" checked={printSelection.has(order.id)}
                 onChange={event => toggleInvoice(order.id, event.target.checked)} />
-              Factura #{order.invoice_number || order.number} · {order.customer_name}
+              Pedido #{commercialOrderNumber(order)}{order.invoice_number ? ` · Factura #${order.invoice_number}` : ""} � {order.customer_name}
             </label>
           </li>)}
         </ul>
       </details>}
       {visibleCount === 0 ? <p className="empty" role="status">
-        {state.busy ? "Consultando pedidos…" : showPendingOnly ? "No hay pedidos pendientes de preparar para esas fechas." : "No hay pedidos confirmados para esas fechas."}
+        {state.busy ? "Consultando pedidos." : showPendingOnly ? "No hay pedidos pendientes de preparar para esas fechas." : "No hay pedidos confirmados para esas fechas."}
       </p> : view === "products" ? <div className="table-wrap">
         <ResponsiveTable showAllMobileFields>
-          <thead><tr><th>Producto</th><th>Variante</th><th>Unidades a reunir</th><th>Preparación</th></tr></thead>
+          <thead><tr><th>Producto</th><th>Variante</th><th>Unidades a reunir</th><th>Preparaci�n</th></tr></thead>
           <tbody>{sortedProducts.map(([id, item]) => <tr key={id}>
             <td>{item.product}</td><td>{item.size}</td><td>{item.quantity}</td>
             <td data-sort-value={item.lines.every((key) => marks.has(key)) ? 1 : 0}>
               <label className="preparation-check">
-                <input type="checkbox" aria-label={"Reunido: " + item.product + " · " + item.size}
+                <input type="checkbox" aria-label={"Reunido: " + item.product + " � " + item.size}
                   checked={item.lines.every((key) => marks.has(key))}
                   ref={(node) => { if (node) node.indeterminate = item.lines.some((key) => marks.has(key)) && !node.checked; }}
                   onChange={(event) => mark(item.lines, event.target.checked)} />
@@ -168,7 +169,7 @@ export default function OrderPreparation({ company, userId, initialPending=false
             <details key={order.id} open className="preparation-order-card">
               <summary className="preparation-order-heading">
                 <strong>{customer.name}</strong>
-                <span>Pedido #{order.invoice_number || order.number}</span>
+                <span>Pedido #{commercialOrderNumber(order)} · {commercialOrderSource(order)}</span>
                 <strong>{money(order.total, order.currency)}</strong>
               </summary>
               <div className="preparation-order-body">
@@ -177,9 +178,9 @@ export default function OrderPreparation({ company, userId, initialPending=false
                   <time dateTime={order.confirmed_at}>{confirmationDate.format(new Date(order.confirmed_at))}</time>
                 </div>
                 <details className="preparation-order-delivery">
-                  <summary>Información de entrega</summary>
-                  <p><strong>Teléfono</strong> {order.phone || "—"}</p>
-                  <p><strong>Dirección</strong> {[order.address, order.department, deliveryZoneLabel(order.zone)].filter(Boolean).join(" · ") || "—"}</p>
+                  <summary>Informaci�n de entrega</summary>
+                  <p><strong>Tel�fono</strong> {order.phone || "-"}</p>
+                  <p><strong>Direcci�n</strong> {[order.address, order.department, deliveryZoneLabel(order.zone)].filter(Boolean).join(" � ") || "-"}</p>
                 </details>
                 <ul className="preparation-order-lines">
                   {(order.lines as Row[]).map(line => {
@@ -192,7 +193,7 @@ export default function OrderPreparation({ company, userId, initialPending=false
                           {item.size && <small>{item.size}</small>}
                           {line.is_gift && <small>Regalo</small>}
                         </span>
-                        <strong className="preparation-order-quantity">×{line.quantity}</strong>
+                        <strong className="preparation-order-quantity">�{line.quantity}</strong>
                         <input type="checkbox" aria-label={["Reunido:", item.product, item.size].filter(Boolean).join(" ")}
                           checked={complete || marks.has(key)} disabled={complete}
                           onChange={event => mark([key], event.target.checked)} />
@@ -204,7 +205,7 @@ export default function OrderPreparation({ company, userId, initialPending=false
                   <AppButton className="secondary" iconKey="action.expand" onClick={() => setSelected(order.id)}>Ver pedido</AppButton>
                   {state.canWrite && ["invoiced", "preparing"].includes(order.stage) &&
                     <AppButton iconKey="action.confirm" disabled={state.busy} onClick={() => setFinishing(order.id)}>
-                      Confirmar preparación
+                      Confirmar preparaci�n
                     </AppButton>}
                 </footer>
               </div>

@@ -1,3 +1,4 @@
+import { commercialOrderNumber, commercialOrderSource, salesDocumentNumber } from "./sales-document-numbers";
 import type { SalesMonthRange } from "./dashboard-sales-model";
 import { adminDate, adminMoney as money } from "./admin-presentation";
 import { OrderShortageMetrics } from "./OrderShortageMetrics";
@@ -60,7 +61,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
       const matches: Row[] = [];
       for (let offset = 0; ; offset += pageSize) {
         matches.push(...result.orders.filter((order: Row) =>
-          [order.customer_snapshot?.name, order.number, order.invoice_number].some(value => searchKey(value).includes(key))));
+          [order.customer_snapshot?.name, order.number, order.commercial_order_number, order.invoice_number].some(value => searchKey(value).includes(key))));
         if (!result.has_more || matches.length > start + pageSize) break;
         result = await salesWorklist(company, "invoice_headers", { ...next, offset: offset + pageSize });
       }
@@ -89,7 +90,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
     const opened = format === "invoice" ? openInvoiceSelection(company, [orderId])
       : openSaleDocument(() => salesWorklist(company, "detail", { order: orderId }), format);
     if (!opened) {
-      state.setError("Permite las ventanas emergentes para abrir la vista de impresión.");
+      state.setError("Permite las ventanas emergentes para abrir la vista de impresi�n.");
     }
   }
 
@@ -123,7 +124,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
     ? `Hasta ${adminDate(applied.to)}`
     : applied.from === applied.to
       ? adminDate(applied.to)
-      : `${adminDate(applied.from)} – ${adminDate(applied.to)}`;
+      : `${adminDate(applied.from)} - ${adminDate(applied.to)}`;
   const activeStatus = ["", "draft", "invoices", "closed"].includes(applied.status)
     ? ""
     : applied.status === "to_prepare" ? "Por preparar"
@@ -133,15 +134,15 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
     dateSummary,
     customers.find(client => client.id === applied.customer)?.name,
     activeStatus,
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(" � ");
 
   return <div className="sales-worklist">
     <div className="sales-worklist-sticky">
       <section className="sales-worklist-header">
         <h1>Ventas y pedidos</h1>
         {state.canWrite && <AppButton iconKey="action.add" aria-label="Nuevo pedido" onClick={() => setEditor(null)}>Nuevo<span className="sales-new-order-suffix"> pedido</span></AppButton>}
-        <AppButton className="secondary catalog-icon-button" iconKey="action.print" aria-label="Imprimir etiquetas del día"
-          title="Imprimir etiquetas del día" onClick={() => setLabelDate(salesTodayRange().from)} />
+        <AppButton className="secondary catalog-icon-button" iconKey="action.print" aria-label="Imprimir etiquetas del d�a"
+          title="Imprimir etiquetas del d�a" onClick={() => setLabelDate(salesTodayRange().from)} />
       </section>
       <div className="sales-worklist-tabs" role="group" aria-label="Tipo de documento">
         {[["","Todos"],["draft","Pedidos"],["invoices","Facturas"],["closed","Cancelados"]].map(([status,label])=>
@@ -152,12 +153,12 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
     </div>
     {labelDate && <div className="overlay"><section className="modal operations-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-label-title"
       onKeyDown={(event) => { if (event.key === "Escape") setLabelDate(""); }}>
-      <h2 id="bulk-label-title">Imprimir etiquetas del día</h2>
+      <h2 id="bulk-label-title">Imprimir etiquetas del d�a</h2>
       <form onSubmit={(event) => { event.preventDefault(); printDayLabels(labelDate); }}>
         <label>Fecha del pedido<input type="date" required autoFocus value={labelDate}
           onChange={(event) => { if (event.target.value) setLabelDate(event.target.value); }} /></label>
         <div className="form-actions">
-          <AppButton type="submit" iconKey="action.print">Abrir vista de impresión</AppButton>
+          <AppButton type="submit" iconKey="action.print">Abrir vista de impresi�n</AppButton>
           <AppButton type="button" className="secondary" onClick={() => setLabelDate("")}>Cancelar</AppButton>
         </div>
       </form>
@@ -174,7 +175,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
         <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.refresh" aria-label="Actualizar"
           title="Actualizar" disabled={state.busy} onClick={() => state.run(reload)} />
         {appliedSearch && <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" disabled={state.busy}
-          aria-label="Limpiar búsqueda" title="Limpiar búsqueda" onClick={() => {
+          aria-label="Limpiar b�squeda" title="Limpiar b�squeda" onClick={() => {
             setSearch("");
             void state.run(() => load(applied, 0, ""));
           }} />}
@@ -197,7 +198,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
           onChange={(e) => setFilters({ ...filters, to: e.target.value })} /></label>
         <label>Cliente<SearchSelect value={filters.customer} onChange={(e) => setFilters({ ...filters, customer: e.target.value })}>
           <option value="">Todos los clientes</option>
-          {customers.map((client) => <option key={client.id} value={client.id}>{client.name}{client.code ? ` · ${client.code}` : ""}</option>)}
+          {customers.map((client) => <option key={client.id} value={client.id}>{client.name}{client.code ? ` � ${client.code}` : ""}</option>)}
         </SearchSelect></label>
         <label>Estado<SearchSelect value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
           <option value="">Todos los estados</option>
@@ -215,11 +216,11 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
       </details>
       {!!Object.keys(selectedPayments).length&&<div className="actions">
         <AppButton disabled={!state.canWrite||state.busy} onClick={()=>setBatchPayments(true)}>Registrar pagos ({Object.keys(selectedPayments).length})</AppButton>
-        <AppButton className="secondary" onClick={()=>setSelectedPayments({})}>Limpiar selección</AppButton>
+        <AppButton className="secondary" onClick={()=>setSelectedPayments({})}>Limpiar selecci�n</AppButton>
       </div>}
       <div className="table-wrap" aria-busy={state.busy}>
         <ResponsiveTable className="sales-worklist-table" mobileTable={false} mobileBreakpoint={900} showAllMobileFields compactRowActions>
-          <thead><tr><th aria-label="Seleccionar"></th><th>Cliente</th><th>Documento</th><th>Fecha</th><th>Total</th><th>Pagado</th><th>Pendiente</th><th>Entrega</th><th>Forma de pago</th><th>Estado</th><th>Acciones</th><th aria-label="Más acciones"></th></tr></thead>
+          <thead><tr><th aria-label="Seleccionar"></th><th>Cliente</th><th>Documento</th><th>Fecha</th><th>Total</th><th>Pagado</th><th>Pendiente</th><th>Entrega</th><th>Forma de pago</th><th>Estado</th><th>Acciones</th><th aria-label="M�s acciones"></th></tr></thead>
           <tbody>{orders.map((order) => {
             const draft = order.fulfillment_stage === "draft";
             const closed = ["cancelled", "expired"].includes(order.status);
@@ -235,14 +236,14 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
             const confirmDraft = () => state.run(async () => {
                 const current = await salesWorklist(company, "detail", { order: order.id });
                 if (current.master_data_warning) {
-                  await confirmAction(`${current.master_data_warning} El pedido no se confirmó. Ábrelo para elegir una dirección vigente y vuelve a intentarlo.`, {
-                    title: "Revisa la dirección del pedido",
+                  await confirmAction(`${current.master_data_warning} El pedido no se confirm�. �brelo para elegir una direcci�n vigente y vuelve a intentarlo.`, {
+                    title: "Revisa la direcci�n del pedido",
                     confirmText: "Entendido",
                     cancelText: null,
                   });
                   return;
                 }
-                if (!await confirmAction("¿El cliente confirmó el pedido? Se comprobarán las existencias y, si alcanzan, se reservarán las unidades del pedido.",
+                if (!await confirmAction("�El cliente confirm� el pedido? Se comprobar�n las existencias y, si alcanzan, se reservar�n las unidades del pedido.",
                   { title: "Convertir en factura", confirmText: "Convertir en factura" })) return;
                 try {
                   await keyedRequest(company, "sales_fulfillment", { order: order.id, expected_stage: "draft", expected_revision: current.order.revision }, "confirm_customer");
@@ -256,10 +257,10 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
                     title:"Inventario insuficiente",confirmText:"Entendido",cancelText:null,variant:"stock-shortage",
                     content:<div className="shortage-warning-content">
                       {shortages.length?shortages.map((row,index)=><article className="shortage-card" key={index}>
-                        <strong>{row.product}</strong><small>{[row.sku,row.variant].filter(Boolean).join(" · ")}</small>
+                        <strong>{row.product}</strong><small>{[row.sku,row.variant].filter(Boolean).join(" � ")}</small>
                         <OrderShortageMetrics row={row} requestLabel="Solicitado"/>
                       </article>):<p className="shortage-legacy">{message.slice(stockWarning.length).trim()}</p>}
-                      <p>El pedido permanecerá pendiente de confirmación. No se realizaron movimientos ni reservas de inventario.</p>
+                      <p>El pedido permanecer� pendiente de confirmaci�n. No se realizaron movimientos ni reservas de inventario.</p>
                     </div>,
                   });
                   return;
@@ -269,10 +270,10 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
             let primary: { label: string; run: () => void } | undefined;
             if (active && order.status === "pending" && draft) primary = { label: "Convertir en factura", run: confirmDraft };
             else if (active && order.status === "pending" && ["invoiced", "preparing"].includes(order.fulfillment_stage)) {
-              primary = { label: "Confirmar preparación", run: () => view(true) };
+              primary = { label: "Confirmar preparaci�n", run: () => view(true) };
             }
             else if (pay) primary = { label: "Registrar pago", run: manage };
-            const document = "#" + (order.invoice_number || order.number);
+            const document = "#" + (salesDocumentNumber(order));
             return <tr key={order.id} data-draft={draft || undefined} data-selectable={pay || undefined}>
               <td className="sales-row-select" data-sort-value={selectedPayments[order.id]?1:0}>{pay&&<input type="checkbox"
                 aria-label={`Seleccionar factura ${document} para cobro`} checked={!!selectedPayments[order.id]}
@@ -281,13 +282,13 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
                   const next={...previous};if(checked)next[order.id]=order;else delete next[order.id];return next;
                 });}}/>}</td>
               <td className="sales-row-client"><strong>{order.customer_snapshot.name}</strong></td>
-              <td className="sales-row-number" data-sort-value={order.invoice_number || order.number}>{document}</td>
-              <td className="sales-row-date" data-sort-value={order.created_at}>{adminDate(order.created_at)} · {orderDate.format(new Date(order.created_at))}</td>
+              <td className="sales-row-number" data-sort-value={commercialOrderNumber(order)}><strong>Pedido #{commercialOrderNumber(order)}</strong>{!draft && order.invoice_number && <div>Factura #{order.invoice_number}</div>}<small>{commercialOrderSource(order)}</small></td>
+              <td className="sales-row-date" data-sort-value={order.created_at}>{adminDate(order.created_at)} � {orderDate.format(new Date(order.created_at))}</td>
               <td className="sales-row-total" data-sort-value={order.total}><strong>{money(order.total, order.currency)}</strong></td>
-              <td className="sales-row-paid" data-sort-value={paid ?? ""}><strong className={paid == null ? "sales-amount-na" : "sales-amount-ok"}>{paid == null ? "—" : money(paid, order.currency)}</strong></td>
-              <td className="sales-row-balance" data-sort-value={balance ?? ""}><strong className={balance == null ? "sales-amount-na" : balance > 0 ? "sales-amount-due" : "sales-amount-ok"}>{balance == null ? "—" : money(balance, order.currency)}</strong></td>
+              <td className="sales-row-paid" data-sort-value={paid ?? ""}><strong className={paid == null ? "sales-amount-na" : "sales-amount-ok"}>{paid == null ? "-" : money(paid, order.currency)}</strong></td>
+              <td className="sales-row-balance" data-sort-value={balance ?? ""}><strong className={balance == null ? "sales-amount-na" : balance > 0 ? "sales-amount-due" : "sales-amount-ok"}>{balance == null ? "-" : money(balance, order.currency)}</strong></td>
               <td className="sales-row-delivery">{order.courier_name || (order.delivery === "delivery" ? "Domicilio" : "Retiro")}</td>
-              <td className="sales-row-method">{paymentMethods.find(method => method.value === order.payment)?.label || "—"}</td>
+              <td className="sales-row-method">{paymentMethods.find(method => method.value === order.payment)?.label || "-"}</td>
               <td className="sales-row-status"><strong>{draft?"Pedido":"Factura"}</strong><span className="sales-status" data-status={order.display_status}><AppIcon name={closed ? "status.archived" : draft ? "status.warning" : "status.active"} />{closed?(statusLabels[order.display_status] ?? order.display_status):draft?"Por confirmar":order.status==="dispatched"?"Preparada":"Por preparar"}</span>
                 {balance!=null&&<small>{balance===0?"Pagada":paid&&paid>0?"Pago parcial":"Pago pendiente"}</small>}
                 {order.settlement_state&&<small>{order.settlement_state==="settled"?"Ruta liquidada":order.settlement_state==="draft"?"Ruta en borrador":"Ruta por liquidar"}</small>}</td>
@@ -306,11 +307,11 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
             </tr>;
           })}</tbody>
         </ResponsiveTable>
-        {!orders.length && <p className="empty">{state.busy ? "Consultando facturas…" : "No hay pedidos ni facturas para los filtros seleccionados."}</p>}
+        {!orders.length && <p className="empty">{state.busy ? "Consultando facturas." : "No hay pedidos ni facturas para los filtros seleccionados."}</p>}
       </div>
       {(page > 0 || hasMore) && <div className="toolbar">
         <AppButton className="secondary" disabled={state.busy || page === 0} onClick={() => state.run(() => load(applied, page - 1))}>Anterior</AppButton>
-        <span>Página {page + 1}</span>
+        <span>P�gina {page + 1}</span>
         <AppButton className="secondary" disabled={state.busy || !hasMore} onClick={() => state.run(() => load(applied, page + 1))}>Siguiente</AppButton>
       </div>}
     </section>
@@ -323,7 +324,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
       <section className="modal operations-dialog" role="dialog" aria-modal="true" aria-label="Cancelar pedido">
         <h2>Cancelar pedido</h2>
         {state.error && <p className="error" role="alert" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{state.error}</p>}
-        <p>Pedido #{cancelOrder.number} · {cancelOrder.customer_snapshot.name} · {money(cancelOrder.total, cancelOrder.currency)}</p>
+        <p>Pedido #{commercialOrderNumber(cancelOrder)} � {cancelOrder.customer_snapshot.name} � {money(cancelOrder.total, cancelOrder.currency)}</p>
         <form onSubmit={(event) => {
           event.preventDefault();
           const reason = new FormData(event.currentTarget).get("reason");
@@ -333,9 +334,9 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
             await reload();
           });
         }}>
-          <p>El saldo del documento quedará en cero. Si el inventario ya salió, se devolverá. Si hay reservas, se liberarán. Revierte los pagos y saldos aplicados antes de cancelar.</p>
-          <label>Motivo de cancelación<input name="reason" required minLength={5} maxLength={500} /></label>
-          <label><input type="checkbox" required /> Confirmo esta operación</label>
+          <p>El saldo del documento quedar� en cero. Si el inventario ya sali�, se devolver�. Si hay reservas, se liberar�n. Revierte los pagos y saldos aplicados antes de cancelar.</p>
+          <label>Motivo de cancelaci�n<input name="reason" required minLength={5} maxLength={500} /></label>
+          <label><input type="checkbox" required /> Confirmo esta operaci�n</label>
           <div className="form-actions">
             <AppButton disabled={state.busy}>Confirmar</AppButton>
             <AppButton type="button" className="secondary" disabled={state.busy} onClick={() => setCancelOrder(null)}>Volver</AppButton>

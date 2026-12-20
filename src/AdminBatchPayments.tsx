@@ -1,3 +1,4 @@
+import { salesDocumentNumber } from "./sales-document-numbers";
 import { useRef, useState } from "react";
 import { AppButton } from "./AppIcon";
 import { courierRead } from "./delivery-model";
@@ -23,7 +24,7 @@ export default function AdminBatchPayments({ company, orders, onClose, onSaved }
         const remaining = Number((Number(latest.summary.balance) - Number(latest.summary.pending_transfers || 0)).toFixed(2));
         const amount = Number(amounts[order.id]);
         if (remaining <= 0 || amount > remaining) {
-          throw Error(`Revisa el saldo de la factura #${order.invoice_number || order.number} antes de registrar el lote.`);
+          throw Error(`Revisa el saldo de la factura #${salesDocumentNumber(order)} antes de registrar el lote.`);
         }
         payments.push({ order: order.id, amount, expected_due: remaining });
       }
@@ -40,15 +41,15 @@ export default function AdminBatchPayments({ company, orders, onClose, onSaved }
     {state.error && <p className="error" role="alert">{state.error}</p>}
     <form onSubmit={event=>{event.preventDefault();void state.run(save);}}>
       <div className="settings-grid">
-        <label>Método<SearchSelect disabled={state.busy} value={method} onChange={event=>{attempt.current=null;setMethod(event.target.value);}}><option value="cash">Efectivo</option><option value="transfer">Transferencia</option></SearchSelect></label>
+        <label>M�todo<SearchSelect disabled={state.busy} value={method} onChange={event=>{attempt.current=null;setMethod(event.target.value);}}><option value="cash">Efectivo</option><option value="transfer">Transferencia</option></SearchSelect></label>
         <label>Fecha<input type="date" disabled={state.busy} required max={today()} value={date} onChange={event=>{attempt.current=null;setDate(event.target.value);}}/></label>
       </div>
       <ResponsiveTable showAllMobileFields><thead><tr><th>Factura</th><th>Cliente</th><th>Total</th><th>Saldo</th><th>Importe a registrar</th></tr></thead>
         <tbody>{orders.map(order=><tr key={order.id}>
-          <td>#{order.invoice_number || order.number}</td><td>{order.customer_snapshot.name}</td>
+          <td>#{salesDocumentNumber(order)}</td><td>{order.customer_snapshot.name}</td>
           <td data-sort-value={order.total}>{money(order.total,order.currency)}</td>
           <td data-sort-value={order.balance}>{money(order.balance,order.currency)}</td>
-          <td data-sort-value={amounts[order.id]}><MoneyInput aria-label={`Importe factura ${order.invoice_number || order.number}`} currency={order.currency} min="0.01" max={order.balance} required disabled={state.busy} value={amounts[order.id]} onChange={event=>{attempt.current=null;setAmounts({...amounts,[order.id]:event.target.value});}}/></td>
+          <td data-sort-value={amounts[order.id]}><MoneyInput aria-label={`Importe factura ${salesDocumentNumber(order)}`} currency={order.currency} min="0.01" max={order.balance} required disabled={state.busy} value={amounts[order.id]} onChange={event=>{attempt.current=null;setAmounts({...amounts,[order.id]:event.target.value});}}/></td>
         </tr>)}</tbody>
       </ResponsiveTable>
       <div className="form-actions"><AppButton disabled={state.busy}>Registrar {orders.length} pagos</AppButton></div>
