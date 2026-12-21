@@ -367,8 +367,13 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
           <dl className="document-totals">
             <div><dt>Subtotal</dt><dd>{money(subtotal, currency)}</dd></div>
             {discount > 0 && <div className="document-discount"><dt>Descuento total</dt><dd>- {money(discount, currency)}</dd></div>}
-            {Number(order.shipping) > 0 && <div><dt>Env�o</dt><dd>{money(order.shipping, currency)}</dd></div>}
-            <div className="document-total"><dt>{closed ? "Total del documento" : "Total a pagar"}</dt><dd>{money(order.total, currency)}</dd></div>
+            {order.web_shipping_pending
+              ? <div><dt>Envío</dt><dd>Por confirmar</dd></div>
+              : Number(order.shipping) > 0 && <div><dt>Envío</dt><dd>{money(order.shipping, currency)}</dd></div>}
+            <div className="document-total">
+              <dt>{order.web_shipping_pending ? "Importe sin envío" : closed ? "Total del documento" : "Total a pagar"}</dt>
+              <dd>{money(order.web_shipping_pending ? subtotal - discount : order.total, currency)}</dd>
+            </div>
           </dl>
         </div>
         {closed ? (
