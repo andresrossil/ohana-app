@@ -140,6 +140,30 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
     }
     if (format === "labels") return;
     if (format === "label") [data] = await withCurrentLabelPhones([data]);
+    const order = data.order;
+    if (format === "invoice" && order?.fulfillment_stage === "draft"
+      && order.company_id === "a660e7dc-bdc5-4f7c-a9bb-02946ef3fe70" && order.commercial_order_number) {
+      const { data: auth, error } = await supabase.auth.getSession();
+      if (error || !auth.session) throw new Error("Se requiere una sesión para consultar el pedido.");
+      const pdf = await fetch("https://fkkmhdwgldddoylnxnnh.supabase.co/functions/v1/web-order-document", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + auth.session.access_token },
+        body: JSON.stringify({ action: "pdf", number: order.commercial_order_number, company: order.company_id }),
+      });
+      if (!pdf.ok || !pdf.headers.get("Content-Type")?.startsWith("application/pdf")) {
+        throw new Error("El PDF del pedido no está disponible.");
+      }
+      const blob = await pdf.blob();
+      if (preview.closed) return;
+      const documentUrl = URL.createObjectURL(blob);
+      preview.addEventListener("pagehide", () => URL.revokeObjectURL(documentUrl), { once: true });
+      doc.title = "Pedido #" + order.commercial_order_number;
+      root.render(<>
+        <div className="print-controls"><a href={documentUrl} download={`OHANA-${order.commercial_order_number}.pdf`}>Descargar pedido (PDF)</a></div>
+        <iframe title={doc.title} src={documentUrl} style={{ width: "100%", height: "85vh", border: 0 }} />
+      </>);
+      return;
+    }
     const details = await saleDocumentDetails(data, format);
     if (preview.closed) return;
     doc.title = `${title} � #${salesDocumentNumber(data.order)}`;
@@ -152,7 +176,9 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
     });
   } else {
     root.render(<p className="print-controls" role="status">Cargando documento.</p>);
-    void show(source);
+    void show(source).catch(() => {
+      if (!preview.closed) root.render(<p className="print-controls" role="alert">No se pudo cargar el documento. Cierra esta ventana y vuelve a intentarlo.</p>);
+    });
   }
   preview.addEventListener("pagehide", () => root.unmount(), { once: true });
   return true;
