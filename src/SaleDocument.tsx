@@ -92,6 +92,12 @@ async function saleDocumentDetails(data: Row, format: "invoice" | "label"): Prom
   return { data: { ...refreshed, delivery }, format, schedule, deliveryInstructions, customerWarning };
 }
 
+const OHANA_COMPANY_ID = "a660e7dc-bdc5-4f7c-a9bb-02946ef3fe70";
+
+export function supportsSharedOrderPDF(company: string | undefined, order: Row | undefined) {
+  return company === OHANA_COMPANY_ID && Boolean(order?.commercial_order_number);
+}
+
 export function openInvoiceSelection(company: string, orderIds: string[]) {
   if (!orderIds.length) return false;
   return openSaleDocument(async () => {
@@ -102,10 +108,10 @@ export function openInvoiceSelection(company: string, orderIds: string[]) {
       )));
     }
     return invoices.length === 1 ? invoices[0] : invoices;
-  });
+  }, "invoice", company);
 }
 
-export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), format: "invoice" | "label" | "labels" = "invoice") {
+export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), format: "invoice" | "order" | "label" | "labels" = "invoice", company?: string) {
   const preview = window.open("", "_blank");
   if (!preview) return false;
   preview.opener = null;
@@ -116,16 +122,18 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
   const viewport = doc.createElement("meta");
   viewport.name = "viewport";
   viewport.content = "width=device-width, initial-scale=1";
+  const isShippingLabel = format === "label" || format === "labels";
   const stylesheet = doc.createElement("style");
-  stylesheet.textContent = styles + (format !== "invoice" ? "@page { size: auto; margin: 0; }" : "");
+  stylesheet.textContent = styles + (isShippingLabel ? "@page { size: auto; margin: 0; }" : "");
   doc.head.append(viewport, stylesheet);
   const container = doc.createElement("div");
-  if (format !== "invoice") container.className = "shipping-label-sheet";
+  if (isShippingLabel) container.className = "shipping-label-sheet";
   doc.body.replaceChildren(container);
   const root = createRoot(container);
   const show = async (data: Row | Row[]) => {
     if (preview.closed) return;
     if (Array.isArray(data)) {
+      if (format === "order") throw new Error("Selecciona un solo pedido para descargar su PDF.");
       if (format === "invoice") {
         const invoices = await Promise.all(data.map(invoice => saleDocumentDetails(invoice, "invoice")));
         if (!preview.closed) {
@@ -141,14 +149,16 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
     if (format === "labels") return;
     if (format === "label") [data] = await withCurrentLabelPhones([data]);
     const order = data.order;
-    if (format === "invoice" && order?.fulfillment_stage === "draft"
-      && order.company_id === "a660e7dc-bdc5-4f7c-a9bb-02946ef3fe70" && order.commercial_order_number) {
+    const orderCompany = company ?? order?.company_id;
+    const sharedPDF = supportsSharedOrderPDF(orderCompany, order);
+    if (format === "order" || (format === "invoice" && order?.fulfillment_stage === "draft" && sharedPDF)) {
+      if (!sharedPDF) throw new Error("El pedido no tiene un número comercial disponible.");
       const { data: auth, error } = await supabase.auth.getSession();
       if (error || !auth.session) throw new Error("Se requiere una sesión para consultar el pedido.");
       const pdf = await fetch("https://fkkmhdwgldddoylnxnnh.supabase.co/functions/v1/web-order-document", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + auth.session.access_token },
-        body: JSON.stringify({ action: "pdf", number: order.commercial_order_number, company: order.company_id }),
+        body: JSON.stringify({ action: "pdf", number: order.commercial_order_number, company: orderCompany }),
       });
       if (!pdf.ok || !pdf.headers.get("Content-Type")?.startsWith("application/pdf")) {
         throw new Error("El PDF del pedido no está disponible.");

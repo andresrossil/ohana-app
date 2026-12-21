@@ -35,7 +35,7 @@ export default function OrderPreparationDialog({company,orderId,onClose,onSaved,
  const cancelPreparation=()=>{if(finishOnly){void close();return;}setFinishing(false);setPackaging({});setGifts({});};
  return <div className="overlay commercial-overlay"><section className="modal operations-dialog order-preparation commercial-dialog" role="dialog" aria-modal="true" aria-label={finishOnly?"Confirmar preparaci�n":"Ver documento"} data-navigation-dirty={(reverting&&reason!=="")||(finishing&&hasExtras)}><header className="commercial-header"><div><h2>{finishing?"Confirmar preparaci�n":stage==="draft"?"Pedido":"Factura"}</h2><small>#{data ? salesDocumentNumber(data.order) : "."}</small></div><div className="actions">
  {data&&!finishOnly&&<AppButton iconKey="action.print" disabled={state.busy} onClick={()=>{
-  if(!openSaleDocument(data))state.setError("Permite las ventanas emergentes para abrir la vista de impresi�n.");
+  if(!openSaleDocument(data,"invoice",company))state.setError("Permite las ventanas emergentes para abrir la vista de impresi�n.");
  }}>Imprimir</AppButton>}
  {data&&!finishOnly&&<AppButton className="secondary" iconKey="action.print" disabled={state.busy} onClick={()=>{
   if(!openSaleDocument(data,"label"))state.setError("Permite las ventanas emergentes para abrir la vista de impresi�n.");
