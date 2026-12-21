@@ -27,6 +27,11 @@ function LegacyWebActivation({ company, partner, onActivated }: {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const registeredPhone = [partner.whatsapp, partner.phone, partner.phone_secondary]
+    .map(value => String(value ?? "").replace(/\D/g, ""))
+    .find(value => /^(502)?[0-9]{8}$/.test(value));
+  const whatsappPhone = registeredPhone?.length === 8 ? "502" + registeredPhone : registeredPhone;
+
   async function activate() {
     if (busy || !email.trim() || !phone.trim()) return;
     setBusy(true);
@@ -39,7 +44,8 @@ function LegacyWebActivation({ company, partner, onActivated }: {
       onActivated();
       setStatus("Cuenta web vinculada al código existente.");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "No se pudo activar la cuenta web.");
+      setStatus(error && typeof error === "object" && "message" in error
+        ? String(error.message) : "No se pudo activar la cuenta web.");
     } finally {
       setBusy(false);
     }
@@ -48,6 +54,7 @@ function LegacyWebActivation({ company, partner, onActivated }: {
   return <section>
     <h3>Activar cuenta web</h3>
     <p>Comprueba la identidad por WhatsApp en el número guardado. El cliente debe confirmar primero su correo en OHANA WEB.</p>
+    {whatsappPhone && <a className="secondary" href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noopener noreferrer">Abrir WhatsApp registrado</a>}
     <label>Teléfono comprobado<input type="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label>
     <label>Correo confirmado<input type="email" value={email} onChange={event => setEmail(event.target.value)} /></label>
     <AppButton type="button" disabled={busy || !email.trim() || !phone.trim()} onClick={activate}>Vincular cuenta web</AppButton>
