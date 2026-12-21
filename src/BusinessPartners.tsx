@@ -17,6 +17,44 @@ import CustomerBalance from "./CustomerBalance";
 import { courierBalanceClass, courierBalanceText } from "./courier-account";
 import { supabase as db } from "./client";
 
+function LegacyWebActivation({ company, partner, onActivated }: {
+  company: string;
+  partner: Row;
+  onActivated: () => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function activate() {
+    if (busy || !email.trim() || !phone.trim()) return;
+    setBusy(true);
+    setStatus("");
+    try {
+      if (!(await confirmAction("¿Confirmaste la identidad por WhatsApp usando el teléfono registrado en esta ficha?"))) return;
+      await request("erp_activate_legacy_web_customer", {
+        p_company: company, p_partner: partner.id, p_email: email.trim(), p_verified_phone: phone.trim(),
+      });
+      onActivated();
+      setStatus("Cuenta web vinculada al código existente.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "No se pudo activar la cuenta web.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section>
+    <h3>Activar cuenta web</h3>
+    <p>Comprueba la identidad por WhatsApp en el número guardado. El cliente debe confirmar primero su correo en OHANA WEB.</p>
+    <label>Teléfono comprobado<input type="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label>
+    <label>Correo confirmado<input type="email" value={email} onChange={event => setEmail(event.target.value)} /></label>
+    <AppButton type="button" disabled={busy || !email.trim() || !phone.trim()} onClick={activate}>Vincular cuenta web</AppButton>
+    <p role="status">{status}</p>
+  </section>;
+}
+
 const typeName = (type: string) =>
   type === "courier" ? "Mensajería" : type === "supplier" ? "Proveedor" : "Cliente";
 const orderStatus: Record<string, string> = {
@@ -865,6 +903,10 @@ export default function BusinessPartners({
                       { multiline: true, max: 2000 },
                     )}
               </fieldset>}
+              {readOnly && data.canManage && partnerType === "customer" && draft.id && !draft.email && (
+                <LegacyWebActivation key={draft.id} company={company} partner={draft}
+                  onActivated={() => setRefresh(value => value + 1)} />
+              )}
               {!tabbed&&<div className="form-actions">
                 {!readOnly && <AppButton disabled={busy}>Guardar</AppButton>}
                 <AppButton
