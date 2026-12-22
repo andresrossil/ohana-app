@@ -17,7 +17,7 @@ import OrderPreparationDialog, { fulfillmentLabels } from "./OrderPreparationDia
 import ResponsiveTable from "./ResponsiveTable";
 import SaleEditor from "./SaleEditor";
 import SearchSelect from "./SearchSelect";
-import { openInvoiceSelection, openSaleDocument, supportsSharedOrderPDF } from "./SaleDocument";
+import { openInvoiceSelection, openSaleDocument } from "./SaleDocument";
 import { paymentMethods } from "./payment-methods";
 import "./couriers.css";
 import "./sales-worklist.css";
@@ -87,9 +87,9 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
 
   const [shippingOrder, setShippingOrder] = useState<Row | null>(null);
   const reload = () => load();
-  function printOrder(orderId: string, format: "invoice" | "order" | "label") {
+  function printOrder(orderId: string, format: "invoice" | "label") {
     const opened = format === "invoice" ? openInvoiceSelection(company, [orderId])
-      : openSaleDocument(() => salesWorklist(company, "detail", { order: orderId }), format, company);
+      : openSaleDocument(() => salesWorklist(company, "detail", { order: orderId }), format);
     if (!opened) {
       state.setError("Permite las ventanas emergentes para abrir la vista de impresi�n.");
     }
@@ -303,8 +303,7 @@ export default function Sales({ company, currency = "GTQ", initialFilter = "", i
               </div></td>
               <td className="sales-row-menu"><ProductionMenu document={document}>
                   {editable && <AppButton className="secondary" iconKey="action.edit" onClick={() => setEditor(order)}>{draft?"Editar pedido":"Editar factura"}</AppButton>}
-                  {supportsSharedOrderPDF(company, order) && <AppButton className="secondary" onClick={() => printOrder(order.id, "order")}>Descargar pedido (PDF)</AppButton>}
-                  {(!draft || !supportsSharedOrderPDF(company, order)) && <AppButton className="secondary" iconKey={draft ? undefined : "action.print"} onClick={() => printOrder(order.id, "invoice")}>{draft?<><Share2 size={16} aria-hidden="true"/>Compartir pedido</>:"Imprimir factura"}</AppButton>}
+                  <AppButton className="secondary" iconKey={draft ? undefined : "action.print"} onClick={() => printOrder(order.id, "invoice")}>{draft?<><Share2 size={16} aria-hidden="true"/>Compartir pedido</>:"Imprimir factura"}</AppButton>
                   <AppButton className="secondary" iconKey="action.print" onClick={() => printOrder(order.id, "label")}>Imprimir etiqueta</AppButton>
                   {pay && primary?.label !== "Registrar pago" && <AppButton className="secondary" iconKey="action.confirm" onClick={manage}>Registrar pago</AppButton>}
                   {!draft && <AppButton className="secondary" iconKey="action.confirm" onClick={manage}>Consultar pagos</AppButton>}
