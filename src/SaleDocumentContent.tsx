@@ -31,7 +31,7 @@ function DocumentContactFooter({ brand }: { brand: Row }) {
   return <footer className="document-contact-footer" aria-label="Contacto de la empresa" style={{ color: brand.primary || "#735047" }}>
     <div className="document-contact-list">
       {contacts.map(({ platform, value }, index) => <span className="document-contact-item" key={platform}>
-        {index > 0 && <span className="document-contact-separator" aria-hidden="true">�</span>}
+        {index > 0 && <span className="document-contact-separator" aria-hidden="true">·</span>}
         <DocumentContactIcon platform={platform} />
         <span>{value}</span>
       </span>)}
@@ -59,15 +59,15 @@ export function SaleDocumentContent({ data, schedule, deliveryInstructions, docu
   const subtotal = roundMoney(lines.reduce((sum, line) => sum + saleLineTotals(line).gross, 0));
   const discount = saleDiscountAmount({ ...order, lines });
   const deliveryKind = delivery.kind ?? (order.delivery === "pickup" ? "pickup" : "own");
-  const deliveryLabel = deliveryKind === "courier" ? "Mensajer�a" : deliveryKind === "own" ? "Entrega propia" : "Recoger pedido";
+  const deliveryLabel = deliveryKind === "courier" ? "Mensajería" : deliveryKind === "own" ? "Entrega propia" : "Recoger pedido";
   const destination = delivery;
   const address = [destination.address || customer.address, deliveryZoneLabel(destination.zone), destination.department]
-    .filter(Boolean).join(" � ");
+    .filter(Boolean).join(" · ");
   return <>
     <header className="document-heading">
       <div className="document-brand">{documentLogo}</div>
       <div className="document-title"><h1>{isDraft ? "Pedido" : "Factura"}</h1>
-        {isDraft && !closed && <span className="document-state">Pendiente de confirmaci�n</span>}
+        {isDraft && !closed && <span className="document-state">Pendiente de confirmación</span>}
         {closed && <span className="document-state">{order.status === "cancelled" ? "Cancelado" : "Vencido"}</span>}
       </div>
       <div className="document-number"><strong>Pedido #{commercialOrderNumber(order, true)}</strong>
@@ -83,7 +83,7 @@ export function SaleDocumentContent({ data, schedule, deliveryInstructions, docu
       </section>
       <section className="document-card">
         <h2><Truck aria-hidden="true" /> Entrega</h2>
-        <p>{[deliveryLabel, delivery.courier_snapshot?.name].filter(Boolean).join(" � ")}</p>
+        <p>{[deliveryLabel, delivery.courier_snapshot?.name].filter(Boolean).join(" · ")}</p>
         {deliveryKind !== "pickup" && address && <p><MapPin aria-hidden="true" /> {address}</p>}
         {schedule && <p className="document-delivery-schedule"><Clock3 aria-hidden="true" /><span><strong>Horario estimado:</strong> {schedule}</span></p>}
         {deliveryInstructions && <p className="document-delivery-instructions"><MessageSquareText aria-hidden="true" /><span><strong>Indicaciones de entrega:</strong> {deliveryInstructions}</span></p>}
@@ -93,10 +93,10 @@ export function SaleDocumentContent({ data, schedule, deliveryInstructions, docu
     <table aria-label="Productos del pedido" className={discount > 0 ? "has-discounts" : undefined}>
       <thead><tr><th>Producto</th><th>Cant.</th><th>Precio</th>{discount > 0 && <th>Desc.</th>}<th>Importe</th></tr></thead>
       <tbody>
-        {documentLines.map(({ line, product }) => {
+        {documentLines.map(({ line, product, size }) => {
           const amounts = saleLineTotals(line);
           return <tr key={line.id}>
-            <td>{product}{line.is_gift && <small>Regalo</small>}</td>
+            <td>{[product, size].filter(Boolean).join(" · ")}{line.is_gift && <small>Regalo</small>}</td>
             <td>{line.quantity}</td>
             <td>{money(line.unit_price, currency)}</td>
             {discount > 0 && <td>{amounts.discount > 0 ? money(amounts.discount, currency) : "-"}</td>}
@@ -125,7 +125,7 @@ export function SaleDocumentContent({ data, schedule, deliveryInstructions, docu
     </div>
     {closed ? (
       <p className="document-note">{order.status === "cancelled" ? "Pedido cancelado." : "Pedido vencido."}</p>
-    ) : <p className="document-note">{isDraft ? "Este documento es un resumen de pedido pendiente de confirmaci�n. Gracias por elegir OHANA." : "Gracias por elegir OHANA."}</p>}
+    ) : <p className="document-note">{isDraft ? "Este documento es un resumen de pedido pendiente de confirmación. Gracias por elegir OHANA." : "Gracias por elegir OHANA."}</p>}
     <DocumentContactFooter brand={brand ?? {}} />
   </>;
 }

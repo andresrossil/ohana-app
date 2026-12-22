@@ -4,13 +4,15 @@ import {
   saleDocumentContacts,
   saleDocumentDeliveryInstructions,
   saleDocumentProductName,
+  saleDocumentLineSize,
   saleDocumentSchedule,
   visibleSaleDocumentLines,
 } from "../src/sale-document-model.ts";
 
-test("customer order lines show only the commercial product name and refresh pending master names", () => {
+test("customer order lines use the saved product name, with the current name only as fallback", () => {
   assert.equal(saleDocumentProductName({ description: "JABÓN TALLOW · 75 g" }), "JABÓN TALLOW");
-  assert.equal(saleDocumentProductName({ description: "JABÓN VIEJO · 75 g", current_product_name: "JABÓN ACTUAL" }), "JABÓN ACTUAL");
+  assert.equal(saleDocumentProductName({ description: "JABÓN VIEJO · 75 g", current_product_name: "JABÓN ACTUAL" }), "JABÓN VIEJO");
+  assert.equal(saleDocumentProductName({ current_product_name: "JABÓN ACTUAL" }), "JABÓN ACTUAL");
 });
 
 test("repeated descriptions remain separate order lines", () => {
@@ -23,6 +25,20 @@ test("repeated descriptions remain separate order lines", () => {
     ["one", "JABÓN TALLOW"],
     ["two", "JABÓN TALLOW"],
   ]);
+});
+
+test("saved presentation, attributes and weight survive independently of current catalog data", () => {
+  assert.equal(saleDocumentLineSize({
+    description: "Jabón de piña · Caja pequeña · 65-75 g",
+    attributes: { presentación: "Caja pequeña", aroma: "Limón" },
+    weight_min: "65", weight_max: 75,
+  }), "Caja pequeña · 65-75 g · Limón");
+  assert.equal(saleDocumentLineSize({
+    description: "Bálsamo � Frasco de vidrio", weight_min: 30, weight_max: 30,
+  }), "Frasco de vidrio · 30 g");
+  assert.equal(saleDocumentProductName({ description: "Bálsamo Â· Frasco" }), "Bálsamo");
+  assert.equal(saleDocumentLineSize({ description: "Aceite · Frasco de 60 ml" }), "Frasco de 60 ml");
+  assert.equal(saleDocumentLineSize({ description: "Aceite" }), "");
 });
 
 test("preparation-only generated gifts stay outside the customer order document", () => {

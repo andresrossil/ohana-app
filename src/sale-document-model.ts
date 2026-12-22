@@ -1,15 +1,34 @@
 type DocumentLine = Record<string, any>;
 type DocumentData = Record<string, any>;
 
+const grams = new Intl.NumberFormat("es-GT", { maximumFractionDigits: 8 });
+const lineSeparator = /\s+(?:·|�|Â·)\s+/;
+
 export function saleDocumentProductName(line: DocumentLine) {
-  const storedName = String(line.description ?? "").split(" · ", 1)[0].trim();
-  return line.current_product_name || storedName;
+  const storedName = String(line.description ?? "").split(lineSeparator, 1)[0].trim();
+  return storedName || line.current_product_name || "";
+}
+
+export function saleDocumentLineSize(line: DocumentLine) {
+  const [, ...presentation] = String(line.description ?? "").split(lineSeparator);
+  const attributes = Object.values(line.attributes ?? {}).filter((value): value is string => typeof value === "string");
+  const weights = [line.weight_min, line.weight_max]
+    .filter(value => value != null && String(value).trim() !== "")
+    .map(Number)
+    .filter(value => Number.isFinite(value) && value > 0);
+  const weight = weights.length ? `${[...new Set(weights)].map(value => grams.format(value)).join("–")} g` : "";
+  const parts = new Map<string, string>();
+  for (const value of [...presentation, ...attributes, weight].map(value => value.trim()).filter(Boolean)) {
+    const key = value.toLocaleLowerCase("es").replace(/\s/g, "").replace(/[–—]/g, "-");
+    if (!parts.has(key)) parts.set(key, value);
+  }
+  return [...parts.values()].join(" · ");
 }
 
 export function visibleSaleDocumentLines(lines: DocumentLine[]) {
   return lines
     .filter((line) => !line.price_reference?.preparation_gift)
-    .map((line) => ({ line, product: saleDocumentProductName(line) }));
+    .map((line) => ({ line, product: saleDocumentProductName(line), size: saleDocumentLineSize(line) }));
 }
 
 export function saleDocumentSchedule(data: DocumentData) {

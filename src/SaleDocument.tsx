@@ -10,19 +10,14 @@ import type { Row } from "./operations";
 import {
   saleDocumentDeliveryInstructions,
   saleDocumentProductName,
+  saleDocumentLineSize,
   saleDocumentSchedule,
 } from "./sale-document-model";
 import { SaleDocumentContent } from "./SaleDocumentContent";
 import styles from "./sale-document.css?inline";
 
-const grams = new Intl.NumberFormat("es-GT", { maximumFractionDigits: 8 });
-
 export function saleDocumentLine(line: Row) {
-  const [, ...size] = String(line.description ?? "").split(" � ");
-  const range = line.weight_min != null && line.weight_max != null
-    ? `${grams.format(Number(line.weight_min))}-${grams.format(Number(line.weight_max))} g`
-    : "";
-  return { product: saleDocumentProductName(line), size: [size.join(" � "), range].filter(Boolean).join(" � ") || "-" };
+  return { product: saleDocumentProductName(line), size: saleDocumentLineSize(line) || "-" };
 }
 
 function ShippingLabelContent({ data, logo }: { data: Row; logo: React.ReactNode }) {
@@ -31,20 +26,20 @@ function ShippingLabelContent({ data, logo }: { data: Row; logo: React.ReactNode
   const customer = order.customer_snapshot ?? {};
   const deliveryKind = delivery.kind ?? (order.delivery === "pickup" ? "pickup" : "own");
   const address = [delivery.address || customer.address, deliveryZoneLabel(delivery.zone), delivery.department]
-    .filter(Boolean).join(" � ");
+    .filter(Boolean).join(" · ");
   const amountToCollect = ["cancelled", "expired"].includes(order.status) || order.payment === "transfer"
     ? money(0, order.currency)
-    : order.fulfillment_stage === "draft" ? "Pendiente de confirmaci�n"
+    : order.fulfillment_stage === "draft" ? "Pendiente de confirmación"
     : money(data.summary?.balance, order.currency);
   return <>
           <header className="shipping-label-header">
             <div className="document-brand">{logo}</div>
-            <div className="shipping-label-guide"><span className="label-visually-hidden">Gu�a de env�o</span><strong>{delivery.guide || "Sin gu�a"}</strong></div>
+            <div className="shipping-label-guide"><span className="label-visually-hidden">Guía de envío</span><strong>{delivery.guide || "Sin guía"}</strong></div>
           </header>
           <dl className="shipping-label-fields">
             <div className="shipping-label-client"><dt className="label-visually-hidden">Cliente</dt><dd>{customer.name || "-"}</dd></div>
-            <div className="shipping-label-phone"><dt className="label-visually-hidden">Tel�fono</dt><dd>{data.labelPhone || customer.phone?.trim() || "-"}</dd></div>
-            <div className="shipping-label-address"><dt className="label-visually-hidden">Direcci�n</dt><dd>{deliveryKind === "pickup" ? "Recoger pedido" : address || "-"}</dd></div>
+            <div className="shipping-label-phone"><dt className="label-visually-hidden">Teléfono</dt><dd>{data.labelPhone || customer.phone?.trim() || "-"}</dd></div>
+            <div className="shipping-label-address"><dt className="label-visually-hidden">Dirección</dt><dd>{deliveryKind === "pickup" ? "Recoger pedido" : address || "-"}</dd></div>
             <div className="shipping-label-amount"><dt>Monto a cobrar</dt><dd>{amountToCollect}</dd></div>
           </dl>
   </>;
@@ -111,7 +106,10 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
   preview.opener = null;
   const doc = preview.document;
   doc.documentElement.lang = "es";
-  const title = format === "labels" ? "Etiquetas de env�o" : format === "label" ? "Etiqueta de env�o" : "Pedido";
+  const encoding = doc.createElement("meta");
+  encoding.setAttribute("charset", "UTF-8");
+  doc.head.prepend(encoding);
+  const title = format === "labels" ? "Etiquetas de envío" : format === "label" ? "Etiqueta de envío" : "Pedido";
   doc.title = title;
   const viewport = doc.createElement("meta");
   viewport.name = "viewport";
@@ -143,7 +141,7 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
     if (format === "label") [data] = await withCurrentLabelPhones([data]);
     const details = await saleDocumentDetails(data, format);
     if (preview.closed) return;
-    doc.title = `${title} � #${salesDocumentNumber(data.order)}`;
+    doc.title = `${title} · #${salesDocumentNumber(data.order)}`;
     root.render(<SaleDocument {...details} onPrint={() => preview.print()} />);
   };
   if (typeof source === "function") {
@@ -242,7 +240,7 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
         }
       }
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-      if (!blob) throw new Error("No se gener� la imagen");
+      if (!blob) throw new Error("No se generó la imagen");
       const url = URL.createObjectURL(blob);
       const link = documentNode.ownerDocument.createElement("a");
       link.href = url;
@@ -301,7 +299,7 @@ function ShippingLabelBatch({ orders, onPrint }: { orders: Row[]; onPrint: () =>
     return () => { active = false; };
   }, [brand?.logo_path]);
 
-  if (!orders.length) return <p className="print-controls" role="status">No hay pedidos confirmados pendientes de env�o para esta fecha.</p>;
+  if (!orders.length) return <p className="print-controls" role="status">No hay pedidos confirmados pendientes de envío para esta fecha.</p>;
   const rows = Array.from({ length: Math.ceil(orders.length / 2) }, (_, row) => orders.slice(row * 2, row * 2 + 2));
   return <>
     <div className="print-controls"><button type="button" onClick={onPrint} disabled={!ready}>
