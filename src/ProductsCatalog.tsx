@@ -154,7 +154,7 @@ export default function ProductsCatalog({
         if (path) gallery.push(path);
       }
       const commercial = Object.fromEntries([
-        "web_name", "web_summary", "web_ingredients", "web_benefits", "web_directions", "web_storage", "web_delivery",
+        "web_name", "web_summary", "web_seo_title", "web_seo_description", "web_ingredients", "web_benefits", "web_directions", "web_storage", "web_delivery",
       ].map(field => [field, String(f.get(field) ?? "").trim() || null]));
       const payload = {
         ...commercial,

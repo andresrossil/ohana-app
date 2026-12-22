@@ -32,6 +32,7 @@ export default function ProductCreateForm({ company, origins, units, requestCode
   useCompactFormViewport(body);
   const pendingFocus = useRef(0);
   const [tab, setTab] = useState<"general" | "web">("general");
+  const [productName, setProductName] = useState(item?.name ?? "");
   const [dirty, setDirty] = useState(false);
   const [issues, setIssues] = useState<Record<string, string>>({});
 
@@ -113,7 +114,7 @@ export default function ProductCreateForm({ company, origins, units, requestCode
           <div hidden={tab !== "general"}>
           <FormSection title="Información general" icon="status.info">
             <fieldset className="compact-form-grid" disabled={busy}>
-              <label>Nombre del producto *<input name="name" maxLength={160} required defaultValue={item?.name ?? ""} />{message("name")}</label>
+              <label>Nombre del producto *<input name="name" maxLength={160} required value={productName} onChange={event => setProductName(event.target.value)} />{message("name")}</label>
               <label className="form-wide">Notas internas<textarea name="notes" rows={2} defaultValue={item?.notes ?? ""} /></label>
             </fieldset>
           </FormSection>
@@ -156,7 +157,7 @@ export default function ProductCreateForm({ company, origins, units, requestCode
           </div>
           <div hidden={tab !== "web"} data-product-web>
             <fieldset className="compact-form-grid" disabled={busy}>
-              <ProductWebFields company={company} item={item} onChange={changed} />
+              <ProductWebFields company={company} item={item} productName={productName} onChange={changed} />
               <MaterialPhoto compact={!item} noun="fotografía" path={item?.photo_path} name={item?.name} onChange={changed} />
               {message("photo")}
             </fieldset>
