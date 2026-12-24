@@ -50,7 +50,7 @@ body { margin: 0; }
 .document-contact-item > svg { flex: 0 0 12px; width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.7; fill: none; }
 .document-contact-item > svg .contact-icon-fill { fill: currentColor; stroke: none; }
 .document-contact-item > svg .contact-icon-dot { fill: currentColor; stroke: none; }
-.document-contact-separator { margin-right: .7mm; color: #9b897b; }
+.document-contact-item > span { min-width: 0; overflow-wrap: anywhere; }
 .document.shipping-label { --label-width: 85mm; width: min(100%, var(--label-width)); padding: 3mm 5mm; font-size: 9pt; color: #000; background: #fff; }
 .shipping-label-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 4mm; margin-bottom: 1mm; }
 .shipping-label .document-brand img { max-height: 15mm; max-width: 83.333%; transform: scale(1.2); transform-origin: left center; filter: grayscale(1); }

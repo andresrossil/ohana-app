@@ -79,10 +79,13 @@ function contactUrl(value: string) {
   }
 }
 
-export function saleDocumentContacts(social: DocumentData = {}) {
-  const platforms = ["whatsapp", "instagram", "website"] as const;
-  return platforms.flatMap(platform => {
-    const configured = social[platform]?.url;
+const contactOrder = ["whatsapp", "instagram", "facebook", "tiktok", "website"];
+
+export function saleDocumentContacts(social: DocumentData | null = {}) {
+  const channels = Object.entries(social ?? {});
+  const rank = (platform: string) => contactOrder.includes(platform) ? contactOrder.indexOf(platform) : contactOrder.length;
+  return channels.sort(([a], [b]) => rank(a) - rank(b)).flatMap(([platform, entry]) => {
+    const configured = entry?.url;
     const value = typeof configured === "string" ? configured.trim() : "";
     const url = contactUrl(value);
     const host = url?.hostname.replace(/^www\./, "");
@@ -91,8 +94,13 @@ export function saleDocumentContacts(social: DocumentData = {}) {
       ? (/^\+?[\d ().-]+$/.test(value) && /^\d{8,15}$/.test(digits)) ||
         ((host === "wa.me" || host === "api.whatsapp.com" || host === "chat.whatsapp.com") && url?.pathname !== "/")
       : platform === "instagram"
-        ? /^@[a-z\d_.]{1,30}$/i.test(value) || (host === "instagram.com" && url?.pathname !== "/")
-        : Boolean(url);
+        ? /^@?[a-z\d_.]{1,30}$/i.test(value) || (host === "instagram.com" && url?.pathname !== "/")
+        : platform === "facebook"
+          ? (host === "facebook.com" || host === "m.facebook.com" || host === "fb.com" || host === "fb.me") ||
+            /^[\p{L}\p{N}][\p{L}\p{N} ._'’-]*$/u.test(value)
+          : platform === "tiktok"
+            ? /^@?[a-z\d_.]{1,24}$/i.test(value) || (host === "tiktok.com" || host === "vm.tiktok.com" || host === "vt.tiktok.com")
+            : Boolean(url) || (platform !== "website" && /^@[\p{L}\p{N}_.-]+$/u.test(value));
     return valid ? [{ platform, value }] : [];
   });
 }

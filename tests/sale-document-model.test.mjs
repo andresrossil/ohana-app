@@ -95,6 +95,7 @@ test("the manual footer uses configured business contacts in order without store
   }), [
     { platform: "whatsapp", value: "+502 5999-5825" },
     { platform: "instagram", value: "@ohana.guate" },
+    { platform: "facebook", value: "https://facebook.com/ohana" },
     { platform: "website", value: "www.ohana.gt" },
   ]);
   assert.deepEqual(saleDocumentContacts({
@@ -106,6 +107,24 @@ test("the manual footer uses configured business contacts in order without store
     whatsapp: { url: "https://wa.me/message/ABC123" },
     instagram: { url: "https://www.instagram.com/ohana.guate/" },
   }).map(contact => contact.platform), ["whatsapp", "instagram"]);
+});
+
+test("bare Instagram handles, all configured networks and future channels coexist", () => {
+  const channels = {
+    instagram: { url: "ohana.guate", visible: false },
+    whatsapp: { url: "50255555555" },
+    facebook: { url: "Ohana Guatemala" },
+    tiktok: { url: "@ohana.gt" },
+    website: { url: "www.ohana.gt" },
+    pinterest: { url: "https://www.pinterest.com/ohana/" },
+    threads: { url: "" },
+    invalid: { url: "javascript:alert(1)" },
+  };
+  assert.deepEqual(saleDocumentContacts(channels).map(entry => entry.platform),
+    ["whatsapp", "instagram", "facebook", "tiktok", "website", "pinterest"]);
+  assert.deepEqual(saleDocumentContacts({ ...channels, instagram: { url: " " }, threads: { url: "@ohana" } })
+    .map(entry => entry.platform), ["whatsapp", "facebook", "tiktok", "website", "pinterest", "threads"]);
+  assert.deepEqual(saleDocumentContacts(null), []);
 });
 
 test("scheduled date is a calendar date and never falls back to the creation or delivery timestamp", () => {
