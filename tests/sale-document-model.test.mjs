@@ -49,6 +49,21 @@ test("preparation-only generated gifts stay outside the customer order document"
   assert.deepEqual(rows.map(({ line }) => line.id), ["sale"]);
 });
 
+test("invoices use the saved variant name without adding attributes or weight ranges", () => {
+  const rows = visibleSaleDocumentLines([
+    { description: "BUG BALM · 4 OZ", attributes: { aroma: "Limón", ingrediente: "Neem" }, weight_min: 100, weight_max: 120 },
+    { description: "LIP BALM \uFFFD 5 G", attributes: { aroma: "Menta" } },
+    { description: "TALLOW PIEL SENSIBLE \u00C2· 4 OZ · SIN PERFUME" },
+    { description: "JABÓN", attributes: { aroma: "Lavanda" }, weight_min: 70, weight_max: 80 },
+  ], "invoice");
+  assert.deepEqual(rows.map(({ product, size }) => [product, size]), [
+    ["BUG BALM", "4 OZ"],
+    ["LIP BALM", "5 G"],
+    ["TALLOW PIEL SENSIBLE", "4 OZ · SIN PERFUME"],
+    ["JABÓN", ""],
+  ]);
+});
+
 test("pending documents use the current schedule for the selected destination", () => {
   assert.equal(saleDocumentSchedule({
     order: { status: "pending", fulfillment_stage: "draft" },

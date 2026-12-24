@@ -2,15 +2,16 @@ type DocumentLine = Record<string, any>;
 type DocumentData = Record<string, any>;
 
 const grams = new Intl.NumberFormat("es-GT", { maximumFractionDigits: 8 });
-const lineSeparator = /\s+(?:·|�|Â·)\s+/;
+// Older descriptions may contain a damaged separator. Read the snapshot as stored.
+export const saleDocumentLineSeparator = /\s+(?:·|\uFFFD|\u00C2·)\s+/;
 
 export function saleDocumentProductName(line: DocumentLine) {
-  const storedName = String(line.description ?? "").split(lineSeparator, 1)[0].trim();
+  const storedName = String(line.description ?? "").split(saleDocumentLineSeparator, 1)[0].trim();
   return storedName || line.current_product_name || "";
 }
 
 export function saleDocumentLineSize(line: DocumentLine) {
-  const [, ...presentation] = String(line.description ?? "").split(lineSeparator);
+  const [, ...presentation] = String(line.description ?? "").split(saleDocumentLineSeparator);
   const attributes = Object.values(line.attributes ?? {}).filter((value): value is string => typeof value === "string");
   const weights = [line.weight_min, line.weight_max]
     .filter(value => value != null && String(value).trim() !== "")
@@ -25,10 +26,20 @@ export function saleDocumentLineSize(line: DocumentLine) {
   return [...parts.values()].join(" · ");
 }
 
-export function visibleSaleDocumentLines(lines: DocumentLine[]) {
+function invoiceVariantName(line: DocumentLine) {
+  const description = String(line.description ?? "");
+  const separator = saleDocumentLineSeparator.exec(description);
+  return separator ? description.slice(separator.index + separator[0].length).trim() : "";
+}
+
+export function visibleSaleDocumentLines(lines: DocumentLine[], format: "order" | "invoice" = "order") {
   return lines
     .filter((line) => !line.price_reference?.preparation_gift)
-    .map((line) => ({ line, product: saleDocumentProductName(line), size: saleDocumentLineSize(line) }));
+    .map((line) => ({
+      line,
+      product: saleDocumentProductName(line),
+      size: format === "invoice" ? invoiceVariantName(line) : saleDocumentLineSize(line),
+    }));
 }
 
 export function saleDocumentSchedule(data: DocumentData) {

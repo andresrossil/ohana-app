@@ -1,6 +1,7 @@
 import { operationStarted, operationFinished } from "./navigation-protection";
 import { supabase as db } from "./client";
 import { useEffect, useState } from "react";
+import { operationErrorText } from "./operation-error-text";
 export type Row = Record<string, any>;
 export const today = () => new Date().toLocaleDateString("en-CA");
 export const money = (n: any, c = "GTQ") =>
@@ -111,7 +112,7 @@ export function useOperation(company: string, module: string) {
       await work();
       succeeded = true;
     } catch (e: any) {
-      setError(e.message || "No se pudo completar la operación");
+      setError(operationErrorText(e.message) || "No se pudo completar la operación");
     } finally {
       setBusy(false);
       operationFinished(succeeded);

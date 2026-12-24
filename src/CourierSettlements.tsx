@@ -25,10 +25,10 @@ function InvoiceDelivery({company,invoice}:{company:string;invoice:Row}){
    setError("");
    void courierRead(company,"order",{order:invoice.order_id}).then(setDetail).catch(()=>setError("No se pudo consultar la entrega."));
   }
- }}><summary>Informaci�n de entrega</summary>
-  <p>{detail?.delivery?.address||invoice.address||"Sin direcci�n"}</p>
+ }}><summary>Información de entrega</summary>
+  <p>{detail?.delivery?.address||invoice.address||"Sin dirección"}</p>
   {detail?.summary?.balance!=null&&<small>Saldo de la factura {money(detail.summary.balance,detail.order?.currency)}</small>}
-  {detail?.delivery?.guide&&<small>Gu�a {detail.delivery.guide}</small>}
+  {detail?.delivery?.guide&&<small>Guía {detail.delivery.guide}</small>}
   {detail?.order?.customer_snapshot?.phone&&<small>{detail.order.customer_snapshot.phone}</small>}
   {detail?.delivery?.notes&&<small>{detail.delivery.notes}</small>}
   {error&&<p role="alert">{error}</p>}
@@ -70,7 +70,7 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
  useEffect(()=>{
   if(initialId){onInitialOpen?.();void open(initialId);}
  },[company,initialId]);
- const close=async()=>{if(state.busy)return;if((dirty||exchangeDirty||cancelling)&&!(await confirmAction("Hay cambios sin guardar. �Salir sin guardar?")))return;setDocument(null);setPaying(false);setDirty(false);setExchangeDirty(false);setCancelling(false);};
+ const close=async()=>{if(state.busy)return;if((dirty||exchangeDirty||cancelling)&&!(await confirmAction("Hay cambios sin guardar. ¿Salir sin guardar?")))return;setDocument(null);setPaying(false);setDirty(false);setExchangeDirty(false);setCancelling(false);};
  useEffect(()=>{if(document?.state!=="draft")return;const transfers=new Set(pending.filter(p=>p.payment_method==="transfer").map(p=>p.order_id));if(items.some(i=>transfers.has(i.order_id)&&(i.payment_id||i.collection_pending)))setDirty(true);},[pending,items,document?.state]);
  const eligible=pending.filter(p=>!p.reserved_id||p.reserved_id===document?.id);
  const chosen=eligible.filter(p=>choices[p.order_id]?.selected);
@@ -93,7 +93,7 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
   orders:chosen.map(p=>({order:p.order_id,mark_collected:p.payment_method!=="transfer"&&choices[p.order_id].mark_collected,
     extra_cash:p.payment_method==="transfer"?"0":choices[p.order_id].extra_cash||"0"})),
  });
- const save=()=>state.run(async()=>{if(!document)return;const differences=chosen.filter(p=>p.payment_method!=="transfer"&&choices[p.order_id].mark_collected&&Math.round(Number(choices[p.order_id].extra_cash||0)*100)!==Math.round(Number(p.expected_cash)*100));if(differences.length&&!(await confirmAction(differences.map(p=>`Pedido #${commercialOrderNumber(p)} � ${p.customer}\nTotal de factura: ${money(p.invoice_total)} � Pendiente: ${money(p.expected_cash)}\nEfectivo adicional cobrado: ${money(choices[p.order_id].extra_cash)}\nDiferencia: ${money(Math.abs(Number(choices[p.order_id].extra_cash||0)-Number(p.expected_cash)))} (${Number(choices[p.order_id].extra_cash||0)>Number(p.expected_cash)?"excedente a favor":"faltante por pagar"})`).join("\n\n")+"\n�Son correctos estos cobros?",{title:"Revisar efectivo cobrado",confirmText:"S�, guardar cobros"})))return;const saved=await keyedRequest(company,"courier_operations",{...draftPayload(),cash_discrepancies_confirmed:differences.length>0},"settlement_save");setDetail(await courierRead(company,"settlement",{id:saved.id}));await load();});
+ const save=()=>state.run(async()=>{if(!document)return;const differences=chosen.filter(p=>p.payment_method!=="transfer"&&choices[p.order_id].mark_collected&&Math.round(Number(choices[p.order_id].extra_cash||0)*100)!==Math.round(Number(p.expected_cash)*100));if(differences.length&&!(await confirmAction(differences.map(p=>`Pedido #${commercialOrderNumber(p)} · ${p.customer}\nTotal de factura: ${money(p.invoice_total)} · Pendiente: ${money(p.expected_cash)}\nEfectivo adicional cobrado: ${money(choices[p.order_id].extra_cash)}\nDiferencia: ${money(Math.abs(Number(choices[p.order_id].extra_cash||0)-Number(p.expected_cash)))} (${Number(choices[p.order_id].extra_cash||0)>Number(p.expected_cash)?"excedente a favor":"faltante por pagar"})`).join("\n\n")+"\n¿Son correctos estos cobros?",{title:"Revisar efectivo cobrado",confirmText:"Sí, guardar cobros"})))return;const saved=await keyedRequest(company,"courier_operations",{...draftPayload(),cash_discrepancies_confirmed:differences.length>0},"settlement_save");setDetail(await courierRead(company,"settlement",{id:saved.id}));await load();});
  const finalize=async()=>{
   if(finalizing.current||state.busy||!draft||validation)return;
   finalizing.current=true;
@@ -104,7 +104,7 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
      method:exchange.method,exchange_date:exchange.exchange_date,exchange_notes:exchange.exchange_notes,
     });
     setDocument(null);setDirty(false);setExchangeDirty(false);setCancelling(false);
-    setSuccess("Liquidaci�n finalizada.");
+    setSuccess("Liquidación finalizada.");
     setQuery("");
     if(Object.values(filters).some(Boolean))setFilters(emptyFilters);
     else await load();
@@ -114,7 +114,7 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
  const beginPayment=()=>{setExchange({...blankExchange(),actual_amount:String(Math.abs(remaining)),direction:remaining>=0?"received":"paid"});setExchangeDirty(false);setPaying(true);};
  const confirm=()=>state.run(async()=>{if(!document)return;const amount=Number(exchange.actual_amount||0),left=Math.abs(remaining)-amount;
   if(amount<0||left<0||(!draft&&amount===0))throw Error("El pago no puede superar el saldo pendiente.");
-  if(!(await confirmAction(`${courierBalanceText(remaining,courierName)}.\nImporte pagado: ${money(amount)}.\nSaldo pendiente despu�s del pago: ${money(left)}.\n�${draft?"Liquidar el documento":"Registrar este pago"}?`)))return;
+  if(!(await confirmAction(`${courierBalanceText(remaining,courierName)}.\nImporte pagado: ${money(amount)}.\nSaldo pendiente después del pago: ${money(left)}.\n¿${draft?"Liquidar el documento":"Registrar este pago"}?`)))return;
   await keyedRequest(company,"courier_operations",{id:document.id,amount:exchange.actual_amount,method:exchange.method,date:exchange.exchange_date,notes:exchange.exchange_notes,expected_revision:document.revision,expected_remaining:remaining},"settlement_payment");
   setDetail(await courierRead(company,"settlement",{id:document.id}));setPaying(false);setExchangeDirty(false);setExchange(blankExchange());await load();
  });
@@ -124,7 +124,7 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
  const canSave=state.canWrite&&draft&&!paying;
  const disabledSettle=state.busy;
  const validation=!document?.courier_id?"Selecciona un mensajero.":!chosen.length?"Selecciona al menos una factura.":
-  chosen.length>300?"Selecciona hasta 300 facturas.":awaitingPreparation?"Confirma la preparaci�n de las facturas seleccionadas.":
+  chosen.length>300?"Selecciona hasta 300 facturas.":awaitingPreparation?"Confirma la preparación de las facturas seleccionadas.":
   unresolvedCash?"Confirma el efectivo pendiente y resuelve las diferencias antes de liquidar.":
   !document.settled_on||document.settled_on>today()?"Indica una fecha del documento actual o anterior.":
   !exchange.exchange_date||exchange.exchange_date>today()?"Indica una fecha del intercambio actual o anterior.":"";
@@ -133,17 +133,17 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
  return <>
   <header className="commercial-list-header settlement-list-header"><h1><AppIcon name="module.settlements"/> Liquidaciones</h1>
    {state.canWrite&&<AppButton iconKey="action.add" disabled={state.busy} onClick={()=>open()}>+ Nueva</AppButton>}
-   <AppButton className="secondary" iconKey="action.refresh" aria-label="Actualizar" title="Actualizar" disabled={state.busy} onClick={()=>state.run(load)}>�</AppButton>
+   <AppButton className="secondary" iconKey="action.refresh" aria-label="Actualizar" title="Actualizar" disabled={state.busy} onClick={()=>state.run(load)}/>
   </header>
   {!document&&state.error&&<p className="error"><AppIcon name="status.error"/>{state.error}</p>}
   {success&&<p role="status">{success}</p>}
   <section className="settlement-list">
-   <input type="search" aria-label="Buscar liquidaciones" placeholder="N�mero de liquidaci�n o mensajero" value={query} onChange={e=>setQuery(e.target.value)}/>
-   <div className="commercial-toggle settlement-status-filters" role="group" aria-label="Estado de liquidaci�n">
+   <input type="search" aria-label="Buscar liquidaciones" placeholder="Número de liquidación o mensajero" value={query} onChange={e=>setQuery(e.target.value)}/>
+   <div className="commercial-toggle settlement-status-filters" role="group" aria-label="Estado de liquidación">
     {[["","Todas"],["draft","Borradores"],["settled","Liquidadas"],["cancelled","Canceladas"],["pending","Pendientes"],["partial","Parciales"]].map(([key,label])=><button key={key} type="button" className="secondary" aria-pressed={filters.state===key} onClick={()=>setFilters({...filters,state:key})}>{label}</button>)}
    </div>
    <div className="commercial-filter-actions">
-    <details className="commercial-details"><summary>M�s filtros</summary><div className="commercial-fields">
+    <details className="commercial-details"><summary>Más filtros</summary><div className="commercial-fields">
       <label>Mensajero<SearchSelect value={filters.courier} onChange={e=>setFilters({...filters,courier:e.target.value})}><option value="">Todos los mensajeros</option>{couriers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</SearchSelect></label>
       <label>Fecha desde<input type="date" value={filters.from} onChange={e=>setFilters({...filters,from:e.target.value})}/></label>
       <label>Fecha hasta<input type="date" min={filters.from||undefined} value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/></label>
@@ -151,20 +151,20 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
     {filtersActive&&<button className="secondary" type="button" onClick={()=>{setQuery("");setFilters(emptyFilters);}}>Limpiar filtros</button>}
     {filters.courier&&<button className="secondary" type="button" onClick={openAccount}>Ver cuenta del mensajero</button>}
    </div>
-   <div className="commercial-desktop table-wrap"><ResponsiveTable><thead><tr><th>N�mero</th><th>Fecha</th><th>Mensajero</th><th>Pedidos</th><th>Efectivo</th><th>Env�os</th><th>Resultado</th><th>Liquidado</th><th>Saldo</th><th>Estado</th></tr></thead><tbody>{displayed.map(s=><tr key={s.id}><td data-sort-value={s.number}><button className="commercial-link" type="button" onClick={()=>open(s.id)}>{settlementNumber(s.number)}</button></td><td data-sort-value={s.settled_on}>{dateLabel(s.settled_on)}</td><td>{s.courier_name}</td><td data-sort-value={s.order_count}>{s.order_count}</td><td data-sort-value={s.collected}>{money(s.collected)}</td><td data-sort-value={s.shipping_cost}>{money(s.shipping_cost)}</td><td data-sort-value={s.net} data-tone={settlementTone(Number(s.net),s.state)}>{settlementResult(Number(s.net),s.state)}</td><td data-sort-value={s.paid_total}>{money(s.paid_total)}</td><td data-sort-value={s.remaining}>{money(s.remaining)}</td><td><span className="commercial-chip" data-state={s.state}>{states[s.state]||s.state}</span></td></tr>)}</tbody></ResponsiveTable></div>
+   <div className="commercial-desktop table-wrap"><ResponsiveTable><thead><tr><th>Número</th><th>Fecha</th><th>Mensajero</th><th>Pedidos</th><th>Efectivo</th><th>Envíos</th><th>Resultado</th><th>Liquidado</th><th>Saldo</th><th>Estado</th></tr></thead><tbody>{displayed.map(s=><tr key={s.id}><td data-sort-value={s.number}><button className="commercial-link" type="button" onClick={()=>open(s.id)}>{settlementNumber(s.number)}</button></td><td data-sort-value={s.settled_on}>{dateLabel(s.settled_on)}</td><td>{s.courier_name}</td><td data-sort-value={s.order_count}>{s.order_count}</td><td data-sort-value={s.collected}>{money(s.collected)}</td><td data-sort-value={s.shipping_cost}>{money(s.shipping_cost)}</td><td data-sort-value={s.net} data-tone={settlementTone(Number(s.net),s.state)}>{settlementResult(Number(s.net),s.state)}</td><td data-sort-value={s.paid_total}>{money(s.paid_total)}</td><td data-sort-value={s.remaining}>{money(s.remaining)}</td><td><span className="commercial-chip" data-state={s.state}>{states[s.state]||s.state}</span></td></tr>)}</tbody></ResponsiveTable></div>
    <div className="commercial-mobile">{displayed.map(s=><article className="commercial-card" key={s.id}>
     <button type="button" className="commercial-card-open" onClick={()=>open(s.id)}>
      <span className="commercial-card-heading"><strong>{settlementNumber(s.number)}</strong><span className="commercial-chip" data-state={s.state}>{states[s.state]||s.state}</span></span>
-     <span>{s.courier_name} � {dateLabel(s.settled_on)} � {s.order_count} {Number(s.order_count)===1?"pedido":"pedidos"}</span>
-     <span className="settlement-card-amounts"><small>Efectivo {money(s.collected)}</small><small>Env�os {money(s.shipping_cost)}</small></span>
+     <span>{s.courier_name} · {dateLabel(s.settled_on)} · {s.order_count} {Number(s.order_count)===1?"pedido":"pedidos"}</span>
+     <span className="settlement-card-amounts"><small>Efectivo {money(s.collected)}</small><small>Envíos {money(s.shipping_cost)}</small></span>
      <strong data-tone={settlementTone(Number(s.net),s.state)}>{settlementResult(Number(s.net),s.state)}</strong>
     </button>
-    <details className="commercial-details"><summary aria-label="Importe liquidado y saldo pendiente">Detalles</summary><p>Liquidado {money(s.paid_total)} � Saldo pendiente {money(s.remaining)}</p></details>
+    <details className="commercial-details"><summary aria-label="Importe liquidado y saldo pendiente">Detalles</summary><p>Liquidado {money(s.paid_total)} · Saldo pendiente {money(s.remaining)}</p></details>
    </article>)}</div>
    {!displayed.length&&<p className="empty">No hay liquidaciones para estos filtros.</p>}
   </section>
-  {document&&<div className="overlay commercial-overlay"><section className="modal courier-dialog settlement-dialog commercial-dialog" role="dialog" aria-modal="true" aria-label="Liquidaci�n de mensajer�a" data-navigation-dirty={dirty||exchangeDirty||cancelling}>
-   <header className="commercial-header"><div><h2>{document.number?settlementNumber(document.number):"Nueva liquidaci�n"}</h2><small><span className="commercial-chip" data-state={document.state}>{states[document.state]}</span> � {dateLabel(document.settled_on)}</small></div><AppButton className="secondary" iconKey="action.cancel" aria-label="Cerrar" disabled={state.busy} onClick={close}>�</AppButton></header>
+  {document&&<div className="overlay commercial-overlay"><section className="modal courier-dialog settlement-dialog commercial-dialog" role="dialog" aria-modal="true" aria-label="Liquidación de mensajería" data-navigation-dirty={dirty||exchangeDirty||cancelling}>
+   <header className="commercial-header"><div><h2>{document.number?settlementNumber(document.number):"Nueva liquidación"}</h2><small><span className="commercial-chip" data-state={document.state}>{states[document.state]}</span> · {dateLabel(document.settled_on)}</small></div><AppButton className="secondary" iconKey="action.cancel" aria-label="Cerrar" disabled={state.busy} onClick={close}>×</AppButton></header>
    <div className="commercial-body">
    {state.error&&<p className="error"><AppIcon name="status.error"/>{state.error}</p>}
    <form id="settlement-draft" data-dirty-managed onSubmit={e=>{e.preventDefault();const button=(e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;if(button?.value==="finalize")void finalize();else void save();}}><fieldset className="commercial-fields" disabled={!state.canWrite||state.busy||!draft}>
@@ -181,12 +181,12 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
      const invoiceBalance=p.balance??(p.payment_method==="transfer"?null:p.expected_cash);
      return <article className="commercial-card" key={p.order_id}>
       <label className="settlement-check"><input aria-label={`Incluir pedido ${p.number}`} type="checkbox" disabled={disabled} checked={choice.selected} onChange={e=>choose(p.order_id,{selected:e.target.checked})}/> <strong>{p.customer}</strong></label>
-      <div className="commercial-card-heading"><small>Pedido #{commercialOrderNumber(p)}{p.invoice_number ? ` · Factura #${p.invoice_number}` : ""} · {commercialOrderSource(p)}{p.zone?" � "+deliveryZoneLabel(p.zone):p.department?" � "+p.department:p.address?" � "+p.address.split(/[�,]/)[0].slice(0,44):""}</small><span className="commercial-chip">{p.needs_preparation?"Pendiente de preparar":"Preparada"}</span></div>
+      <div className="commercial-card-heading"><small>Pedido #{commercialOrderNumber(p)}{p.invoice_number ? ` · Factura #${p.invoice_number}` : ""} · {commercialOrderSource(p)}{p.zone?" · "+deliveryZoneLabel(p.zone):p.department?" · "+p.department:p.address?" · "+p.address.split(/[·,]/)[0].slice(0,44):""}</small><span className="commercial-chip">{p.needs_preparation?"Pendiente de preparar":"Preparada"}</span></div>
       {reserved&&<small>Reservada en {settlementNumber(p.reserved_number)}</small>}
       <dl className="commercial-metrics"><div><dt>Total</dt><dd>{money(p.invoice_total)}</dd></div><div><dt>Pagado a OHANA</dt><dd>{money(p.direct_paid??0)}</dd></div><div><dt>Pendiente</dt><dd><strong>{invoiceBalance==null?"Ver entrega":money(invoiceBalance)}</strong></dd></div></dl>
-      <div className="commercial-card-heading"><small>Costo real del env�o</small><strong>{money(p.shipping_cost)}</strong></div>
-      {p.needs_preparation&&<button type="button" className="secondary" disabled={disabled} onClick={()=>setPreparing(p.order_id)}>Confirmar preparaci�n</button>}
-      {p.payment_method==="transfer"?<small>Transferencia � solo env�o</small>:<>
+      <div className="commercial-card-heading"><small>Costo real del envío</small><strong>{money(p.shipping_cost)}</strong></div>
+      {p.needs_preparation&&<button type="button" className="secondary" disabled={disabled} onClick={()=>setPreparing(p.order_id)}>Confirmar preparación</button>}
+      {p.payment_method==="transfer"?<small>Transferencia · solo envío</small>:<>
        {Number(p.collected)>0&&<small>Efectivo ya registrado {money(p.collected)}</small>}
        {!p.needs_preparation&&Number(p.expected_cash)>0&&<div className="settlement-cash">
         <label className="settlement-check"><input type="checkbox" checked={choice.mark_collected} disabled={disabled||!choice.selected} onChange={e=>choose(p.order_id,{mark_collected:e.target.checked,extra_cash:e.target.checked?String(p.expected_cash):""})}/> Confirmar efectivo cobrado</label>
@@ -197,18 +197,18 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
      </article>;
     })}</div>
     {!pending.length&&<p>No hay pedidos disponibles para este mensajero.</p>}
-   </>:<div className="table-wrap"><ResponsiveTable><thead><tr><th>Pedido</th><th>Fecha de entrega</th><th>Cliente</th><th>Concepto</th><th>Importe hist�rico</th></tr></thead><tbody>{items.map(i=><tr key={i.id}><td>#{commercialOrderNumber(i.snapshot)}{i.snapshot.invoice_number && <div>Factura #{i.snapshot.invoice_number}</div>}<small>{commercialOrderSource(i.snapshot)}</small></td><td>{i.snapshot.delivered_at?new Date(i.snapshot.delivered_at).toLocaleDateString("es-GT"):"-"}</td><td>{i.snapshot.customer}</td><td>{i.delivery_id?"Costo de env�o":"Efectivo cobrado"}</td><td data-sort-value={i.amount}>{money(i.amount)}</td></tr>)}</tbody></ResponsiveTable></div>}
+   </>:<div className="table-wrap"><ResponsiveTable><thead><tr><th>Pedido</th><th>Fecha de entrega</th><th>Cliente</th><th>Concepto</th><th>Importe histórico</th></tr></thead><tbody>{items.map(i=><tr key={i.id}><td>#{commercialOrderNumber(i.snapshot)}{i.snapshot.invoice_number && <div>Factura #{i.snapshot.invoice_number}</div>}<small>{commercialOrderSource(i.snapshot)}</small></td><td>{i.snapshot.delivered_at?new Date(i.snapshot.delivered_at).toLocaleDateString("es-GT"):"-"}</td><td>{i.snapshot.customer}</td><td>{i.delivery_id?"Costo de envío":"Efectivo cobrado"}</td><td data-sort-value={i.amount}>{money(i.amount)}</td></tr>)}</tbody></ResponsiveTable></div>}
    </form>
-   <section className="settlement-summary"><h3>Resumen � {invoiceCount} {invoiceCount===1?"factura":"facturas"}</h3><dl>
-    <div><dt>Efectivo cobrado</dt><dd>{money(collected)}</dd></div><div><dt>Costo de env�os</dt><dd>{money(cost)}</dd></div>
+   <section className="settlement-summary"><h3>Resumen · {invoiceCount} {invoiceCount===1?"factura":"facturas"}</h3><dl>
+    <div><dt>Efectivo cobrado</dt><dd>{money(collected)}</dd></div><div><dt>Costo de envíos</dt><dd>{money(cost)}</dd></div>
     <div className="settlement-final"><dt>Resultado neto</dt><dd data-tone={settlementTone(net,document.state)}>{settlementResult(net,document.state)}</dd></div>
     {!draft&&document.state!=="cancelled"&&<><div><dt>Importe liquidado</dt><dd>{money(paidTotal)}</dd></div><div><dt>Saldo pendiente</dt><dd data-tone={settlementTone(remaining,document.state)}>{settlementResult(remaining,document.state)}</dd></div></>}
-   </dl>{document.courier_id&&<p className="muted">Saldo acumulado de {courierName} � {courierBalanceText(balance,courierName)}</p>}</section>
+   </dl>{document.courier_id&&<p className="muted">Saldo acumulado de {courierName} · {courierBalanceText(balance,courierName)}</p>}</section>
    {canSave&&<fieldset form="settlement-draft" className="commercial-fields settlement-exchange" disabled={state.busy}>
-    <div className="form-wide"><strong data-tone={settlementTone(net,"draft")}>{net>0?`OHANA recibe de ${courierName}`:net<0?`OHANA paga a ${courierName}`:"Sin intercambio de dinero"} � {money(Math.abs(net))}</strong></div>
+    <div className="form-wide"><strong data-tone={settlementTone(net,"draft")}>{net>0?`OHANA recibe de ${courierName}`:net<0?`OHANA paga a ${courierName}`:"Sin intercambio de dinero"} · {money(Math.abs(net))}</strong></div>
     <label>{net>0?"Importe recibido":net<0?"Importe pagado":"Importe del intercambio"}<MoneyInput compact readOnly value={Math.abs(net).toFixed(2)}/></label>
     <label>Fecha del intercambio<input type="date" max={today()} value={exchange.exchange_date} onChange={e=>editExchange("exchange_date",e.target.value)}/></label>
-    <div role="group" aria-label="M�todo del intercambio" className="commercial-toggle form-wide">
+    <div role="group" aria-label="Método del intercambio" className="commercial-toggle form-wide">
      {[["cash","Efectivo"],["transfer","Transferencia"]].map(([method,label])=><button key={method} type="button" className="secondary" aria-pressed={exchange.method===method} onClick={()=>editExchange("method",method)}>{label}</button>)}
     </div>
     <details className="form-wide commercial-details"><summary>Observaciones del intercambio</summary><input aria-label="Observaciones del intercambio" maxLength={2000} value={exchange.exchange_notes} onChange={e=>editExchange("exchange_notes",e.target.value)}/></details>
@@ -217,13 +217,13 @@ export default function CourierSettlements({company,brand,onDirty,initialId,onIn
    {paying&&state.canWrite&&<form id="settlement-final-payment" onSubmit={e=>{e.preventDefault();void confirm();}}><fieldset className="commercial-fields" disabled={state.busy}>
     <legend>Registrar pago</legend><p className="form-wide settlement-balance">{courierBalanceText(remaining,courierName)}</p>
     <label>Importe realmente pagado<MoneyInput compact required min="0.01" max={Math.abs(remaining)} value={exchange.actual_amount} onChange={e=>editExchange("actual_amount",e.target.value)}/></label>
-    <label>M�todo<SearchSelect value={exchange.method} onChange={e=>editExchange("method",e.target.value)}><option value="cash">Efectivo</option><option value="transfer">Transferencia bancaria</option></SearchSelect></label>
+    <label>Método<SearchSelect value={exchange.method} onChange={e=>editExchange("method",e.target.value)}><option value="cash">Efectivo</option><option value="transfer">Transferencia bancaria</option></SearchSelect></label>
     <label>Fecha<input required type="date" max={today()} value={exchange.exchange_date} onChange={e=>editExchange("exchange_date",e.target.value)}/></label>
-    <label>Observaciones � opcional<input maxLength={2000} value={exchange.exchange_notes} onChange={e=>editExchange("exchange_notes",e.target.value)}/></label>
+    <label>Observaciones · opcional<input maxLength={2000} value={exchange.exchange_notes} onChange={e=>editExchange("exchange_notes",e.target.value)}/></label>
    </fieldset></form>}
-   {!draft&&<><h3>Historial de pagos</h3><div className="table-wrap"><ResponsiveTable><thead><tr><th>Fecha</th><th>Importe</th><th>M�todo</th><th>Observaciones</th><th>Estado</th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td>{p.occurred_on}</td><td data-sort-value={Math.abs(Number(p.signed_amount))}>{money(Math.abs(Number(p.signed_amount)))}</td><td>{p.method==="cash"?"Efectivo":p.method==="transfer"?"Transferencia":"No registrado"}</td><td>{p.notes||"-"}</td><td>{p.reversed?"Revertido":"Registrado"}</td></tr>)}</tbody></ResponsiveTable></div>{!payments.length&&<p>Sin pagos registrados.</p>}{document.state==="cancelled"&&<p>Liquidaci�n anulada; se conserva su historial.</p>}</>}
-   {document.id&&document.state!=="cancelled"&&state.canWrite&&<div className="form-actions"><AppButton className="secondary settlement-annul" disabled={state.busy} onClick={()=>{setCancelling(true);setReason("");}}>Anular liquidaci�n</AppButton></div>}
-   {cancelling&&<form onSubmit={e=>{e.preventDefault();void state.run(async()=>{if(!(await confirmAction("�Anular esta liquidaci�n? Se revertir�n sus movimientos y cobros generados; se conservar� el historial. Si existen compensaciones posteriores, primero deber�s revertirlas. No se realizan devoluciones bancarias autom�ticamente.")))return;await keyedRequest(company,"courier_operations",{id:document.id,reason},"settlement_cancel");setDetail(await courierRead(company,"settlement",{id:document.id}));setCancelling(false);setExchangeDirty(false);await load();});}}><label>Motivo<input required minLength={5} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label><div className="form-actions"><AppButton disabled={state.busy}>Confirmar anulaci�n</AppButton><AppButton type="button" className="secondary" onClick={()=>setCancelling(false)}>Cancelar</AppButton></div></form>}
+   {!draft&&<><h3>Historial de pagos</h3><div className="table-wrap"><ResponsiveTable><thead><tr><th>Fecha</th><th>Importe</th><th>Método</th><th>Observaciones</th><th>Estado</th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td>{p.occurred_on}</td><td data-sort-value={Math.abs(Number(p.signed_amount))}>{money(Math.abs(Number(p.signed_amount)))}</td><td>{p.method==="cash"?"Efectivo":p.method==="transfer"?"Transferencia":"No registrado"}</td><td>{p.notes||"-"}</td><td>{p.reversed?"Revertido":"Registrado"}</td></tr>)}</tbody></ResponsiveTable></div>{!payments.length&&<p>Sin pagos registrados.</p>}{document.state==="cancelled"&&<p>Liquidación anulada; se conserva su historial.</p>}</>}
+   {document.id&&document.state!=="cancelled"&&state.canWrite&&<div className="form-actions"><AppButton className="secondary settlement-annul" disabled={state.busy} onClick={()=>{setCancelling(true);setReason("");}}>Anular liquidación</AppButton></div>}
+   {cancelling&&<form onSubmit={e=>{e.preventDefault();void state.run(async()=>{if(!(await confirmAction("¿Anular esta liquidación? Se revertirán sus movimientos y cobros generados; se conservará el historial. Si existen compensaciones posteriores, primero deberás revertirlas. No se realizan devoluciones bancarias automáticamente.")))return;await keyedRequest(company,"courier_operations",{id:document.id,reason},"settlement_cancel");setDetail(await courierRead(company,"settlement",{id:document.id}));setCancelling(false);setExchangeDirty(false);await load();});}}><label>Motivo<input required minLength={5} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label><div className="form-actions"><AppButton disabled={state.busy}>Confirmar anulación</AppButton><AppButton type="button" className="secondary" onClick={()=>setCancelling(false)}>Cancelar</AppButton></div></form>}
    {document.cancel_reason&&<p>Motivo: {document.cancel_reason}</p>}
    </div>
    {(canSave||canSettle||(paying&&state.canWrite))&&<footer className="commercial-footer">

@@ -41,7 +41,7 @@ export default function AdminBatchPayments({ company, orders, onClose, onSaved }
     {state.error && <p className="error" role="alert">{state.error}</p>}
     <form onSubmit={event=>{event.preventDefault();void state.run(save);}}>
       <div className="settings-grid">
-        <label>M�todo<SearchSelect disabled={state.busy} value={method} onChange={event=>{attempt.current=null;setMethod(event.target.value);}}><option value="cash">Efectivo</option><option value="transfer">Transferencia</option></SearchSelect></label>
+        <label>Método<SearchSelect disabled={state.busy} value={method} onChange={event=>{attempt.current=null;setMethod(event.target.value);}}><option value="cash">Efectivo</option><option value="transfer">Transferencia</option></SearchSelect></label>
         <label>Fecha<input type="date" disabled={state.busy} required max={today()} value={date} onChange={event=>{attempt.current=null;setDate(event.target.value);}}/></label>
       </div>
       <ResponsiveTable showAllMobileFields><thead><tr><th>Factura</th><th>Cliente</th><th>Total</th><th>Saldo</th><th>Importe a registrar</th></tr></thead>

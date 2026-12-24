@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Clock3, CreditCard, Globe2, MapPin, MessageSquareText, Phone, Truck, UserRound } from "lucide-react";
-import { commercialOrderNumber, commercialOrderSource } from "./sales-document-numbers";
+import { commercialOrderNumber, commercialOrderSource, salesDocumentNumber } from "./sales-document-numbers";
 import { deliveryZoneLabel } from "./delivery-address";
 import { adminMoney as money } from "./admin-presentation";
 import type { Row } from "./operations";
@@ -49,11 +49,11 @@ export function SaleDocumentContent({ data, schedule, deliveryInstructions, docu
   const brand = data.document_brand ?? order.customer_snapshot?._document_brand;
   const delivery = data.delivery ?? {};
   const customer = order.customer_snapshot ?? {};
-  const documentLines = visibleSaleDocumentLines(data.lines ?? [])
+  const isDraft = order.fulfillment_stage === "draft";
+  const documentLines = visibleSaleDocumentLines(data.lines ?? [], isDraft ? "order" : "invoice")
     .sort((a, b) => productOrder.compare(a.product, b.product) ||
       Number(a.line.unit_price) - Number(b.line.unit_price));
   const lines: Row[] = documentLines.map(({ line }) => line);
-  const isDraft = order.fulfillment_stage === "draft";
   const closed = order.status === "cancelled" || order.status === "expired";
   const currency = order.currency;
   const subtotal = roundMoney(lines.reduce((sum, line) => sum + saleLineTotals(line).gross, 0));
@@ -70,9 +70,12 @@ export function SaleDocumentContent({ data, schedule, deliveryInstructions, docu
         {isDraft && !closed && <span className="document-state">Pendiente de confirmación</span>}
         {closed && <span className="document-state">{order.status === "cancelled" ? "Cancelado" : "Vencido"}</span>}
       </div>
-      <div className="document-number"><strong>Pedido #{commercialOrderNumber(order, true)}</strong>
-        {!isDraft && order.invoice_number && <><br />Factura #{order.invoice_number}</>}
-        <br />Origen: {commercialOrderSource(order)}<br />Fecha: {documentDate.format(new Date(order.created_at))}</div>
+      <div className="document-number">
+        {isDraft
+          ? <><strong>Pedido #{commercialOrderNumber(order, true)}</strong><br />Origen: {commercialOrderSource(order)}</>
+          : <strong>#{salesDocumentNumber(order, true)}</strong>}
+        <br />Fecha: {documentDate.format(new Date(order.created_at))}
+      </div>
     </header>
 
     <div className="document-pair">
@@ -96,7 +99,7 @@ export function SaleDocumentContent({ data, schedule, deliveryInstructions, docu
         {documentLines.map(({ line, product, size }) => {
           const amounts = saleLineTotals(line);
           return <tr key={line.id}>
-            <td>{[product, size].filter(Boolean).join(" · ")}{line.is_gift && <small>Regalo</small>}</td>
+            <td>{[product, size].filter(Boolean).join(" · ")}{isDraft && line.is_gift && <small>Regalo</small>}</td>
             <td>{line.quantity}</td>
             <td>{money(line.unit_price, currency)}</td>
             {discount > 0 && <td>{amounts.discount > 0 ? money(amounts.discount, currency) : "-"}</td>}

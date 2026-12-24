@@ -141,7 +141,8 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
     if (format === "label") [data] = await withCurrentLabelPhones([data]);
     const details = await saleDocumentDetails(data, format);
     if (preview.closed) return;
-    doc.title = `${title} · #${salesDocumentNumber(data.order)}`;
+    const documentTitle = format === "invoice" && data.order.fulfillment_stage !== "draft" ? "Factura" : title;
+    doc.title = `${documentTitle} · #${salesDocumentNumber(data.order)}`;
     root.render(<SaleDocument {...details} onPrint={() => preview.print()} />);
   };
   if (typeof source === "function") {
