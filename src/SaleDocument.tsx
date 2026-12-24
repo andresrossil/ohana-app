@@ -1,5 +1,6 @@
 import { salesDocumentNumber } from "./sales-document-numbers";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Download, Printer } from "lucide-react";
 import { supabase } from "./client";
@@ -72,19 +73,64 @@ async function withCurrentLabelPhones(orders: Row[]) {
   }));
 }
 
-async function saleDocumentDetails(data: Row, format: "invoice" | "label"): Promise<{
+function saleDocumentDetails(data: Row, format: "invoice" | "label", logoUrl = ""): {
   data: Row;
   format: "invoice" | "label";
   schedule: string;
   deliveryInstructions: string;
   customerWarning: string;
-}> {
-  const refreshed = data;
-  const delivery = refreshed.delivery ?? {};
-  const schedule = saleDocumentSchedule({ ...refreshed, delivery });
-  const deliveryInstructions = saleDocumentDeliveryInstructions(refreshed);
-  const customerWarning = refreshed.master_data_warning || "";
-  return { data: { ...refreshed, delivery }, format, schedule, deliveryInstructions, customerWarning };
+  logoUrl: string;
+} {
+  return {
+    data, format, logoUrl,
+    schedule: saleDocumentSchedule(data),
+    deliveryInstructions: saleDocumentDeliveryInstructions(data),
+    customerWarning: data.master_data_warning || "",
+  };
+}
+
+async function currentDocumentBrand(company: string) {
+  const [identity, settings] = await Promise.all([
+    supabase.from("companies").select("name,logo_path").eq("id", company).single(),
+    supabase.from("company_settings").select("details,appearance").eq("company_id", company).maybeSingle(),
+  ]);
+  if (identity.error || settings.error) throw new Error("No se pudieron consultar los datos vigentes de la empresa.");
+  const details = settings.data?.details ?? {};
+  const logoPath = details.document_logo_path || identity.data.logo_path;
+  let logoUrl = "";
+  if (logoPath === "brand:ohana") {
+    logoUrl = import.meta.env.BASE_URL + "brand/ohana-logo.png";
+  } else if (logoPath) {
+    const { data, error } = await supabase.storage.from("company-logos").createSignedUrl(logoPath, 300);
+    if (error || !data?.signedUrl) throw new Error("No se pudo cargar el logotipo vigente.");
+    logoUrl = data.signedUrl;
+  }
+  if (logoUrl) {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.src = logoUrl;
+    await image.decode();
+  }
+  return {
+    logoUrl,
+    brand: { name: identity.data.name, primary: settings.data?.appearance?.primary, social: details.social },
+  };
+}
+
+type DocumentDetails = ReturnType<typeof saleDocumentDetails>;
+
+async function manualDocumentDetails(rows: Row[]): Promise<DocumentDetails[]> {
+  const brands = new Map<string, ReturnType<typeof currentDocumentBrand>>();
+  return Promise.all(rows.map(async data => {
+    const company: string = data.order.company_id;
+    let current = brands.get(company);
+    if (!current) {
+      current = currentDocumentBrand(company);
+      brands.set(company, current);
+    }
+    const { brand, logoUrl } = await current;
+    return saleDocumentDetails({ ...data, document_brand: brand }, "invoice", logoUrl);
+  }));
 }
 
 export function openInvoiceSelection(company: string, orderIds: string[]) {
@@ -122,106 +168,131 @@ export function openSaleDocument(source: Row | (() => Promise<Row | Row[]>), for
   if (isShippingLabel) container.className = "shipping-label-sheet";
   doc.body.replaceChildren(container);
   const root = createRoot(container);
+  async function loadManualDocuments() {
+    const result = typeof source === "function" ? await source() : source;
+    return manualDocumentDetails(Array.isArray(result) ? result : [result]);
+  }
+  const loading = <p className="print-controls" role="status">Cargando documento.</p>;
+  const failed = () => {
+    if (!preview.closed) root.render(<p className="print-controls" role="alert">No se pudo cargar el documento con los datos vigentes. Cierra esta ventana y vuelve a intentarlo.</p>);
+  };
+  preview.addEventListener("pagehide", () => root.unmount(), { once: true });
+  root.render(loading);
+  if (format === "invoice") {
+    void loadManualDocuments().then(invoices => {
+      if (preview.closed) return;
+      if (invoices.length !== 1) {
+        doc.title = "Facturas";
+        root.render(<InvoiceBatch invoices={invoices} refresh={loadManualDocuments} onPrint={() => preview.print()} />);
+        return;
+      }
+      const [invoice] = invoices;
+      const order = invoice.data.order;
+      doc.title = `${order.fulfillment_stage === "draft" ? "Pedido" : "Factura"} · #${salesDocumentNumber(order)}`;
+      root.render(<SaleDocument details={invoice} refresh={async () => (await loadManualDocuments())[0]} onPrint={() => preview.print()} />);
+    }).catch(failed);
+    return true;
+  }
   const show = async (data: Row | Row[]) => {
     if (preview.closed) return;
     if (Array.isArray(data)) {
-      if (format === "invoice") {
-        const invoices = await Promise.all(data.map(invoice => saleDocumentDetails(invoice, "invoice")));
-        if (!preview.closed) {
-          doc.title = "Facturas";
-          root.render(<InvoiceBatch invoices={invoices} onPrint={() => preview.print()} />);
-        }
-        return;
-      }
       const orders = await withCurrentLabelPhones(data);
       if (!preview.closed) root.render(<ShippingLabelBatch orders={orders} onPrint={() => preview.print()} />);
       return;
     }
     if (format === "labels") return;
     if (format === "label") [data] = await withCurrentLabelPhones([data]);
-    const details = await saleDocumentDetails(data, format);
+    const details = saleDocumentDetails(data, format);
     if (preview.closed) return;
-    const documentTitle = format === "invoice" && data.order.fulfillment_stage !== "draft" ? "Factura" : title;
-    doc.title = `${documentTitle} · #${salesDocumentNumber(data.order)}`;
-    root.render(<SaleDocument {...details} onPrint={() => preview.print()} />);
+    doc.title = `${title} · #${salesDocumentNumber(data.order)}`;
+    root.render(<SaleDocument details={details} onPrint={() => preview.print()} />);
   };
-  if (typeof source === "function") {
-    root.render(<p className="print-controls" role="status">Cargando documento.</p>);
-    void source().then(show).catch(() => {
-      if (!preview.closed) root.render(<p className="print-controls" role="alert">No se pudo cargar el documento. Cierra esta ventana y vuelve a intentarlo.</p>);
-    });
-  } else {
-    root.render(<p className="print-controls" role="status">Cargando documento.</p>);
-    void show(source).catch(() => {
-      if (!preview.closed) root.render(<p className="print-controls" role="alert">No se pudo cargar el documento. Cierra esta ventana y vuelve a intentarlo.</p>);
-    });
-  }
-  preview.addEventListener("pagehide", () => root.unmount(), { once: true });
+  void (typeof source === "function" ? source() : Promise.resolve(source)).then(show).catch(failed);
   return true;
 }
 
-function InvoiceBatch({ invoices, onPrint }: {
-  invoices: Awaited<ReturnType<typeof saleDocumentDetails>>[];
+function InvoiceBatch({ invoices, refresh, onPrint }: {
+  invoices: DocumentDetails[];
+  refresh: () => Promise<DocumentDetails[]>;
   onPrint: () => void;
 }) {
-  const [ready, setReady] = useState<Set<number>>(new Set());
+  const [documents, setDocuments] = useState(invoices);
+  const [printing, setPrinting] = useState(false);
+  const [error, setError] = useState("");
+  async function print() {
+    setPrinting(true);
+    setError("");
+    try {
+      const current = await refresh();
+      flushSync(() => setDocuments(current));
+      onPrint();
+    } catch {
+      setError("No se pudieron actualizar las facturas. Intenta nuevamente.");
+    } finally {
+      setPrinting(false);
+    }
+  }
   return <div className="invoice-batch">
     <div className="print-controls">
-      <button type="button" disabled={ready.size !== invoices.length} onClick={onPrint}>
+      <button type="button" disabled={printing || !documents.length} onClick={print}>
         <Printer size={16} aria-hidden="true" /> Imprimir / guardar PDF
       </button>
+      {error && <p role="alert">{error}</p>}
     </div>
-    {invoices.map((invoice, index) => <section className="invoice-batch-page" key={invoice.data.order.id ?? index}>
-      <SaleDocument {...invoice} onReady={() => {
-        setReady(previous => previous.has(index) ? previous : new Set(previous).add(index));
-      }} />
+    {documents.map((invoice, index) => <section className="invoice-batch-page" key={invoice.data.order.id ?? index}>
+      <SaleDocument details={invoice} refresh={async () => (await refresh())[index]} />
     </section>)}
   </div>;
 }
 
-function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, customerWarning, onReady }: {
-  data: Row;
-  schedule: string;
-  deliveryInstructions: string;
-  format: "invoice" | "label";
+function SaleDocument({ details, onPrint, refresh }: {
+  details: DocumentDetails;
   onPrint?: () => void;
-  onReady?: () => void;
-  customerWarning: string;
+  refresh?: () => Promise<DocumentDetails>;
 }) {
+  const [exportDetails, setExportDetails] = useState<{ base: DocumentDetails; current: DocumentDetails }>();
+  const { data, format, schedule, deliveryInstructions, customerWarning, logoUrl } =
+    exportDetails?.base === details ? exportDetails.current : details;
   const { order } = data;
   const brand = data.document_brand ?? order.customer_snapshot?._document_brand;
+  const labelLogoPath = format === "label" ? brand?.logo_path : "";
   const [logo, setLogo] = useState("");
-  const [loadingLogo, setLoadingLogo] = useState(!!brand?.logo_path);
+  const [loadingLogo, setLoadingLogo] = useState(!!labelLogoPath);
   const article = useRef<HTMLElement>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   useEffect(() => {
-    if (!brand?.logo_path) return;
+    if (!labelLogoPath) return;
     let active = true;
-    void supabase.storage.from("company-logos").createSignedUrl(brand.logo_path, 300)
+    void supabase.storage.from("company-logos").createSignedUrl(labelLogoPath, 300)
       .then(({ data: asset }) => {
         if (!active) return;
         if (asset?.signedUrl) setLogo(asset.signedUrl);
         else setLoadingLogo(false);
       }, () => { if (active) setLoadingLogo(false); });
     return () => { active = false; };
-  }, [brand?.logo_path]);
+  }, [labelLogoPath]);
 
-  useEffect(() => { if (!loadingLogo) onReady?.(); }, [loadingLogo, onReady]);
-
-  const isDraft = order.fulfillment_stage === "draft";
   const isLabel = format === "label";
-  const documentLogo = logo ? (
+  const documentLogo = logoUrl ? <img src={logoUrl} crossOrigin="anonymous" alt={brand?.name ?? "Logo de empresa"} /> : logo ? (
     <img src={logo} alt={brand?.name ?? "Logo de empresa"} onLoad={() => setLoadingLogo(false)}
       onError={() => { setLogo(""); setLoadingLogo(false); }} />
   ) : <p>{brand?.name ?? ""}</p>;
 
-  async function downloadImage() {
-    const documentNode = article.current;
-    if (!documentNode || exporting) return;
+  async function exportDocument(action: "print" | "image") {
+    if (exporting) return;
     setExporting(true);
     setExportError("");
     try {
+      const current = refresh ? await refresh() : details;
+      if (refresh) flushSync(() => setExportDetails({ base: details, current }));
+      await article.current?.querySelector("img")?.decode();
+      if (action === "print") {
+        onPrint?.();
+        return;
+      }
+      const documentNode = article.current;
+      if (!documentNode) return;
       const { default: capture } = await import("html2canvas");
       const canvas = await capture(documentNode, {
         backgroundColor: "#ffffff",
@@ -245,13 +316,14 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
       const url = URL.createObjectURL(blob);
       const link = documentNode.ownerDocument.createElement("a");
       link.href = url;
-      link.download = `${isLabel ? "Etiqueta" : isDraft ? "Pedido" : "Factura"}-${(salesDocumentNumber(order, true))}.png`;
+      const currentOrder = current.data.order;
+      link.download = `${isLabel ? "Etiqueta" : currentOrder.fulfillment_stage === "draft" ? "Pedido" : "Factura"}-${salesDocumentNumber(currentOrder, true)}.png`;
       documentNode.ownerDocument.body.append(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch {
-      setExportError("No se pudo guardar la imagen. Intenta nuevamente.");
+      setExportError("No se pudo generar el documento. Intenta nuevamente.");
     } finally {
       setExporting(false);
     }
@@ -260,8 +332,8 @@ function SaleDocument({ data, format, onPrint, schedule, deliveryInstructions, c
   return (
     <>
       <div className="print-controls">
-        {onPrint && <button type="button" disabled={loadingLogo || exporting} onClick={onPrint}><Printer size={16} aria-hidden="true" /> Imprimir / guardar PDF</button>}
-        <button type="button" disabled={loadingLogo || exporting} onClick={downloadImage}>
+        {onPrint && <button type="button" disabled={loadingLogo || exporting} onClick={() => void exportDocument("print")}><Printer size={16} aria-hidden="true" /> Imprimir / guardar PDF</button>}
+        <button type="button" disabled={loadingLogo || exporting} onClick={() => void exportDocument("image")}>
           <Download size={16} aria-hidden="true" /> {exporting ? "Preparando imagen." : "Guardar imagen PNG"}
         </button>
         {customerWarning && <p role="status">{customerWarning}</p>}

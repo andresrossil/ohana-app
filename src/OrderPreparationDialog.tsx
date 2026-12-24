@@ -10,7 +10,7 @@ import SearchSelect from "./SearchSelect";
 import { confirmAction } from "./ConfirmDialog";
 import OrderDeliverySummary from "./OrderDeliverySummary";
 import CustomerCommercialInfo from "./CustomerCommercialInfo";
-import { openSaleDocument, saleDocumentLine } from "./SaleDocument";
+import { openInvoiceSelection, openSaleDocument, saleDocumentLine } from "./SaleDocument";
 import { saleLineTotals } from "./sale-form-model";
 export const fulfillmentLabels:Row={draft:"Pedido",invoiced:"Facturado",preparing:"En preparación",finished:"Terminado",courier:"Mensajería",delivered:"Entregado"};
 export default function OrderPreparationDialog({company,orderId,onClose,onSaved,finishOnly=false}:{company:string;orderId:string;onClose:()=>void;onSaved:()=>Promise<void>;finishOnly?:boolean}){
@@ -35,7 +35,7 @@ export default function OrderPreparationDialog({company,orderId,onClose,onSaved,
  const cancelPreparation=()=>{if(finishOnly){void close();return;}setFinishing(false);setPackaging({});setGifts({});};
  return <div className="overlay commercial-overlay"><section className="modal operations-dialog order-preparation commercial-dialog" role="dialog" aria-modal="true" aria-label={finishOnly?"Confirmar preparación":"Ver documento"} data-navigation-dirty={(reverting&&reason!=="")||(finishing&&hasExtras)}><header className="commercial-header"><div><h2>{finishing?"Confirmar preparación":stage==="draft"?"Pedido":"Factura"}</h2><small>#{data ? salesDocumentNumber(data.order) : "."}</small></div><div className="actions">
  {data&&!finishOnly&&<AppButton iconKey="action.print" disabled={state.busy} onClick={()=>{
-  if(!openSaleDocument(data))state.setError("Permite las ventanas emergentes para abrir la vista de impresión.");
+  if(!openInvoiceSelection(company,[orderId]))state.setError("Permite las ventanas emergentes para abrir la vista de impresión.");
  }}>Imprimir</AppButton>}
  {data&&!finishOnly&&<AppButton className="secondary" iconKey="action.print" disabled={state.busy} onClick={()=>{
   if(!openSaleDocument(data,"label"))state.setError("Permite las ventanas emergentes para abrir la vista de impresión.");

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   saleDocumentContacts,
+  saleDocumentDeliveryDate,
   saleDocumentDeliveryInstructions,
   saleDocumentProductName,
   saleDocumentLineSize,
@@ -85,15 +86,34 @@ test("confirmed invoices keep their saved delivery schedule and instructions", (
   assert.equal(saleDocumentDeliveryInstructions(invoice), "Llamar antes de llegar.");
 });
 
-test("contact values stay as entered and blank platforms do not create entries", () => {
+test("the manual footer uses configured business contacts in order without storefront visibility", () => {
   assert.deepEqual(saleDocumentContacts({
-    whatsapp: "+502 5999-5825",
-    social: { instagram: "@ohana.guate", facebook: "", tiktok: "@ohana.guate", website: "www.ohana.gt" },
+    website: { url: " www.ohana.gt ", visible: false },
+    instagram: { url: "@ohana.guate", visible: false },
+    facebook: { url: "https://facebook.com/ohana" },
+    whatsapp: { url: "+502 5999-5825", visible: false },
   }), [
     { platform: "whatsapp", value: "+502 5999-5825" },
     { platform: "instagram", value: "@ohana.guate" },
-    { platform: "tiktok", value: "@ohana.guate" },
     { platform: "website", value: "www.ohana.gt" },
   ]);
-  assert.deepEqual(saleDocumentContacts({ whatsapp: " ", social: {} }), []);
+  assert.deepEqual(saleDocumentContacts({
+    whatsapp: { url: " " },
+    instagram: { url: "https://instagram.com" },
+    website: { url: "javascript:alert(1)" },
+  }), []);
+  assert.deepEqual(saleDocumentContacts({
+    whatsapp: { url: "https://wa.me/message/ABC123" },
+    instagram: { url: "https://www.instagram.com/ohana.guate/" },
+  }).map(contact => contact.platform), ["whatsapp", "instagram"]);
+});
+
+test("scheduled date is a calendar date and never falls back to the creation or delivery timestamp", () => {
+  const order = { created_at: "2026-12-01T02:00:00Z", delivered_at: "2026-12-26T12:00:00Z" };
+  for (const fulfillment_stage of ["draft", "invoiced"]) {
+    const scheduled = { ...order, fulfillment_stage, customer_snapshot: { web_delivery_date: "2026-12-25" } };
+    assert.equal(saleDocumentDeliveryDate(scheduled), "25/12/2026");
+    assert.equal(saleDocumentDeliveryDate({ ...order, fulfillment_stage }), "Por confirmar");
+  }
+  assert.equal(saleDocumentDeliveryDate({ customer_snapshot: { web_delivery_date: "2026-02-30" } }), "Por confirmar");
 });

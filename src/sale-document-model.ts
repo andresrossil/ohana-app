@@ -60,15 +60,39 @@ export function saleDocumentDeliveryInstructions(data: DocumentData) {
   return typeof value === "string" && value.trim() ? value : "";
 }
 
-export function saleDocumentContacts(brand: DocumentData = {}) {
-  const entries = [
-    ["whatsapp", brand.whatsapp],
-    ["instagram", brand.social?.instagram],
-    ["facebook", brand.social?.facebook],
-    ["tiktok", brand.social?.tiktok],
-    ["website", brand.social?.website],
-  ] as const;
-  return entries
-    .filter(([, value]) => typeof value === "string" && value.trim())
-    .map(([platform, value]) => ({ platform, value: value as string }));
+export function saleDocumentDeliveryDate(order: DocumentData) {
+  const value = order.customer_snapshot?.web_delivery_date;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Por confirmar";
+  const date = new Date(value + "T00:00:00Z");
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return "Por confirmar";
+  return value.split("-").reverse().join("/");
+}
+
+function contactUrl(value: string) {
+  if (!value || /\s/.test(value)) return null;
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(value) ? value : "https://" + value);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password &&
+      /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(url.hostname) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saleDocumentContacts(social: DocumentData = {}) {
+  const platforms = ["whatsapp", "instagram", "website"] as const;
+  return platforms.flatMap(platform => {
+    const configured = social[platform]?.url;
+    const value = typeof configured === "string" ? configured.trim() : "";
+    const url = contactUrl(value);
+    const host = url?.hostname.replace(/^www\./, "");
+    const digits = value.replace(/\D/g, "");
+    const valid = platform === "whatsapp"
+      ? (/^\+?[\d ().-]+$/.test(value) && /^\d{8,15}$/.test(digits)) ||
+        ((host === "wa.me" || host === "api.whatsapp.com" || host === "chat.whatsapp.com") && url?.pathname !== "/")
+      : platform === "instagram"
+        ? /^@[a-z\d_.]{1,30}$/i.test(value) || (host === "instagram.com" && url?.pathname !== "/")
+        : Boolean(url);
+    return valid ? [{ platform, value }] : [];
+  });
 }

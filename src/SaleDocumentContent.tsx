@@ -6,27 +6,18 @@ import { adminMoney as money } from "./admin-presentation";
 import type { Row } from "./operations";
 import { paymentMethods } from "./payment-methods";
 import { roundMoney, saleDiscountAmount, saleLineTotals } from "./sale-form-model";
-import { saleDocumentContacts, visibleSaleDocumentLines } from "./sale-document-model";
-
-const documentDate = new Intl.DateTimeFormat("es-GT", {
-  timeZone: "America/Guatemala",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
+import { saleDocumentContacts, saleDocumentDeliveryDate, visibleSaleDocumentLines } from "./sale-document-model";
 
 const productOrder = new Intl.Collator("es-GT", { sensitivity: "base", numeric: true });
 
 function DocumentContactIcon({ platform }: { platform: string }) {
   if (platform === "website") return <Globe2 aria-hidden="true" />;
   if (platform === "instagram") return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.8" r=".8" className="contact-icon-dot" /></svg>;
-  if (platform === "facebook") return <svg viewBox="0 0 24 24" aria-hidden="true"><path className="contact-icon-fill" d="M13.4 21v-8h2.8l.4-3.2h-3.2V7.7c0-.9.3-1.5 1.6-1.5h1.7V3.3c-.3 0-1.3-.1-2.4-.1-2.4 0-4.1 1.5-4.1 4.2v2.4H7.5V13h2.7v8z" /></svg>;
-  if (platform === "tiktok") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3v11.3a4.3 4.3 0 1 1-3.3-4.2M15 3c.5 2.8 2.2 4.7 5 5.2" /></svg>;
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 11.8a8.4 8.4 0 0 1-12.5 7.3L3.5 20l1-4.1a8.4 8.4 0 1 1 15.9-4.1Z" /><path d="M9.1 8.4c.3-.4.6-.4.9-.4l.6 1.4-.5.7c.7 1.3 1.5 2 2.8 2.7l.7-.5 1.4.6c0 .3 0 .6-.4.9-.4.4-.9.6-1.5.4-2.2-.7-4-2.5-4.7-4.7-.2-.5 0-1.1.4-1.5Z" /></svg>;
 }
 
 function DocumentContactFooter({ brand }: { brand: Row }) {
-  const contacts = saleDocumentContacts(brand);
+  const contacts = saleDocumentContacts(brand.social);
   if (!contacts.length) return null;
   return <footer className="document-contact-footer" aria-label="Contacto de la empresa" style={{ color: brand.primary || "#735047" }}>
     <div className="document-contact-list">
@@ -74,7 +65,7 @@ export function SaleDocumentContent({ data, schedule, deliveryInstructions, docu
         {isDraft
           ? <><strong>Pedido #{commercialOrderNumber(order, true)}</strong><br />Origen: {commercialOrderSource(order)}</>
           : <strong>#{salesDocumentNumber(order, true)}</strong>}
-        <br />Fecha: {documentDate.format(new Date(order.created_at))}
+        <br />Fecha de entrega: {saleDocumentDeliveryDate(order)}
       </div>
     </header>
 
