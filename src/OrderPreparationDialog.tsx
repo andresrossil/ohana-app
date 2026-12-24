@@ -51,7 +51,12 @@ export default function OrderPreparationDialog({company,orderId,onClose,onSaved,
  {showingForm&&<form id="confirm-preparation" data-dirty-managed onSubmit={e=>{e.preventDefault();void state.run(async()=>{
   const supplies=Object.entries(packaging).filter(([,quantity])=>quantity!==""&&Number(quantity)>0)
     .map(([material,quantity])=>({material,quantity}));
-  await keyedRequest(company,"sales_fulfillment",{order:orderId,expected_stage:stage,packaging:supplies,gifts:Object.entries(gifts).map(([variant,quantity])=>({variant,quantity}))},"finish");
+  try {
+    await keyedRequest(company,"sales_fulfillment",{order:orderId,expected_stage:stage,packaging:supplies,gifts:Object.entries(gifts).map(([variant,quantity])=>({variant,quantity}))},"finish");
+  } catch (error) {
+    const detail = error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : "";
+    throw new Error("No se pudo confirmar la preparación." + (detail ? " " + detail : ""));
+  }
   setFinishing(false);setPackaging({});setGifts({});await load();await onSaved();if(finishOnly)onClose();
  });}}>
   <section className="commercial-block"><h3>Empaque e insumos</h3>
