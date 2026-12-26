@@ -4,6 +4,7 @@ import SearchSelect from "./SearchSelect";
 import { AppButton } from "./AppIcon";
 import FormSection from "./FormSection";
 import ProductImage from "./ProductImage";
+import { ProductWebAttributes } from "./WebAttributeSettings";
 
 type Category = { id: string; name: string; active: boolean };
 const sections = [
@@ -65,6 +66,7 @@ export default function ProductWebFields({ company, item, productName, onChange 
     return () => { active = false; };
   }, [company]);
   return <>
+    <ProductWebAttributes company={company} initial={item?.web_attribute_ids ?? []} />
     <label className="check-label form-wide"><input name="published" type="checkbox" defaultChecked={item?.published ?? false} /> Publicar producto en tienda</label>
     <label>Nombre comercial<input name="web_name" maxLength={160} value={webName} onChange={event => setWebName(event.target.value)} placeholder={item?.name ?? "Nombre del producto"} /></label>
     <label>Categoría web

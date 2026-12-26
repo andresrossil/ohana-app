@@ -159,6 +159,7 @@ export default function ProductsCatalog({
       const payload = {
         ...commercial,
         web_category_id: categoryId || null,
+        web_attribute_ids: f.getAll("web_attribute_ids").map(String),
         web_display_order: f.get("web_display_order") === "" ? null : Number(f.get("web_display_order")),
         web_gallery_paths: gallery,
         photo_path: photo,

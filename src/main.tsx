@@ -63,6 +63,7 @@ const PriceLists = lazy(() => import("./PriceLists"));
 const CourierSettlements = lazy(() => import("./CourierSettlements"));
 const MaterialCreateForm = lazy(() => import("./MaterialCreateForm"));
 const WebCategories = lazy(() => import("./WebCategories"));
+const WebAttributeSettings = lazy(() => import("./WebAttributeSettings"));
 const StoreSettings = lazy(() => import("./StoreSettings"));
 const CountryCurrencySettings = lazy(() => import("./CountryCurrencySettings"));
 type Tab = "raw_materials" | "suppliers" | "presentations" | "units";
@@ -899,6 +900,8 @@ function App() {
                       ...(platformAccess ? [["countries", "Países y monedas"]] : []),
                       ["store", "Tienda y ventas"],
                       ["web-categories", "Categorías web"],
+                      ["web-attribute-groups", "Grupos de atributos web"],
+                      ["web-attributes", "Atributos web"],
                       ["origins", "Orígenes"],
                       ["presentations", "Presentaciones"],
                       ["units", "Unidades"],
@@ -965,6 +968,9 @@ function App() {
                   {configView === "margin" && activeCompany?.manage && <MarginSettings key={company} company={company} onDirty={setSettingsDirty} />}
                   {configView === "countries" && platformAccess && <CountryCurrencySettings onDirty={setSettingsDirty} />}
                   {configView === "web-categories" && activeCompany?.manage && <WebCategories key={company} company={company} onDirty={setSettingsDirty} />}
+                  {(configView === "web-attribute-groups" || configView === "web-attributes") && activeCompany?.manage &&
+                    <WebAttributeSettings key={company + configView} company={company}
+                      mode={configView === "web-attribute-groups" ? "groups" : "attributes"} onDirty={setSettingsDirty} />}
                   {configView === "store" && activeCompany?.manage && (
                     <StoreSettings
                       key={company}
