@@ -1,4 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { AppButton } from "./AppIcon";
+import CatalogBadge from "./CatalogBadge";
+import "./web-attributes.css";
 import { supabase } from "./client";
 import LucideDynamic from "./LucideDynamic";
 import { availableIconNames } from "./icon-names";
@@ -69,6 +72,19 @@ async function readIcon(file: File) {
 
 const freshGroup = {id:"",name:"",display_order:0,active:true};
 const freshAttribute = {...freshGroup,group_id:"",icon:"tag",show_on_product:true,use_as_filter:true};
+const iconAliases: Record<string, string> = {
+  users:"familia personas", baby:"niños bebés familia", "person-standing":"niños familia",
+  leaf:"hoja naturaleza", sprout:"planta naturaleza", milk:"vaca leche ingredientes",
+  droplet:"gota agua aceite", droplets:"gotas agua", moon:"luna noche descanso",
+  sun:"sol día", heart:"corazón bienestar", "hand-heart":"corazón cuidado bienestar",
+  "soap-dispenser-droplet":"jabón cuidado personal gota", "flower-2":"flor naturaleza",
+  "perfume-bottle":"perfume cuidado personal", "beef":"vaca tallow sebo ingredientes",
+  "sparkles":"brillo cuidado personal", shield:"protección bienestar", vegan:"vegano ingredientes",
+};
+const iconInventory = [...new Set([...Object.keys(iconAliases), ...availableIconNames])]
+  .filter(name => availableIconNames.includes(name));
+const normalizeIconSearch = (value: string) => value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();
+const iconBatch = 72;
 
 export default function WebAttributeSettings({company, mode, onDirty}: {
   company: string; mode: "groups" | "attributes"; onDirty:(dirty:boolean)=>void;
@@ -79,15 +95,21 @@ export default function WebAttributeSettings({company, mode, onDirty}: {
   const {groups,attributes,error} = useWebAttributes(company,revision);
   const [draft,setDraft] = useState<Group | Attribute>();
   const [query,setQuery] = useState("");
-  const [page,setPage] = useState(0);
+  const [limit,setLimit] = useState(iconBatch);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState("");
-  const iconNames = availableIconNames.filter(name => name.includes(query.trim().toLowerCase().replace(/\s+/g,"-")));
+  const titleId = useId();
+  const words = normalizeIconSearch(query).split(/\s+/);
+  const iconNames = iconInventory.filter(name => {
+    const terms = normalizeIconSearch(name + " " + (iconAliases[name] ?? ""));
+    return words.every(word => terms.includes(word));
+  });
   function change(changes: Partial<Attribute>) {
     setDraft(previous => previous && ({...previous,...changes}));
     onDirty(true);
   }
-  function edit(row: Group | Attribute) { setDraft(row); setQuery(""); setPage(0); setMessage(""); onDirty(false); }
+  function edit(row: Group | Attribute) { setDraft(row); setQuery(""); setLimit(iconBatch); setMessage(""); onDirty(false); }
+  function close() { if (!busy) { setDraft(undefined); setMessage(""); onDirty(false); } }
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft || busy) return;
@@ -106,16 +128,33 @@ export default function WebAttributeSettings({company, mode, onDirty}: {
   }
   const attr = draft && "icon" in draft ? draft : null;
   return <section className="web-categories">
-    <h2>{title}</h2>
-    <button type="button" onClick={()=>edit(isGroup ? freshGroup : freshAttribute)}> {isGroup ? "Nuevo grupo" : "Nuevo atributo"}</button>
-    {(error || message) && <p role="alert">{error || message}</p>}
-    <div className="table-wrap"><ResponsiveTable><thead><tr><th>Nombre</th>{!isGroup && <th>Grupo</th>}<th>Orden</th><th>Estado</th><th>Acciones</th></tr></thead>
-    <tbody>{(isGroup ? groups : attributes).map(row=><tr key={row.id}><td>{"icon" in row && <AttributeIcon icon={String(row.icon)} />} {row.name}</td>
+    <header className="admin-module-heading web-categories-heading">
+      <h2>{title}</h2>
+      <AppButton type="button" iconKey="action.add" onClick={()=>edit(isGroup ? freshGroup : freshAttribute)}>{isGroup ? "Nuevo grupo" : "Nuevo atributo"}</AppButton>
+    </header>
+    {error && <p className="error" role="alert">{error}</p>}
+    <div className="table-wrap"><ResponsiveTable className="web-category-table" showAllMobileFields aria-label={title}>
+    <thead><tr>{!isGroup && <th>Icono</th>}<th>Nombre</th>{!isGroup && <th>Grupo</th>}<th>Orden</th>
+      {!isGroup && <><th>Mostrar en ficha</th><th>Utilizar como filtro</th></>}<th>Estado</th><th>Acciones</th></tr></thead>
+    <tbody>{(isGroup ? groups : attributes).map(row=><tr key={row.id}>
+      {"icon" in row && <td data-sort-value={String(row.icon).startsWith("data:") ? "Personalizado" : String(row.icon)}><AttributeIcon icon={String(row.icon)} /></td>}
+      <td className="web-category-name"><strong>{row.name}</strong></td>
       {"group_id" in row && <td>{groups.find(group=>group.id===row.group_id)?.name}</td>}
-      <td data-sort-value={row.display_order}>{row.display_order}</td><td>{row.active?"Activo":"Inactivo"}</td>
-      <td><button type="button" onClick={()=>edit(row)}>Editar</button></td></tr>)}</tbody></ResponsiveTable></div>
-    {draft && <form onSubmit={save} data-dirty-managed>
-      <fieldset className="compact-form-grid" disabled={busy}>
+      <td data-sort-value={row.display_order}>{row.display_order}</td>
+      {"show_on_product" in row && <><td>{row.show_on_product?"Sí":"No"}</td><td>{"use_as_filter" in row && row.use_as_filter?"Sí":"No"}</td></>}
+      <td><CatalogBadge active={row.active} label={row.active?"Activo":"Inactivo"}/></td>
+      <td className="web-category-action"><AppButton type="button" className="secondary catalog-icon-button" iconKey="action.edit" aria-label={`Editar ${row.name}`} title="Editar" onClick={()=>edit(row)}/></td>
+    </tr>)}</tbody></ResponsiveTable></div>
+    {draft && <div className="overlay compact-form-overlay">
+      <section className="modal compact-form-dialog web-attribute-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <header className="compact-form-header">
+        <h2 id={titleId}>{isGroup ? draft.id ? "Editar grupo" : "Nuevo grupo" : draft.id ? "Editar atributo" : "Nuevo atributo"}</h2>
+        <AppButton type="button" className="secondary catalog-icon-button" iconKey="action.cancel" aria-label="Cerrar ventana" disabled={busy} onClick={close}/>
+      </header>
+      <form className="compact-form" onSubmit={save} data-dirty-managed aria-busy={busy}>
+      <div className="compact-form-body">
+      {message && <p className="error" role="alert">{message}</p>}
+      <fieldset className="web-category-fields" disabled={busy}>
       <label>Nombre<input required maxLength={100} value={draft.name} onChange={e=>change({name:e.target.value})}/></label>
       <label>Orden<input type="number" min="0" max="2147483647" required value={draft.display_order} onChange={e=>change({display_order:e.target.valueAsNumber})}/></label>
       <label className="check-label"><input type="checkbox" checked={draft.active} onChange={e=>change({active:e.target.checked})}/> Activo</label>
@@ -123,13 +162,15 @@ export default function WebAttributeSettings({company, mode, onDirty}: {
         <label>Grupo<SearchSelect required value={attr.group_id} onChange={e=>change({group_id:e.target.value})}><option value="">Selecciona un grupo</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}{g.active?"":" (inactivo)"}</option>)}</SearchSelect></label>
         <label className="check-label"><input type="checkbox" checked={attr.show_on_product} onChange={e=>change({show_on_product:e.target.checked})}/> Mostrar en ficha de producto</label>
         <label className="check-label"><input type="checkbox" checked={attr.use_as_filter} onChange={e=>change({use_as_filter:e.target.checked})}/> Utilizar como filtro del catálogo</label>
-        <div className="form-wide">
-          <p><AttributeIcon icon={attr.icon}/> {attr.name || "Vista previa"}</p>
-          <label>Buscar icono<input type="search" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label>
-          <div className="actions" style={{flexWrap:"wrap"}}>{iconNames.slice(page*24,page*24+24).map(icon=><button type="button" className="secondary" key={icon} title={icon} aria-label={icon} aria-pressed={attr.icon===icon} onClick={()=>change({icon})}><AttributeIcon icon={icon}/></button>)}</div>
-          {page>0 && <button type="button" onClick={()=>setPage(page-1)}>Anterior</button>}
-          {(page+1)*24<iconNames.length && <button type="button" onClick={()=>setPage(page+1)}>Siguiente</button>}
-          <label>Cargar icono PNG o SVG<input type="file" accept=".png,.svg" onChange={async e=>{
+        <div className="web-category-wide web-attribute-icons">
+          <span className="web-attribute-preview" aria-label="Vista previa en OHANA WEB"><AttributeIcon icon={attr.icon}/> {attr.name || "Nombre del atributo"}</span>
+          <label>Buscar icono<input type="search" value={query} onChange={e=>{setQuery(e.target.value);setLimit(iconBatch);}}/></label>
+          <div className="web-attribute-gallery" key={query} role="region" aria-label="Galería de iconos" tabIndex={0}>
+            <div className="web-attribute-grid">{iconNames.slice(0,limit).map(icon=><button type="button" className="secondary" key={icon} title={icon} aria-label={icon} aria-pressed={attr.icon===icon} onClick={()=>change({icon})}><AttributeIcon icon={icon}/></button>)}</div>
+            {!iconNames.length && <p className="empty">Sin iconos para esta búsqueda.</p>}
+            {limit<iconNames.length && <button type="button" className="secondary" onClick={()=>setLimit(limit+iconBatch)}>Ver más iconos</button>}
+          </div>
+          <label>{attr.icon.startsWith("data:") ? "Sustituir icono personalizado" : "Cargar icono PNG o SVG"}<input type="file" accept=".png,.svg" onChange={async e=>{
             const file=e.target.files?.[0];
             if (!file) return;
             e.target.value="";
@@ -138,11 +179,16 @@ export default function WebAttributeSettings({company, mode, onDirty}: {
             catch (problem) { setMessage((problem as Error).message); }
             finally {setBusy(false);}
           }}/></label>
+          {attr.icon.startsWith("data:") && <AppButton type="button" className="secondary" iconKey="action.cancel" onClick={()=>change({icon:freshAttribute.icon})}>Quitar icono personalizado</AppButton>}
         </div>
       </>}
       </fieldset>
-      <div className="actions"><button disabled={busy}>Guardar</button><button type="button" disabled={busy} onClick={()=>{setDraft(undefined);setMessage("");onDirty(false);}}>Cancelar</button></div>
-    </form>}
+      </div>
+      <footer className="compact-form-footer web-attribute-footer">
+        <AppButton type="button" className="secondary" disabled={busy} onClick={close}>Cancelar</AppButton>
+        <AppButton type="submit" iconKey="action.save" disabled={busy}>Guardar</AppButton>
+      </footer>
+    </form></section></div>}
   </section>;
 }
 
