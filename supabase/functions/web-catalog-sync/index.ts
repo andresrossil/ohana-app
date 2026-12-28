@@ -17,7 +17,7 @@ Deno.serve(async (request) => {
     return new Response(null, { status: 401 });
   }
   if (claims.repository_id !== "1499247557" || claims.workflow_ref !== workflow ||
-      claims.ref !== "refs/heads/main" || claims.sub !== "repo:andresrossil/ohana-web:environment:github-pages" ||
+      claims.ref !== "refs/heads/main" || claims.environment !== "github-pages" ||
       !["push","schedule","workflow_dispatch"].includes(String(claims.event_name))) {
     return new Response(null, { status: 403 });
   }
