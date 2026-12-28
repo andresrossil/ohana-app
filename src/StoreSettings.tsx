@@ -2,6 +2,7 @@ import { AppButton, AppIcon } from "./AppIcon";
 import { useEffect, useState } from "react";
 import { request, storeLink } from "./commerce";
 import { useOperation, type Row } from "./operations";
+import WebCatalogSync from "./WebCatalogSync";
 export default function StoreSettings({
   company,
   currency,
@@ -11,6 +12,7 @@ export default function StoreSettings({
   currency: string;
   onDirty: (dirty: boolean) => void;
 }) {
+  const [syncDirty, setSyncDirty] = useState(false);
   const state = useOperation(company, "sales"),
     [config, setConfig] = useState<Row | null>(null),
     [dirty, setDirty] = useState(false);
@@ -21,16 +23,16 @@ export default function StoreSettings({
     return () => onDirty(false);
   }, [company]);
   useEffect(() => {
-    onDirty(dirty);
+    onDirty(dirty || syncDirty);
     const guard = (e: BeforeUnloadEvent) => {
-      if (dirty) {
+      if (dirty || syncDirty) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
+  }, [dirty, syncDirty, onDirty]);
   return (
     <section className="catalog company-settings">
       <h2>Tienda y condiciones de venta</h2>
@@ -186,6 +188,7 @@ export default function StoreSettings({
           </AppButton>
         </form>
       )}
+      {company === "a660e7dc-bdc5-4f7c-a9bb-02946ef3fe70" && <WebCatalogSync company={company} onDirty={setSyncDirty} />}
     </section>
   );
 }
